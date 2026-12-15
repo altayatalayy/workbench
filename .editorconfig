@@ -14,5 +14,5 @@ shell_variant = bash
 binary_next_line = true
 switch_case_indent = true
 
-[*.{json,nix,lock}]
+[*.{json,nix,lock,yaml,yml}]
 indent_size = 2

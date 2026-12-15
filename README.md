@@ -79,8 +79,11 @@ for other paths.
 
 - Use `nix develop` for the development shell. It includes pre-commit and the project tools.
 - Run `pre-commit install` once per checkout. The hook runs `nix flake check` before each commit.
-  Run `pre-commit run --all-files` to check. Use nixfmt, shfmt and StyLua to fix formatting.
-  Deadnix and ShellCheck report unused Nix bindings and shell issues. Zsh checks its own syntax.
+  Run `pre-commit run --all-files` to check all files.
+- Use nixfmt, shfmt, StyLua and `taplo fmt` to format Nix, shell, Lua and TOML files.
+- Deadnix checks Nix bindings. ShellCheck checks shell scripts. Zsh checks its own syntax.
+  yamllint checks YAML, markdownlint-cli2 checks Markdown and Taplo validates TOML.
+  Pre-commit also validates its configuration.
 - Run `bash tests/editor.sh` to check Neovim startup and project tool priority in a temporary home.
   It uses copies of your existing vim.pack plugins, parsers and Mason registry.
 - Run `nix flake check` to check formatting, build the commands and test Stow in a temporary home.
