@@ -34,6 +34,7 @@ local worktree="$repo/branches/$task_id"
 if [[ ! -d $worktree ]]; then
     git --git-dir="$repo" worktree add -b "$task_id" "$worktree" "$ref" || return 1
 fi
+
 if ! tmux has-session -t "=$task_id" 2>/dev/null; then
     tmux new-session -d -s "$task_id" -c "$worktree" || return 1
 fi

@@ -9,6 +9,7 @@ if [[ -n $TMUX ]]; then
 fi
 export HISTFILE="$XDG_DATA_HOME/zsh/history-${session//\//_}"
 unset session
+
 HISTSIZE=10000
 SAVEHIST=10000
 setopt APPEND_HISTORY SHARE_HISTORY HIST_VERIFY HIST_FIND_NO_DUPS

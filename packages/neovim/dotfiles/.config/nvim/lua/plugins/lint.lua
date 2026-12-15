@@ -1,4 +1,5 @@
 local lint = require("lint")
+
 lint.linters_by_ft = {
     bash = { "shellcheck" },
     javascript = { "eslint_d" },
@@ -23,6 +24,7 @@ vim.api.nvim_create_autocmd({ "BufEnter", "BufWritePost", "InsertLeave" }, {
             if type(cmd) == "function" then
                 cmd = cmd()
             end
+
             if vim.fn.executable(cmd) == 1 then
                 lint.try_lint(name)
             end

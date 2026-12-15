@@ -7,9 +7,11 @@ require("blink.cmp").setup({
         ["<C-y>"] = { "accept", "fallback" },
         ["<C-e>"] = false,
     },
+
     appearance = {
         nerd_font_variant = "mono",
     },
+
     completion = {
         accept = {
             auto_brackets = {
@@ -31,12 +33,14 @@ require("blink.cmp").setup({
             auto_show = true,
         },
     },
+
     signature = {
         enabled = true,
         window = {
             border = "rounded",
         },
     },
+
     snippets = {
         preset = "default",
     },
@@ -51,6 +55,7 @@ require("blink.cmp").setup({
             },
         },
     },
+
     cmdline = {
         enabled = true,
         keymap = { preset = "inherit" },

@@ -21,11 +21,13 @@ require("conform").setup({
         nix = { "nixfmt" },
         cmake = { "cmake_format" },
         markdown = { "prettierd" },
+
         python = function(bufnr)
             local config = vim.fs.find({ "ruff.toml", ".ruff.toml", "pyproject.toml" }, {
                 path = vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr)),
                 upward = true,
             })[1]
+
             if
                 config
                 and (
@@ -37,6 +39,7 @@ require("conform").setup({
             end
             return { "black", "ruff_format", stop_after_first = true }
         end,
+
         rust = { "rustfmt" },
         sh = { "shfmt" },
         terraform = { "terraform_fmt" },
@@ -45,6 +48,7 @@ require("conform").setup({
         yaml = { "prettierd" },
         zig = { "zigfmt" },
     },
+
     format_on_save = function(bufnr)
         local disable_filetypes = { c = true, cpp = true }
         return {

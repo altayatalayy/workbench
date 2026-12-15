@@ -18,6 +18,7 @@ lualine.setup({
         disabled_filetypes = {},
         globalstatus = true,
     },
+
     sections = {
         lualine_a = {
             {
@@ -39,6 +40,7 @@ lualine.setup({
                 path = 0,
             },
         },
+
         lualine_x = {
             {
                 "diagnostics",
@@ -56,6 +58,7 @@ lualine.setup({
         lualine_y = { "progress" },
         lualine_z = { "location" },
     },
+
     inactive_sections = {
         lualine_a = {},
         lualine_b = {},

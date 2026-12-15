@@ -25,6 +25,7 @@ local parsers = {
     "yaml",
     "zig",
 }
+
 local ts = require("nvim-treesitter")
 if vim.env.WORKBENCH_SYNC then
     ts.install(parsers):wait(300000)

@@ -13,8 +13,10 @@ vim.keymap.set("n", "gr", vim.lsp.buf.references, { desc = "References" })
 vim.keymap.set("n", "gi", vim.lsp.buf.implementation, { desc = "Implementation" })
 vim.keymap.set("n", "gt", vim.lsp.buf.type_definition, { desc = "Type definition" })
 vim.keymap.set("n", "K", vim.lsp.buf.hover, { desc = "Hover" })
+
 vim.keymap.set("n", "<leader>cr", vim.lsp.buf.rename, { desc = "Rename symbol" })
 vim.keymap.set({ "n", "v" }, "<leader>ca", vim.lsp.buf.code_action, { desc = "Code action" })
+
 vim.keymap.set("n", "<leader>cd", vim.diagnostic.open_float, { desc = "Line diagnostics" })
 vim.keymap.set("n", "[d", vim.diagnostic.goto_prev, { desc = "Previous diagnostic" })
 vim.keymap.set("n", "]d", vim.diagnostic.goto_next, { desc = "Next diagnostic" })
@@ -31,6 +33,7 @@ end, { desc = "Open test output" })
 
 local dap = require("dap")
 local dapui = require("dapui")
+
 vim.keymap.set("n", "<leader>db", dap.toggle_breakpoint, { desc = "Toggle breakpoint" })
 vim.keymap.set("n", "<leader>dc", dap.continue, { desc = "Continue debug" })
 vim.keymap.set("n", "<leader>di", dap.step_into, { desc = "Step into" })

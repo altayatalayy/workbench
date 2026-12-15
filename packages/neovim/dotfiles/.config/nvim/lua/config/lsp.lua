@@ -82,6 +82,7 @@ vim.lsp.config("vtsls", {
             autoUseWorkspaceTsdk = true,
             enableMoveToFileCodeAction = true,
         },
+
         typescript = {
             updateImportsOnFileMove = { enabled = "always" },
             suggest = { completeFunctionCalls = true },
@@ -94,6 +95,7 @@ vim.lsp.config("vtsls", {
                 variableTypes = { enabled = false },
             },
         },
+
         javascript = {
             updateImportsOnFileMove = { enabled = "always" },
             suggest = { completeFunctionCalls = true },

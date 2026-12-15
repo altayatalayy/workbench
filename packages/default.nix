@@ -8,6 +8,7 @@ let
     ./shell
     ./git
     ./direnv
+
     ./fonts.nix
     ./utilities.nix
     ./secrets.nix
@@ -16,6 +17,7 @@ in
 pkgs.buildEnv {
   name = "workbench";
   paths = builtins.concatLists groups;
+
   pathsToLink = [
     "/bin"
     "/share"

@@ -19,6 +19,7 @@ vim.opt.shortmess:append("cIW")
 
 vim.opt.updatetime = 100
 vim.opt.timeoutlen = 250
+
 vim.opt.completeopt = { "menu", "menuone", "noselect", "popup", "fuzzy" }
 vim.opt.wildmode = "longest:full,full"
 
@@ -50,6 +51,7 @@ vim.opt.shiftround = true
 vim.opt.wrap = false
 vim.opt.scrolloff = 8
 vim.opt.sidescrolloff = 8
+
 vim.opt.splitbelow = true
 vim.opt.splitright = true
 vim.opt.virtualedit = "block"

@@ -1,5 +1,6 @@
 mkdir --parents "$XDG_CACHE_HOME" || return 1
 source "$ZDOTDIR/aliases.sh" || return 1
+
 if [[ -t 0 && -t 1 && -o zle ]]; then
     eval "$(fzf --zsh)"
 fi
@@ -14,12 +15,14 @@ autoload -Uz vcs_info compinit
 zstyle ':vcs_info:*' enable git
 zstyle ':vcs_info:git:*' formats '%b'
 setopt prompt_subst
+
 set_prompt() {
     vcs_info
     PROMPT='%B%(?.%F{#31748f}➜.%F{#eb6f92}➜)%f  '
     if [[ -n $VIRTUAL_ENV ]]; then
         PROMPT+='(${VIRTUAL_ENV:t}) '
     fi
+
     if [[ -n $vcs_info_msg_0_ ]]; then
         PROMPT+='%F{#31748f}%1~ %f%F{#9ccfd8}git:(%F{#eb6f92}${vcs_info_msg_0_}%F{#9ccfd8})'
     else
@@ -30,6 +33,7 @@ set_prompt() {
 precmd_functions+=(set_prompt)
 
 setopt AUTO_PUSHD PUSHD_IGNORE_DUPS PUSHD_SILENT
+
 bindkey -v
 KEYTIMEOUT=1
 bindkey '^?' backward-delete-char
@@ -39,6 +43,7 @@ bindkey -M menuselect h vi-backward-char
 bindkey -M menuselect k vi-up-line-or-history
 bindkey -M menuselect l vi-forward-char
 bindkey -M menuselect j vi-down-line-or-history
+
 compinit -d "$XDG_CACHE_HOME/zcompdump" || return 1
 _comp_options+=(globdots)
 
@@ -59,6 +64,7 @@ bindkey -M vicmd v edit-command-line
 autoload -Uz select-bracketed select-quoted
 zle -N select-quoted
 zle -N select-bracketed
+
 for km in viopp visual; do
     bindkey -M "$km" -- '-' vi-up-line-or-history
     for c in {a,i}${(s..)^:-\'\"\`\|,./:;=+@}; do
@@ -79,6 +85,7 @@ bindkey -M vicmd ys add-surround
 bindkey -M visual S add-surround
 
 [[ ! -f "$ZDOTDIR/local.zsh" ]] || source "$ZDOTDIR/local.zsh"
+
 [[ -o zle ]] || return 0
 source "$WORKBENCH/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
 source "$WORKBENCH/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"

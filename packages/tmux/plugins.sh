@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 sync_tmux() (
     local tpm="$HOME/.local/share/tmux/plugins/tpm"
+
     if [[ ! -e $tpm ]]; then
         git clone https://github.com/tmux-plugins/tpm "$tpm" \
             || fail "Cannot download TPM to $tpm."

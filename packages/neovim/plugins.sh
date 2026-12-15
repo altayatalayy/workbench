@@ -9,6 +9,7 @@ sync_editor() {
             || fail 'Neovim plugin update failed. Check the vim.pack messages.'
         mason=MasonToolsUpdateSync
     fi
+
     WORKBENCH_SYNC="$action" timeout 15m nvim --headless "+$mason" "$check_errors" +qa \
         || fail "Neovim setup failed. Check :MasonLog and retry :$mason."
 }

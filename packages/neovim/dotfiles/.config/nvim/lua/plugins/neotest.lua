@@ -11,6 +11,7 @@ require("neotest").setup({
         require("neotest-rust")({}),
         require("neotest-plenary"),
     },
+
     diagnostic = {
         enabled = true,
     },
