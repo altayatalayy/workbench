@@ -60,11 +60,13 @@ check_configs() {
             conflicts=1
         fi
     done
+
     ((conflicts == 0)) || fail 'Resolve the dotfile conflicts above and retry.'
 }
 
 stow_configs() {
     local package
+
     for package in "$repo"/packages/*/dotfiles; do
         stow_package "$package" "$1"
     done

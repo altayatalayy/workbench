@@ -2,11 +2,12 @@
 bootstrap_packages=(ca-certificates curl xz-utils)
 
 prepare_bootstrap() {
-    require_tools mktemp sha256sum mkdir
     install_missing "${bootstrap_packages[@]}"
+    require_tools curl xz
 }
 
 configure_host() {
+    require_tools sudo systemctl apt-config grep tee
     install_missing "${bootstrap_packages[@]}" ncurses-term openssh-client gnupg \
         libsecret-tools unattended-upgrades
     configure_updates
@@ -17,7 +18,6 @@ configure_updates() {
     local origins='Unattended-Upgrade::(Allowed-Origins|Origins-Pattern).*security'
     local settings
 
-    require_tools sudo systemctl apt-config grep
     settings=$(apt-config dump) || fail 'Cannot read the APT settings.'
     grep --quiet --extended-regexp "$origins" <<<"$settings" \
         || fail 'Enable Ubuntu security origins in the unattended-upgrades configuration.'

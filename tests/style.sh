@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+
 source lifecycle/common.sh || exit 1
 require_tools awk deadnix markdownlint-cli2 nixfmt pre-commit shellcheck shfmt stylua taplo \
     yamllint zsh

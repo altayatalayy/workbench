@@ -2,11 +2,14 @@ mkdir --parents "$XDG_CACHE_HOME" || return 1
 source "$ZDOTDIR/aliases.sh" || return 1
 
 if [[ -t 0 && -t 1 && -o zle ]]; then
-    eval "$(fzf --zsh)"
+    workbench_hook=$(fzf --zsh) || return 1
+    eval "$workbench_hook" || return 1
 fi
 if command -v direnv >/dev/null; then
-    eval "$(direnv hook zsh)"
+    workbench_hook=$(direnv hook zsh) || return 1
+    eval "$workbench_hook" || return 1
 fi
+unset workbench_hook
 
 fpath=("$ZDOTDIR/functions" "$WORKBENCH/share/zsh/site-functions" $fpath)
 autoload -Uz unlock_vault get_access_token new_ticket tmux_sessions
@@ -84,8 +87,10 @@ bindkey -M vicmd ds delete-surround
 bindkey -M vicmd ys add-surround
 bindkey -M visual S add-surround
 
-[[ ! -f "$ZDOTDIR/local.zsh" ]] || source "$ZDOTDIR/local.zsh"
+if [[ -f $ZDOTDIR/local.zsh ]]; then
+    source "$ZDOTDIR/local.zsh" || return 1
+fi
 
 [[ -o zle ]] || return 0
-source "$WORKBENCH/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
+source "$WORKBENCH/share/zsh-autosuggestions/zsh-autosuggestions.zsh" || return 1
 source "$WORKBENCH/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"

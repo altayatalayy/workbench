@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
+
 source lifecycle/common.sh || exit 1
 if [[ ! -f /.dockerenv || $HOME != /tmp/workbench-test ]]; then
     fail 'Use bash tests/container.sh to run this test in Docker.'
 fi
 : "${bundle:?}" "${install:?}" "${update:?}" "${uninstall:?}"
+
+require_tools cat chmod fc-match grep ln mkdir python3 tail
 
 tpm="$HOME/.local/share/tmux/plugins/tpm"
 bin="$HOME/bin"
@@ -22,6 +25,12 @@ done
 cat >"$bin/nix" <<'SH' || fail 'Cannot create the Nix fixture.'
 #!/bin/bash
 case $1 in
+    --extra-experimental-features) [[ $2 == nix-command ]] ;;
+    config)
+        [[ -f $HOME/.config/nix/nix.conf ]] || exit 1
+        echo 'nix-command flakes'
+        ;;
+    store) [[ $2 == ping ]] ;;
     build)
         [[ $2 == .#default && $3 == --no-link && $4 == --profile ]] || exit 1
         ln --symbolic --force --no-target-directory "$HOME/profile" "$5-1-link" || exit 1
@@ -78,6 +87,17 @@ for stub in "$tpm/tpm" "$bin/copilot"; do
 done
 chmod +x "$bin"/{nix,sudo,curl,nvim,apt-config} "$tpm/bin/install_plugins" \
     || fail 'Cannot mark fixtures executable.'
+
+if XDG_CONFIG_HOME="$HOME/ignored" bash bootstrap.sh 2>"$HOME/error"; then
+    fail 'Bootstrap succeeded even though Nix ignored the new settings.'
+fi
+grep --quiet 'Check that Nix reads' "$HOME/error" || fail 'Missing Nix configuration error.'
+
+bash bootstrap.sh || fail 'Cannot enable flakes for an existing Nix installation.'
+bash bootstrap.sh || fail 'Cannot repeat bootstrap.'
+config="$HOME/.config/nix/nix.conf"
+[[ $(<"$config") == $'\nextra-experimental-features = nix-command flakes' ]] \
+    || fail 'Bootstrap wrote unexpected or duplicate Nix settings.'
 
 if "$update" 2>"$HOME/error"; then
     fail 'Update succeeded without an installation.'

@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-source lifecycle/common.sh || exit 1
-require_tools nix mktemp timeout
 
-bundle=$(nix build --no-link --print-out-paths .#default) || fail 'Cannot build Workbench.'
+source lifecycle/common.sh || exit 1
+require_tools cp ln mkdir mktemp nix rm timeout
+
 data="${XDG_DATA_HOME:-$HOME/.local/share}/nvim"
 [[ -d $data/site/pack && -d $data/mason/registries ]] \
     || fail 'This smoke test needs a populated vim.pack and Mason cache.'
 
+bundle=$(nix build --no-link --print-out-paths .#default) || fail 'Cannot build Workbench.'
 tmp=$(mktemp --directory) || fail 'Cannot create an editor test directory.'
 trap 'rm --recursive --force -- "$tmp"' EXIT
 

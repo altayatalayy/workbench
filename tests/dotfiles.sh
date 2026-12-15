@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
+
 source lifecycle/common.sh || exit 1
 source lifecycle/dotfiles.sh || exit 1
-require_tools stow mktemp find
+require_tools chmod cmp cp find grep ln mkdir mktemp mv readlink realpath rm rmdir stow touch unlink
 
 tmp=$(mktemp --directory) || fail 'Cannot create a test home.'
 trap 'rm --recursive --force -- "$tmp"' EXIT

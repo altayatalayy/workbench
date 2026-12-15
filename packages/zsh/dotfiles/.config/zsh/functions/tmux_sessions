@@ -1,5 +1,7 @@
-local selected
-selected=$(tmux list-sessions -F '#S' | fzf) || return
+local sessions selected
+sessions=$(tmux list-sessions -F '#S') || return 1
+selected=$(fzf <<<"$sessions") || return 1
+
 if [[ -n "$TMUX" ]]; then
     tmux switch-client -t "=$selected"
 else

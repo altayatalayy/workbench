@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+require_tools find git mktemp timeout
 check_configs
 
 if [[ $action == update ]]; then
@@ -9,7 +10,7 @@ fi
 
 nix build .#default --no-link --profile "$profile" || fail 'Cannot activate the Nix profile.'
 export PATH="$profile/bin:$HOME/.local/bin:$PATH"
-require_tools git tmux nvim curl sh bash
+require_tools tmux nvim curl sh bash
 
 tmp=$(mktemp --directory) || fail 'Cannot create the installation directory.'
 trap 'rm --recursive --force -- "$tmp"' EXIT

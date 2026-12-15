@@ -6,6 +6,7 @@ fail() {
 
 require_tools() {
     local tool
+
     for tool in "$@"; do
         command -v "$tool" >/dev/null || fail "Install $tool and check PATH."
     done
