@@ -13,7 +13,7 @@ for action in install update uninstall; do
     args+=(--env "$action=$path/bin/workbench-$action")
 done
 
-docker build --tag workbench-test:26.04 - <tests/Dockerfile || fail "Cannot build the test image."
+docker build --tag workbench-test:26.04 tests || fail "Cannot build the test image."
 
 docker run --rm --network=none --user=1000:1000 --cap-drop=ALL \
     --security-opt=no-new-privileges --env HOME=/tmp/workbench-test \
