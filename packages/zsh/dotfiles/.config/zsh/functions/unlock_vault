@@ -1,0 +1,10 @@
+local BW_CLIENTID BW_CLIENTSECRET BW_MASTER_PASS
+if ! bw login --check >/dev/null 2>&1; then
+    BW_CLIENTID=$(secret-tool lookup service bitwarden-client-id) || return 1
+    BW_CLIENTSECRET=$(secret-tool lookup service bitwarden-client-secret) || return 1
+    BW_CLIENTID="$BW_CLIENTID" BW_CLIENTSECRET="$BW_CLIENTSECRET" bw login --apikey || return 1
+fi
+BW_MASTER_PASS=$(secret-tool lookup service bitwarden-pass) || return 1
+BW_SESSION=$(BW_MASTER_PASS="$BW_MASTER_PASS" bw unlock --passwordenv BW_MASTER_PASS --raw) ||
+    return 1
+export BW_SESSION

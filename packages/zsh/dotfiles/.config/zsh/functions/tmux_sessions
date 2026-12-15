@@ -1,0 +1,7 @@
+local selected
+selected=$(tmux list-sessions -F '#S' | fzf) || return
+if [[ -n "$TMUX" ]]; then
+    tmux switch-client -t "=$selected"
+else
+    tmux attach-session -t "=$selected"
+fi

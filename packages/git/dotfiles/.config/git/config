@@ -1,0 +1,54 @@
+[user]
+    useConfigOnly = true
+
+[core]
+    editor = nvim
+    autocrlf = input
+
+[init]
+    defaultBranch = main
+
+[pull]
+    ff = only
+
+[fetch]
+    prune = true
+    pruneTags = false
+
+[push]
+    default = simple
+    autoSetupRemote = true
+
+[diff]
+    algorithm = histogram
+    colorMoved = plain
+    mnemonicPrefix = true
+    renames = copies
+
+[merge]
+    conflictStyle = zdiff3
+
+[credential]
+    useHttpPath = true
+
+[includeIf "gitdir:~/projects/work/"]
+    path = ~/.config/git/work.config
+
+[includeIf "gitdir:~/projects/personal/"]
+    path = ~/.config/git/personal.config
+
+[credential "https://github.com"]
+    helper =
+    helper = !gh auth git-credential
+[credential "https://gist.github.com"]
+    helper =
+    helper = !gh auth git-credential
+
+[filter "lfs"]
+    clean = git-lfs clean -- %f
+    smudge = git-lfs smudge -- %f
+    process = git-lfs filter-process
+    required = true
+
+[include]
+    path = ~/.config/git/local.config
