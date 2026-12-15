@@ -1,0 +1,29 @@
+#!/bin/bash
+
+case $1 in
+    --extra-experimental-features) [[ $2 == nix-command ]] ;;
+    config)
+        config="$HOME/.config/nix/nix.conf"
+        [[ -f $config ]] || exit 1
+        features=$(sed --quiet 's/^ *extra-experimental-features *= *//p' "$config") || exit 1
+        [[ " $features " == *" nix-command "* ]] || exit 1
+        echo "$features"
+        ;;
+    store) [[ $2 == ping ]] ;;
+    build)
+        [[ $2 == .#default && $3 == --no-link && $4 == --profile ]] || exit 1
+        profile=$5
+        ln --symbolic --force --no-target-directory "$HOME/profile" "$profile-1-link" || exit 1
+        ln --symbolic --force --no-target-directory profile-1-link "$profile"
+        ;;
+    profile)
+        [[ $2 == wipe-history && $3 == --profile ]] || exit 1
+        [[ $4 == "$HOME/.local/state/workbench/profile" ]] || exit 1
+        echo 'profile wipe-history' >>"$HOME/actions"
+        ;;
+    flake)
+        [[ $2 == update ]] || exit 1
+        echo 'flake update' >>"$HOME/actions"
+        ;;
+    *) exit 1 ;;
+esac

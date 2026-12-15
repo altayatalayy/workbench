@@ -1,90 +1,113 @@
 #!/usr/bin/env bash
 
-source lifecycle/common.sh || exit 1
-require_tools chmod cmp cp find grep ln mkdir mktemp mv readlink realpath rm rmdir stow touch unlink
+source tests/common.sh || exit 1
+require_tools chmod cmp cp find ln mkdir mktemp mv readlink realpath rm stow touch unlink
 
-tmp=$(mktemp --directory) || fail 'Cannot create a test home.'
-trap 'rm --recursive --force -- "$tmp"' EXIT
+root=$(mktemp --directory) || fail 'Cannot create the test directory.'
+trap 'rm --recursive --force -- "$root"' EXIT
 
-repo="$tmp/repo"
-mkdir "$repo" || fail 'Cannot create the test checkout.'
-cp --recursive packages "$repo/" || fail 'Cannot copy the packages.'
-chmod --recursive u+w "$repo/packages" || fail 'Cannot prepare test packages.'
+run_test() {
+    local tmp="$root/$1"
+    export HOME="$tmp/home"
+    repo="$tmp/repo"
+    state="$HOME/.local/state/workbench"
+    config="$HOME/.config"
+    packages="$repo/packages"
 
-export HOME="$tmp/home"
-state="$HOME/.local/state/workbench"
-config="$HOME/.config"
-mkdir --parents "$state" "$config/git" "$config/nvim" "$tmp/old" || fail 'Cannot create fixtures.'
-echo original >"$config/git/config" || fail 'Cannot create the original Git config.'
-echo private >"$config/git/personal.config" || fail 'Cannot create the private Git config.'
-echo local >"$HOME/.zshenv" || fail 'Cannot create the original Zsh config.'
+    mkdir --parents "$repo" "$state" "$config/git" || fail 'Cannot create the test checkout.'
+    cp --recursive packages "$repo/" || fail 'Cannot copy the packages.'
+    chmod --recursive u+w "$packages" || fail 'Cannot make the test packages writable.'
+    source lifecycle/dotfiles.sh || exit 1
 
-source lifecycle/dotfiles.sh || exit 1
+    echo "Running $1"
+    "$1" || fail "$1 failed."
+}
 
-if (check_configs) 2>"$tmp/error"; then
-    fail 'Installed over an existing file.'
-fi
-for conflict in .config/git/config .config/nvim .zshenv; do
-    grep --fixed-strings --quiet "$conflict" "$tmp/error" || fail "Missing conflict for $conflict."
-done
+test_all_conflicts_are_reported() {
+    local report conflict
+    echo original >"$config/git/config" || fail 'Cannot create the original Git config.'
+    echo local >"$HOME/.zshenv" || fail 'Cannot create the original Zsh config.'
+    mkdir "$config/nvim" || fail 'Cannot create the Neovim directory.'
 
-[[ $(<"$config/git/config") == original && ! -L $config/alacritty/alacritty.toml ]] \
-    || fail 'Conflict detection changed the configuration.'
-mv "$config/git/config" "$tmp/original" || fail 'Cannot clear the conflict.'
-mv "$HOME/.zshenv" "$tmp/zshenv" || fail 'Cannot clear the Zsh conflict.'
-rmdir "$config/nvim" || fail 'Neovim directory was modified.'
+    if report=$(check_configs 2>&1); then
+        fail 'Validation accepted existing configurations.'
+    fi
 
-ln --symbolic ../../old "$config/nvim" || fail 'Cannot create a conflicting link.'
-if (check_configs) 2>"$tmp/error"; then
-    fail 'Installed over a linked directory.'
-fi
-[[ $(readlink "$config/nvim") == ../../old && ! -e $tmp/old/init.lua ]] \
-    || fail 'Changed a linked directory.'
-unlink "$config/nvim" || fail 'Cannot clear the conflict.'
+    for conflict in .config/git/config .config/nvim .zshenv; do
+        [[ $report == *"$conflict"* ]] || fail "Missing conflict for $conflict in $report"
+    done
+    [[ $(<"$config/git/config") == original ]] || fail 'Validation changed the Git config.'
+    [[ ! -L $config/alacritty/alacritty.toml ]] || fail 'Validation linked Alacritty.'
+    [[ -d $config/nvim && ! -L $config/nvim ]] || fail 'Validation replaced the Neovim directory.'
+}
 
-check_configs
-link_configs "$tmp/links"
+test_existing_directory_link_is_preserved() {
+    mkdir "$tmp/old" || fail 'Cannot create the old Neovim directory.'
+    ln --symbolic "$tmp/old" "$config/nvim" || fail 'Cannot link the old Neovim directory.'
 
-if (repo="$tmp/other" check_checkout) 2>"$tmp/error"; then
-    fail 'Accepted a different checkout.'
-fi
-grep --fixed-strings --quiet "$repo" "$tmp/error" || fail 'Missing original checkout path.'
+    expect_failure '.config/nvim' check_configs
 
-# Introduce a conflict after validation so Stow stops after linking the first package.
-cp "$state/links" "$tmp/original-links" || fail 'Cannot save the original list.'
-added="$repo/packages/alacritty/dotfiles/.new"
-touch "$added" || fail 'Cannot add a dotfile.'
-check_configs
+    [[ $(readlink "$config/nvim") == "$tmp/old" ]] || fail 'Replaced the existing link.'
+    [[ ! -e $tmp/old/init.lua ]] || fail 'Wrote into the existing directory.'
+}
 
-echo local >"$HOME/.conflict" || fail 'Cannot create a conflict.'
-touch "$repo/packages/git/dotfiles/.conflict" || fail 'Cannot add a conflicting dotfile.'
-if (link_configs "$tmp/links") 2>"$tmp/error"; then
-    fail 'Stow accepted a conflict.'
-fi
-cmp "$tmp/original-links" "$state/links" || fail 'A failed restow replaced the dotfile list.'
-[[ -L $HOME/.new ]] || fail 'Expected a partially linked package.'
+test_install_and_checkout_ownership() {
+    local nvim="$packages/neovim/dotfiles/.config/nvim"
+    local git_config="$packages/git/dotfiles/.config/git/config"
+    local original_repo=$repo
 
-mv "$added" "$tmp/new" || fail 'Cannot remove the new source.'
-mv "$HOME/.conflict" "$tmp/conflict" || fail 'Cannot clear the conflict.'
-mv "$repo/packages/direnv" "$tmp/direnv" || fail 'Cannot simulate package removal.'
-check_configs
-[[ -L $HOME/.new ]] || fail 'Validation removed a stale link.'
+    check_configs
+    link_configs "$tmp/links"
 
-link_configs "$tmp/links"
-[[ ! -L $HOME/.new && ! -e $state/links.pending ]] || fail 'Incomplete restow recovery.'
-[[ ! -L $config/direnv/direnvrc ]] || fail 'A deleted package left a broken link.'
-[[ $config/nvim -ef $repo/packages/neovim/dotfiles/.config/nvim ]] \
-    || fail 'Stow did not link the entire Neovim directory.'
-[[ $config/git/config -ef $repo/packages/git/dotfiles/.config/git/config ]] \
-    || fail 'Stow did not link the Git config.'
+    [[ $config/nvim -ef $nvim ]] || fail 'Stow did not link the entire Neovim directory.'
+    [[ $config/git/config -ef $git_config ]] || fail 'Stow did not link the Git config.'
+    repo="$tmp/other" expect_failure "$original_repo" check_checkout
+}
 
-mv "$repo/packages/shell" "$tmp/shell" || fail 'Cannot remove the shell package.'
-ln --symbolic --force "$tmp/local" "$config/git/ignore" || fail 'Cannot replace a managed link.'
-remove_stale_links
-stow_configs --delete
+test_retry_after_partial_restow() {
+    link_configs "$tmp/links"
+    cp "$state/links" "$tmp/original-links" || fail 'Cannot save the original list.'
+    touch "$packages/alacritty/dotfiles/.new" || fail 'Cannot add an Alacritty dotfile.'
+    check_configs
 
-[[ $(<"$config/git/personal.config") == private ]] || fail 'Private Git settings changed.'
-[[ ! -L $config/nvim && ! -L $config/shell/env.sh ]] || fail 'A Workbench link remains.'
-[[ $(readlink "$config/git/ignore") == "$tmp/local" ]] || fail 'Removed a user-owned link.'
+    # Git fails after Alacritty has linked its new file.
+    echo local >"$HOME/.conflict" || fail 'Cannot create a local file.'
+    touch "$packages/git/dotfiles/.conflict" || fail 'Cannot create the late conflict.'
+    expect_failure '.conflict' link_configs "$tmp/links"
 
-echo 'Stow conflict handling, restow and removal passed.'
+    cmp "$tmp/original-links" "$state/links" || fail 'Failed restow replaced the dotfile list.'
+    [[ -L $HOME/.new ]] || fail 'Expected Alacritty to be partially linked.'
+
+    # Removing the package prevents Stow from cleaning up the pending link itself.
+    mv "$packages/alacritty" "$tmp/alacritty" || fail 'Cannot simulate package removal.'
+    rm "$HOME/.conflict" || fail 'Cannot clear the late conflict.'
+    check_configs
+    [[ -L $HOME/.new ]] || fail 'Validation removed a stale link.'
+
+    link_configs "$tmp/links"
+
+    [[ ! -L $HOME/.new ]] || fail 'Retry left a link from the failed restow.'
+    [[ ! -L $config/alacritty/alacritty.toml ]] || fail 'Retry left the old Alacritty link.'
+    [[ ! -e $state/links.pending ]] || fail 'Retry left a pending manifest.'
+}
+
+test_uninstall_preserves_user_files() {
+    echo private >"$config/git/personal.config" || fail 'Cannot create private Git settings.'
+    link_configs "$tmp/links"
+    mv "$packages/git" "$tmp/git" || fail 'Cannot remove the Git package.'
+    ln --symbolic --force "$tmp/local" "$config/git/ignore" || fail 'Cannot replace a managed link.'
+
+    remove_stale_links
+    stow_configs --delete
+
+    [[ $(<"$config/git/personal.config") == private ]] || fail 'Private Git settings changed.'
+    [[ $(readlink "$config/git/ignore") == "$tmp/local" ]] || fail 'Removed a user-owned link.'
+    [[ ! -L $config/nvim ]] || fail 'Left Neovim linked.'
+    [[ ! -L $config/git/config ]] || fail 'Left a link from the removed Git package.'
+}
+
+run_test test_all_conflicts_are_reported
+run_test test_existing_directory_link_is_preserved
+run_test test_install_and_checkout_ownership
+run_test test_retry_after_partial_restow
+run_test test_uninstall_preserves_user_files
