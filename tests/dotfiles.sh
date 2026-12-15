@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 
 source lifecycle/common.sh || exit 1
-source lifecycle/dotfiles.sh || exit 1
 require_tools chmod cmp cp find grep ln mkdir mktemp mv readlink realpath rm rmdir stow touch unlink
 
 tmp=$(mktemp --directory) || fail 'Cannot create a test home.'
@@ -19,6 +18,8 @@ mkdir --parents "$state" "$config/git" "$config/nvim" "$tmp/old" || fail 'Cannot
 echo original >"$config/git/config" || fail 'Cannot create the original Git config.'
 echo private >"$config/git/personal.config" || fail 'Cannot create the private Git config.'
 echo local >"$HOME/.zshenv" || fail 'Cannot create the original Zsh config.'
+
+source lifecycle/dotfiles.sh || exit 1
 
 if (check_configs) 2>"$tmp/error"; then
     fail 'Installed over an existing file.'

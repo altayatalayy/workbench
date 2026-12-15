@@ -1,4 +1,6 @@
 # shellcheck shell=bash
+: "${state:?}" "${repo:?}"
+
 check_checkout() {
     local list source
 

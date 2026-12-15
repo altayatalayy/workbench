@@ -1,5 +1,7 @@
 # shellcheck shell=bash
 sync_editor() {
+    : "${action:?}"
+
     local mason=MasonToolsInstallSync
     local check_errors='+if !empty(v:errmsg) | cquit 1 | endif'
 

@@ -1,4 +1,6 @@
 # shellcheck shell=bash
+: "${action:?}"
+
 check_user
 require_tools nix stow flock
 

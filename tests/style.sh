@@ -32,6 +32,7 @@ done
 
 deadnix --fail "${nix[@]}" || fail 'Remove unused Nix bindings.'
 nixfmt --check "${nix[@]}" || fail 'Format the Nix sources with nixfmt.'
+shellcheck "${bash[@]}" || fail 'ShellCheck failed.'
 shfmt --diff "${bash[@]}" || fail 'Format the shell sources with shfmt.'
 stylua --check "${lua[@]}" || fail 'Format Lua files with stylua.'
 
@@ -40,10 +41,6 @@ pre-commit validate-config || fail 'Check .pre-commit-config.yaml.'
 markdownlint-cli2 "${markdown[@]}" || fail 'Fix the Markdown lint errors.'
 taplo lint --no-schema "${toml[@]}" || fail 'Fix the TOML errors.'
 taplo fmt --check "${toml[@]}" || fail 'Format the TOML files with taplo fmt.'
-
-# writeShellApplication checks each assembled lifecycle command with ShellCheck.
-shellcheck --external-sources bootstrap.sh packages/shell/dotfiles/.config/shell/env.sh tests/*.sh \
-    || fail 'ShellCheck failed.'
 
 awk '
     length > 100 {

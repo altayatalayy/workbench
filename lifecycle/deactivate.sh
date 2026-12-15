@@ -1,4 +1,6 @@
 # shellcheck shell=bash
+: "${state:?}" "${profile:?}" "${generation:?}"
+
 remove_stale_links
 stow_configs --delete
 

@@ -1,5 +1,7 @@
 # shellcheck shell=bash
 install_cli() {
+    : "${action:?}" "${tmp:?}"
+
     local name=$1 url=$2 interpreter=$3
     local bin="$HOME/.local/bin/$name" executable
 

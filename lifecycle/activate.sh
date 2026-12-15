@@ -1,4 +1,6 @@
 # shellcheck shell=bash
+: "${action:?}" "${profile:?}"
+
 require_tools find git mktemp timeout
 check_configs
 

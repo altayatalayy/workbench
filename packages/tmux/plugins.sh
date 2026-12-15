@@ -1,5 +1,7 @@
 # shellcheck shell=bash
 sync_tmux() (
+    : "${action:?}" "${tmp:?}"
+
     local tpm="$HOME/.local/share/tmux/plugins/tpm"
 
     if [[ ! -e $tpm ]]; then
