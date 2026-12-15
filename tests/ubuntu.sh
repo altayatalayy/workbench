@@ -46,8 +46,15 @@ cat >"$bin/sudo" <<'SH' || fail 'Cannot create the sudo fixture.'
 #!/bin/bash
 case $1 in
     tee) cat >>"$HOME/apt-policy" ;;
-    systemctl) [[ $2 == enable ]] ;;
-    apt-get | env) exit 0 ;;
+    install)
+        case ${!#} in
+            /etc/apt/keyrings/docker.asc) grep --quiet 'BEGIN PGP PUBLIC KEY BLOCK' "$4" ;;
+            /etc/apt/sources.list.d/docker.sources) grep --quiet '^Suites: resolute$' "$3" ;;
+            *) exit 1 ;;
+        esac
+        ;;
+    systemctl) echo "$*" >>"$HOME/services" ;;
+    apt-get | env) echo "$*" >>"$HOME/apt-log" ;;
     *) exit 1 ;;
 esac
 SH
@@ -104,6 +111,21 @@ if "$update" 2>"$HOME/error"; then
 fi
 grep --quiet 'before updating' "$HOME/error" || fail 'Missing update prerequisite message.'
 
+cat >"$bin/dpkg-query" <<'SH' || fail 'Cannot create the conflicting packages fixture.'
+#!/bin/bash
+case ${!#} in
+    docker.io | runc) echo installed ;;
+    *) exit 1 ;;
+esac
+SH
+chmod +x "$bin/dpkg-query" || fail 'Cannot enable the conflicting packages fixture.'
+if "$install" 2>"$HOME/error"; then
+    fail 'Installed over conflicting Docker packages.'
+fi
+grep --quiet 'docker.io runc' "$HOME/error" || fail 'Missing Docker conflicts.'
+[[ ! -e $HOME/apt-log ]] || fail 'Modified packages before reporting conflicts.'
+rm "$bin/dpkg-query" || fail 'Cannot clear the Docker conflicts.'
+
 if FAIL_EDITOR=1 "$install" 2>"$HOME/error"; then
     fail 'An editor error did not stop the installation.'
 fi
@@ -114,8 +136,16 @@ state="$HOME/.local/state/workbench"
 "$install" || fail 'Cannot retry a failed installation.'
 "$install" || fail 'Cannot repeat an installation.'
 
+grep --quiet '^systemctl enable --now containerd.service docker.service$' "$HOME/services" \
+    || fail 'Docker services were not enabled.'
+apt_log=$(<"$HOME/apt-log")
+for package in docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin; do
+    grep --quiet --fixed-strings " $package " <<<"${apt_log} " || fail "Missing $package."
+done
+
 policy=$(<"$HOME/apt-policy")
 "$update" || fail 'Cannot update an installation.'
+[[ $(<"$HOME/apt-log") == "$apt_log" ]] || fail 'Update changed Ubuntu packages.'
 [[ $(<"$HOME/apt-policy") == "$policy" ]] || fail 'Update rewrote the APT policy.'
 [[ $(<"$HOME/cli-log") == $'codex\nclaude' ]] || fail 'Unexpected vendor updates.'
 grep --quiet 'Unattended-Upgrade "1"' "$HOME/apt-policy" || fail 'Daily upgrades are disabled.'
