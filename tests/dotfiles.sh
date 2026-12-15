@@ -17,17 +17,19 @@ config="$HOME/.config"
 mkdir --parents "$state" "$config/git" "$config/nvim" "$tmp/old" || fail 'Cannot create fixtures.'
 echo original >"$config/git/config" || fail 'Cannot create the original Git config.'
 echo private >"$config/git/personal.config" || fail 'Cannot create the private Git config.'
+echo local >"$HOME/.zshenv" || fail 'Cannot create the original Zsh config.'
 
 if (check_configs) 2>"$tmp/error"; then
     fail 'Installed over an existing file.'
 fi
+for conflict in .config/git/config .config/nvim .zshenv; do
+    grep --fixed-strings --quiet "$conflict" "$tmp/error" || fail "Missing conflict for $conflict."
+done
+
 [[ $(<"$config/git/config") == original && ! -L $config/alacritty/alacritty.toml ]] \
     || fail 'Conflict detection changed the configuration.'
 mv "$config/git/config" "$tmp/original" || fail 'Cannot clear the conflict.'
-
-if (check_configs) 2>"$tmp/error"; then
-    fail 'Accepted an existing Neovim directory.'
-fi
+mv "$HOME/.zshenv" "$tmp/zshenv" || fail 'Cannot clear the Zsh conflict.'
 rmdir "$config/nvim" || fail 'Neovim directory was modified.'
 
 ln --symbolic ../../old "$config/nvim" || fail 'Cannot create a conflicting link.'

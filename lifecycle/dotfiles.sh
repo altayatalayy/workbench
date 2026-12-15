@@ -34,27 +34,40 @@ remove_stale_links() {
     done
 }
 
-stow_configs() {
-    local mode=$1 package options nvim="$HOME/.config/nvim"
+stow_package() {
+    local package=$1 mode=$2 nvim="$HOME/.config/nvim"
+    local options=("${@:2}")
 
-    for package in "$repo"/packages/*/dotfiles; do
-        options=(--dir="${package%/*}" --target="$HOME" "$mode")
-        if [[ -d $package/.config/nvim ]]; then
-            # vim.pack replaces its lockfile, so link the whole directory.
-            if [[ $mode != --delete && -d $nvim && ! -L $nvim ]]; then
-                fail "Move $nvim before installing."
-            fi
-        else
-            options+=(--no-folding)
+    if [[ -d $package/.config/nvim ]]; then
+        # vim.pack replaces its lockfile, so link the whole directory.
+        if [[ $mode != --delete && -d $nvim && ! -L $nvim ]]; then
+            fail "Move $nvim before installing."
         fi
+    else
+        options+=(--no-folding)
+    fi
 
-        stow "${options[@]}" dotfiles || fail "Check conflicts in $package."
-    done
+    stow --dir="${package%/*}" --target="$HOME" "${options[@]}" dotfiles \
+        || fail "Check conflicts in $package."
 }
 
 check_configs() {
-    local report
-    report=$(stow_configs --simulate 2>&1) || fail "$report"
+    local package report conflicts=0
+
+    for package in "$repo"/packages/*/dotfiles; do
+        if ! report=$(stow_package "$package" --restow --simulate 2>&1); then
+            printf '%s\n' "$report" >&2
+            conflicts=1
+        fi
+    done
+    ((conflicts == 0)) || fail 'Resolve the dotfile conflicts above and retry.'
+}
+
+stow_configs() {
+    local package
+    for package in "$repo"/packages/*/dotfiles; do
+        stow_package "$package" "$1"
+    done
 }
 
 link_configs() {
