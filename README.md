@@ -9,7 +9,9 @@ permanent, writable checkout. Use your desktop account and the default Ubuntu XD
 2. Run `./bootstrap.sh` to install missing download tools and enable Nix flakes. Bootstrap uses
    the existing Nix installation or checks the official installer's checksum and installs Nix
    in multi-user mode.
-3. Open a new login shell in the checkout and run `nix run .#install`.
+3. Open a new login shell in the checkout and run `nix run .#install`. If Stow reports conflicts,
+   move those files aside yourself and retry. Move the entire old `~/.config/nvim` directory.
+   Workbench does not back up or restore files.
 4. Sign out and back in so GNOME can find the applications, fonts and shell environment.
 
 Alacritty and tmux use Workbench Zsh. The account login shell stays unchanged. To use the
@@ -17,10 +19,13 @@ environment in an existing Bash session, run `source ~/.config/shell/env.sh`.
 
 ## Ownership
 
-- Nix builds the user environment from `flake.lock`. The link at `~/.local/state/workbench/profile`
-  keeps it separate from the default profile. Only bws has an unfree package exception.
+- Nix builds the user environment from `flake.lock`. Each changed build creates a generation in the
+  dedicated profile at `~/.local/state/workbench/profile`. Only bws has an unfree package exception.
 - GNU Stow links the application files in `packages/*/dotfiles` from the checkout. Edit them there.
   Keep the checkout and `~/.local/state/workbench` in place until you uninstall Workbench.
+- Stow links `99-workbench.conf` into `~/.config/environment.d`. It loads after Ubuntu's
+  `99-environment.conf` and adds the profile to `PATH` and `XDG_DATA_DIRS`. Desktop applications,
+  icons and fonts come directly from the profile.
 - APT supplies host integration. The `90workbench` policy enables daily unattended upgrades with
   Ubuntu's security origins and disables automatic reboots.
 - TPM manages tmux plugins. Neovim uses vim.pack, Tree-sitter and Mason. Start Neovim after
@@ -28,7 +33,8 @@ environment in an existing Bash session, run `source ~/.config/shell/env.sh`.
 - Workbench uses the official [Codex](https://developers.openai.com/codex/cli/),
   [Claude Code](https://code.claude.com/docs/en/setup) and
   [Copilot CLI](https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli)
-  installers for missing tools. Vendor tools, TPM and Mason update independently of `flake.lock`.
+  installers for missing tools. Update runs each CLI's own `update` command when it resolves to
+  `~/.local/bin`, including tools installed there before Workbench. Other locations are skipped.
 
 ## Local settings
 
@@ -51,27 +57,31 @@ for other paths.
 
 ## Update and uninstall
 
-- Run `nix run .#update` to refresh Nix inputs, rebuild the profile and update managed tools and
-  plugins. Review the changes to `flake.lock` and `nvim-pack-lock.json`.
-- Run `nix run .#uninstall` before moving the checkout. It removes managed links and unchanged
-  AI launchers and restores original files. It preserves Nix, Ubuntu packages, the update policy,
-  independently changed launchers, histories, vendor data and plugin caches.
+- Run `nix run .#update` to refresh Nix inputs, activate the profile, restow dotfiles and update
+  plugins and AI tools. Review changes to `flake.lock` and `nvim-pack-lock.json`. Run
+  `nix run .#install` again to apply changes to Ubuntu settings.
+- Run `nix run .#uninstall` before moving the checkout. It removes Workbench links and all
+  generations of its dedicated profile. Nix, Ubuntu packages, the update policy, AI tools,
+  application data and plugin caches remain. Uninstall skips the Ubuntu version check.
+  Sign out and back in to clear the old desktop environment variables.
 
 ### Recovery
 
-- The first install saves conflicting files and linked directories under
-  `~/.local/state/workbench/backup`. It saves the entire previous Neovim directory.
-- If a step fails, correct the reported problem and repeat the command. A failed build preserves
-  the last working profile. Later steps can leave partial changes.
-- If a new local file blocks restoration, move it out of the target directory and retry uninstall.
+If a step fails, fix the problem and repeat the command. A failed build preserves the previous
+profile. A failure after activation can leave a working profile with incomplete setup. Retry
+`nix run .#install` after a failed installation.
+
+To switch to the previous package generation, run
+`nix profile rollback --profile ~/.local/state/workbench/profile`. This only changes the package
+profile. Dotfiles, lockfiles, system settings, plugins and AI tools retain their current versions.
 
 ## Repository layout
 
 - `packages/` defines the Nix environment. Each application owns its dotfiles and any plugin
   setup. The AI installers run separately from the Nix build.
 - `platforms/host.sh` selects the supported host. Ubuntu keeps shared APT logic in `ubuntu/apt.sh`
-  and release settings in `ubuntu/26.04.sh`. Bootstrap and the Nix commands use the same checks.
-- `lifecycle/` assembles three Nix apps. Bash handles host changes, backups, links and plugins.
+  and release settings in `ubuntu/26.04.sh`. Bootstrap, install and update check the host.
+- `lifecycle/` assembles three Nix apps. Bash handles host changes, links and plugins.
   Install and update share one flow. Both remove obsolete links that still point into the checkout.
 - `tests/` defines the Nix checks and integration tests.
 
@@ -87,7 +97,8 @@ for other paths.
 - Run `bash tests/editor.sh` to check Neovim startup and project tool priority in a temporary home.
   It uses copies of your existing vim.pack plugins, parsers and Mason registry.
 - Run `nix flake check` to check formatting, build the commands and test Stow in a temporary home.
-- Run `bash tests/container.sh` with Docker to test installation, failure recovery, updates and
-  removal on Ubuntu 26.04. The offline container uses real tmux and Stow. Fixtures replace
-  privileged commands, Nix activation, editor synchronization and vendor downloads.
+- Run `bash tests/container.sh` to build the Ubuntu 26.04 test image and test installation,
+  updates, failure recovery and removal. The build needs network access on first use.
+  Tests run offline with tmux, Stow, the systemd environment generator, GIO and Fontconfig.
+  Fixtures replace privileged commands, Nix activation, editor synchronization and downloads.
 - Use a fresh desktop VM to test systemd, the graphical session, GPU support and online setup.

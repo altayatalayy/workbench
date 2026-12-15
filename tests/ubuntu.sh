@@ -13,16 +13,21 @@ mkdir --parents "$bin" "$profile/bin" "$tpm/bin" "$HOME/.config/git" \
 export PATH="$bin:$PATH"
 export TERM=xterm-256color
 
-echo before >"$HOME/.config/git/config" || fail 'Cannot create the original Git config.'
+echo before >"$HOME/.config/git/local.config" || fail 'Cannot create the original Git config.'
 ln --symbolic "$bundle/share" "$profile/share" || fail 'Cannot link the bundle resources.'
-for tool in tmux zsh git fzf direnv; do
+for tool in alacritty tmux zsh git fzf direnv; do
     ln --symbolic "$bundle/bin/$tool" "$profile/bin/$tool" || fail "Cannot link $tool."
 done
 
 cat >"$bin/nix" <<'SH' || fail 'Cannot create the Nix fixture.'
 #!/bin/bash
 case $1 in
-    build) ln --symbolic --force --no-target-directory "$HOME/profile" "$4" ;;
+    build)
+        [[ $2 == .#default && $3 == --no-link && $4 == --profile ]] || exit 1
+        ln --symbolic --force --no-target-directory "$HOME/profile" "$5-1-link" || exit 1
+        ln --symbolic --force --no-target-directory profile-1-link "$5"
+        ;;
+    profile) [[ $2 == wipe-history && $3 == --profile && -d $4 ]] ;;
     flake) [[ $2 == update ]] ;;
     *) exit 1 ;;
 esac
@@ -31,18 +36,24 @@ SH
 cat >"$bin/sudo" <<'SH' || fail 'Cannot create the sudo fixture.'
 #!/bin/bash
 case $1 in
-    tee) cat >"$HOME/apt-policy" ;;
+    tee) cat >>"$HOME/apt-policy" ;;
     systemctl) [[ $2 == enable ]] ;;
     apt-get | env) exit 0 ;;
     *) exit 1 ;;
 esac
 SH
 
+cat >"$bin/vendor" <<'SH' || fail 'Cannot create the CLI fixture.'
+#!/bin/bash
+name=${0##*/}
+[[ $1 == update && $name != "$FAIL_CLI" ]] || exit 1
+echo "$name" >>"$HOME/cli-log"
+SH
+
 cat >"$bin/curl" <<'SH' || fail 'Cannot create the vendor installer fixture.'
 #!/bin/bash
 [[ $5 == --output && -n $6 ]] || exit 1
-name=${6##*/}
-printf 'touch "$HOME/.local/bin/%s" && chmod +x "$HOME/.local/bin/%s"\n' "$name" "$name" >"$6"
+printf 'install "$HOME/bin/vendor" "$HOME/.local/bin/%s"\n' "${6##*/}" >"$6"
 SH
 
 cat >"$bin/nvim" <<'SH' || fail 'Cannot create the Neovim fixture.'
@@ -61,7 +72,8 @@ cat >"$tpm/bin/install_plugins" <<'SH' || fail 'Cannot create the TPM fixture.'
 [[ $(tmux show-options -gv default-shell) == "$HOME/.local/state/workbench/profile/bin/zsh" ]]
 SH
 ln --symbolic install_plugins "$tpm/bin/update_plugins" || fail 'Cannot link the TPM update step.'
-for stub in "$bin/fc-cache" "$bin/systemctl" "$tpm/tpm" "$bin/copilot"; do
+
+for stub in "$tpm/tpm" "$bin/copilot"; do
     ln --symbolic /bin/true "$stub" || fail "Cannot create $stub."
 done
 chmod +x "$bin"/{nix,sudo,curl,nvim,apt-config} "$tpm/bin/install_plugins" \
@@ -71,24 +83,74 @@ if "$update" 2>"$HOME/error"; then
     fail 'Update succeeded without an installation.'
 fi
 grep --quiet 'before updating' "$HOME/error" || fail 'Missing update prerequisite message.'
+
 if FAIL_EDITOR=1 "$install" 2>"$HOME/error"; then
     fail 'An editor error did not stop the installation.'
 fi
 grep --quiet 'Neovim setup failed' "$HOME/error" || fail 'Missing editor error.'
-[[ ! -e $HOME/.local/state/workbench/installed ]] || fail 'Recorded a failed installation.'
+state="$HOME/.local/state/workbench"
+[[ -L $state/profile ]] || fail 'Missing generation after editor failure.'
 
 "$install" || fail 'Cannot retry a failed installation.'
 "$install" || fail 'Cannot repeat an installation.'
+
+policy=$(<"$HOME/apt-policy")
 "$update" || fail 'Cannot update an installation.'
+[[ $(<"$HOME/apt-policy") == "$policy" ]] || fail 'Update rewrote the APT policy.'
+[[ $(<"$HOME/cli-log") == $'codex\nclaude' ]] || fail 'Unexpected vendor updates.'
 grep --quiet 'Unattended-Upgrade "1"' "$HOME/apt-policy" || fail 'Daily upgrades are disabled.'
 [[ $(tail --lines=1 "$HOME/editor-log") == update ]] || fail 'The editor did not update.'
 [[ -x $HOME/.local/bin/claude && -L $HOME/.config/nvim ]] || fail 'Missing CLI or editor.'
 [[ ! -e $HOME/.local/bin/copilot ]] || fail 'Reinstalled a user-owned CLI.'
 
-echo changed >"$HOME/.local/bin/codex" || fail 'Cannot simulate an independent CLI update.'
+# Simulate a new login without changing the environment for the remaining lifecycle tests.
+(
+    generator=/usr/lib/systemd/user-environment-generators/30-systemd-environment-d-generator
+    settings=$(XDG_DATA_DIRS=/usr/share/gnome:/usr/share "$generator") \
+        || fail 'Cannot generate the desktop environment.'
+    while IFS= read -r setting; do
+        case $setting in
+            PATH=*) export PATH="${setting#*=}" ;;
+            XDG_DATA_DIRS=*) export XDG_DATA_DIRS="${setting#*=}" ;;
+        esac
+    done <<<"$settings"
+
+    [[ $(command -v alacritty) == "$state/profile/bin/alacritty" ]] || fail 'Missing Alacritty.'
+    [[ :$XDG_DATA_DIRS: == *:/usr/share/gnome:* ]] || fail 'Lost existing XDG data directories.'
+
+    python3 - <<'PYTHON' || fail 'Cannot discover Alacritty and its icon.'
+from pathlib import Path
+from gi.repository import Gio, GLib
+
+app = next(a for a in Gio.AppInfo.get_all() if a.get_id() == "Alacritty.desktop")
+assert app.should_show()
+icon = app.get_icon().to_string()
+assert any((Path(root) / "icons/hicolor/scalable/apps" / f"{icon}.svg").is_file()
+           for root in GLib.get_system_data_dirs())
+PYTHON
+
+    font=$(fc-match --format='%{file}' 'Hack Nerd Font') || fail 'Font lookup failed.'
+    [[ $font == "$state/profile/share/fonts/"* ]] || fail "Unexpected font match: $font."
+) || exit 1
+
+if FAIL_CLI=codex "$update" 2>"$HOME/error"; then
+    fail 'Ignored a failed CLI update.'
+fi
+grep --quiet 'Cannot update codex' "$HOME/error" || fail 'Missing CLI update error.'
+
+environment="$HOME/.config/environment.d/99-workbench.conf"
 "$uninstall" || fail 'Cannot uninstall Workbench.'
+[[ ! -L $environment ]] || fail 'Left the desktop environment configuration linked.'
+[[ ! -L $state/profile && ! -L $state/profile-1-link ]] || fail 'Left profile links behind.'
+
+# Interrupt removal between deleting the current generation and the profile symlink.
+ln --symbolic profile-1-link "$state/profile" || fail 'Cannot simulate interrupted removal.'
+"$uninstall" || fail 'Cannot resume uninstall.'
+[[ ! -L $state/profile ]] || fail 'Left a dangling profile.'
+
 "$uninstall" || fail 'Cannot repeat uninstall.'
-[[ $(<"$HOME/.config/git/config") == before ]] || fail 'Lost the original Git config.'
-[[ ! -L $HOME/.config/nvim && ! -e $HOME/.local/bin/claude ]] || fail 'Incomplete removal.'
-[[ $(<"$HOME/.local/bin/codex") == changed ]] || fail 'Removed an independently updated CLI.'
+[[ $(<"$HOME/.config/git/local.config") == before ]] || fail 'Lost the original Git config.'
+[[ ! -L $HOME/.config/nvim ]] || fail 'Left Neovim linked.'
+[[ -x $HOME/.local/bin/claude && -x $HOME/.local/bin/codex ]] || fail 'Removed an AI tool.'
+
 echo 'Ubuntu lifecycle and failure recovery passed.'

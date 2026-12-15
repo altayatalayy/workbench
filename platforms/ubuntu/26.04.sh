@@ -7,7 +7,7 @@ prepare_bootstrap() {
 }
 
 configure_host() {
-    install_missing "${bootstrap_packages[@]}" fontconfig ncurses-term openssh-client gnupg \
+    install_missing "${bootstrap_packages[@]}" ncurses-term openssh-client gnupg \
         libsecret-tools unattended-upgrades
     configure_updates
 }
@@ -26,6 +26,7 @@ configure_updates() {
     if [[ -e $config ]] && ! grep --quiet --line-regexp "// Managed by workbench" "$config"; then
         fail "Review the existing APT file before replacing $config."
     fi
+
     if ! sudo tee "$config" >/dev/null <<'APT'
 // Managed by workbench
 APT::Periodic::Update-Package-Lists "1";

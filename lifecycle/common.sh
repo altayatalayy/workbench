@@ -10,3 +10,8 @@ require_tools() {
         command -v "$tool" >/dev/null || fail "Install $tool and check PATH."
     done
 }
+
+check_user() {
+    ((EUID != 0)) || fail 'Run Workbench as the desktop user.'
+    [[ $HOME == /* && -d $HOME && -w $HOME ]] || fail 'HOME must be a writable absolute directory.'
+}

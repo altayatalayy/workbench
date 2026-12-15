@@ -11,11 +11,13 @@ for action in install update uninstall; do
     args+=(--env "$action=$path/bin/workbench-$action")
 done
 
+docker build --tag workbench-test:26.04 - <tests/Dockerfile || fail "Cannot build the test image."
+
 docker run --rm --network=none --user=1000:1000 --cap-drop=ALL \
     --security-opt=no-new-privileges --env HOME=/tmp/workbench-test \
     --volume /nix/store:/nix/store:ro \
     --volume "$PWD/packages:/repo/packages:ro" \
     --volume "$PWD/lifecycle:/repo/lifecycle:ro" \
     --volume "$PWD/tests:/repo/tests:ro" \
-    --workdir /repo --env "bundle=$bundle" "${args[@]}" ubuntu:26.04 bash tests/ubuntu.sh \
+    --workdir /repo --env "bundle=$bundle" "${args[@]}" workbench-test:26.04 bash tests/ubuntu.sh \
     || fail 'Ubuntu 26.04 lifecycle test failed.'

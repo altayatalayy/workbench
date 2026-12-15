@@ -1,38 +1,45 @@
 { pkgs }:
 let
-  provision = [
-    ../packages/tmux/plugins.sh
-    ../packages/neovim/plugins.sh
-    ./install.sh
-  ];
-  commands = {
-    install = provision;
-    update = provision;
-    uninstall = [ ./uninstall.sh ];
-  };
+  command =
+    action: script:
+    pkgs.writeShellApplication {
+      name = "workbench-${action}";
+      bashOptions = [ ];
+
+      runtimeInputs =
+        with pkgs;
+        [
+          coreutils
+          stow
+          util-linux
+        ]
+        ++ lib.optionals (action != "uninstall") [
+          findutils
+          git
+        ];
+
+      text = ''
+        action=${action}
+        ${builtins.readFile ./common.sh}
+        ${builtins.readFile ./workbench.sh}
+        ${builtins.readFile ./dotfiles.sh}
+
+        check_checkout
+        ${script}
+      '';
+    };
+
+  activate = ''
+    # shellcheck disable=SC1091
+    source ${../platforms}/host.sh || fail 'Cannot load the platform checks.'
+    ${builtins.readFile ../packages/tmux/plugins.sh}
+    ${builtins.readFile ../packages/neovim/plugins.sh}
+    ${builtins.readFile ../packages/ai.sh}
+    ${builtins.readFile ./activate.sh}
+  '';
 in
-builtins.mapAttrs (
-  action: files:
-  pkgs.writeShellApplication {
-    name = "workbench-${action}";
-    # Each step checks its own exit status, including expected failures.
-    bashOptions = [ ];
-    runtimeInputs = with pkgs; [
-      stow
-      coreutils
-      findutils
-      git
-      util-linux
-    ];
-    text = ''
-      action=${action}
-      ${builtins.readFile ./common.sh}
-      # shellcheck disable=SC1091
-      source ${../platforms}/host.sh || fail 'Cannot load the platform checks.'
-      ${builtins.readFile ./checkout.sh}
-      ${builtins.readFile ./dotfiles.sh}
-      ${builtins.readFile ../packages/ai.sh}
-      ${pkgs.lib.concatMapStringsSep "\n" builtins.readFile files}
-    '';
-  }
-) commands
+{
+  install = command "install" activate;
+  update = command "update" activate;
+  uninstall = command "uninstall" (builtins.readFile ./deactivate.sh);
+}
