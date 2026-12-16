@@ -1,17 +1,19 @@
-pkgs:
+{ pkgs }:
 let
-  groups = map (path: import path pkgs) [
-    ./alacritty
-    ./tmux
-    ./neovim
-    ./zsh
-    ./shell
-    ./git
-    ./direnv
+  lifecycleHook = import ../lifecycle/hook.nix { inherit pkgs; };
 
-    ./fonts.nix
-    ./utilities.nix
-    ./secrets.nix
+  groups = map (path: import path { inherit pkgs lifecycleHook; }) [
+    ./ai
+    ./alacritty
+    ./direnv
+    ./fonts
+    ./git
+    ./neovim
+    ./secrets
+    ./shell
+    ./tmux
+    ./utilities
+    ./zsh
   ];
 in
 pkgs.buildEnv {

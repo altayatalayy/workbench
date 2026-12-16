@@ -9,6 +9,7 @@ RUN --mount=type=bind,source=apt-cache.conf,target=/etc/apt/apt.conf.d/docker-cl
     --mount=type=cache,id=workbench-26.04-lists,target=/var/lib/apt/lists,sharing=locked \
     apt-get update \
     && apt-get install --yes --no-install-recommends \
+        ca-certificates \
         fontconfig \
         python3-gi \
         systemd

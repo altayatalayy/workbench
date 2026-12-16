@@ -2,13 +2,21 @@
 : "${action:?}"
 
 check_user
-require_tools nix stow flock
+require_tools nix
 
 repo=$(pwd -P) || fail 'Cannot locate the current directory.'
 [[ -f $repo/lifecycle/default.nix && -d $repo/packages ]] || fail 'Run from the Workbench root.'
 
-state="$HOME/.local/state/workbench"
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+export XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+[[ $XDG_CONFIG_HOME == "$HOME/.config" ]] \
+    || fail "Unset XDG_CONFIG_HOME. Workbench links dotfiles in $HOME/.config."
+
+state="$XDG_STATE_HOME/workbench"
 profile="$state/profile"
+export WORKBENCH="$profile"
 [[ ! -L $state ]] || fail "Refusing to use a symlink at $state."
 install --directory --mode=700 "$state" || fail "Cannot create $state."
 exec 9<"$state" || fail "Cannot open $state."

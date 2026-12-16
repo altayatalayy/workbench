@@ -6,10 +6,7 @@
     { nixpkgs, ... }:
     let
       system = "x86_64-linux";
-      pkgs = import nixpkgs {
-        inherit system;
-        config.allowUnfreePredicate = pkg: nixpkgs.lib.getName pkg == "bws";
-      };
+      pkgs = nixpkgs.legacyPackages.${system};
 
       styleTools = with pkgs; [
         deadnix
@@ -27,7 +24,7 @@
       commands = import ./lifecycle { inherit pkgs; };
     in
     {
-      packages.${system}.default = import ./packages pkgs;
+      packages.${system}.default = import ./packages { inherit pkgs; };
 
       apps.${system} = builtins.mapAttrs (action: program: {
         type = "app";

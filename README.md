@@ -23,8 +23,44 @@ to grant your account root-equivalent Docker access. Update Docker through APT.
 
 ## Manage Workbench
 
-- Edit dotfiles directly in [packages](packages/) under each application's `dotfiles/` directory.
+- Edit dotfiles directly in [packages](packages/) under each group's `dotfiles/` directory.
 - Run `nix run .#update` to update packages, plugins and AI tools and refresh dotfile links.
   Run `nix run .#install` again to apply changes to Ubuntu settings.
-- Run `nix run .#uninstall` to remove dotfile links and the Workbench profile, then sign out
-  and back in. Nix, Ubuntu packages and settings, AI tools and application data remain.
+- Run `nix run .#uninstall` to remove everything Workbench installed except Nix and the Ubuntu
+  packages and settings, then sign out and back in.
+
+If a command fails, fix the reported error and run it again.
+
+Workbench does not update or remove AI tools that you installed yourself.
+Uninstalling also keeps settings, credentials, editor history, Neovim plugins that existed before
+the first install and Mason tools that you added with `:Mason`.
+
+## Package groups
+
+Each directory in [packages](packages/) is a group listed in
+[packages/default.nix](packages/default.nix):
+
+- `default.nix` returns the group's packages and registers its lifecycle hook with `lifecycleHook`.
+  Pass `runtimeInputs` and `runtimeEnv` to give the hook its tools and variables.
+- `lifecycle.sh` defines `install()`, `update()` and `clean()`. Use `:` for unused functions.
+  Hooks run again after a failure, so each function must be safe to repeat.
+- `dotfiles/` is optional and mirrors your home directory.
+
+The profile exposes hooks in `share/workbench/lifecycle/`. Workbench runs them in name order and
+stops at the first failure:
+
+| Command | Order |
+| --- | --- |
+| `install` | Install the Nix profile, link dotfiles, run `install()` |
+| `update` | Update the Nix profile, link dotfiles, run `update()` |
+| `uninstall` | Run `clean()`, unlink dotfiles, remove the Nix profile |
+
+Hooks receive the XDG base directories, `WORKBENCH` (the profile) and `WORKBENCH_RECORDS`, a
+directory for tracking what the group installed. Workbench deletes the records after `clean()`.
+Uninstall Workbench before you delete a group that manages files outside Nix.
+
+## Test
+
+- `nix flake check` runs the linters and the offline hook and dotfile tests.
+- `bash tests/container.sh` tests the commands in an offline Ubuntu container.
+- `bash tests/container.sh online` downloads and tests the real plugins and AI tools.

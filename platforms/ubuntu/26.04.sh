@@ -10,7 +10,7 @@ configure_host() {
     require_tools sudo systemctl apt-config grep tee dpkg-query cmp install
     configure_docker_repo
     install_missing "${bootstrap_packages[@]}" ncurses-term openssh-client gnupg \
-        libsecret-tools unattended-upgrades \
+        unattended-upgrades \
         docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 
     sudo systemctl enable --now containerd.service docker.service \

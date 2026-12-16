@@ -5,6 +5,12 @@ cd -- "$script_dir/.." || exit 1
 source lifecycle/common.sh || exit 1
 require_tools nix docker
 
+case ${1:-offline} in
+    offline) suite=tests/ubuntu.sh network=none ;;
+    online) suite=tests/online.sh network=bridge ;;
+    *) fail 'Usage: bash tests/container.sh [offline | online]' ;;
+esac
+
 bundle=$(nix build --no-link --print-out-paths .#default) || fail 'Cannot build Workbench.'
 args=()
 for action in install update uninstall; do
@@ -15,7 +21,7 @@ done
 
 docker build --tag workbench-test:26.04 tests || fail "Cannot build the test image."
 
-docker run --rm --network=none --user=1000:1000 --cap-drop=ALL \
+docker run --rm --network="$network" --user=1000:1000 --cap-drop=ALL \
     --security-opt=no-new-privileges --env HOME=/tmp/workbench-test \
     --volume /nix/store:/nix/store:ro \
     --volume "$PWD/bootstrap.sh:/repo/bootstrap.sh:ro" \
@@ -23,5 +29,5 @@ docker run --rm --network=none --user=1000:1000 --cap-drop=ALL \
     --volume "$PWD/packages:/repo/packages:ro" \
     --volume "$PWD/lifecycle:/repo/lifecycle:ro" \
     --volume "$PWD/tests:/repo/tests:ro" \
-    --workdir /repo --env "bundle=$bundle" "${args[@]}" workbench-test:26.04 bash tests/ubuntu.sh \
-    || fail 'Ubuntu 26.04 lifecycle test failed.'
+    --workdir /repo --env "bundle=$bundle" "${args[@]}" workbench-test:26.04 bash "$suite" \
+    || fail "The $suite lifecycle test failed."

@@ -14,30 +14,40 @@ local_git="$HOME/.config/git/local.config"
 
 prepare_home() {
     local profile="$HOME/profile"
-    local tpm="$HOME/.local/share/tmux/plugins/tpm"
-    local tool
+    local hooks="$profile/share/workbench/lifecycle"
+    local resource tool hook
 
-    mkdir --parents "$bin" "$profile/bin" "$tpm/bin" "$HOME/.config/git" \
+    mkdir --parents "$bin" "$profile/bin" "$hooks" "$HOME/.config/git" \
         || fail 'Cannot create fixture directories.'
     echo before >"$local_git" || fail 'Cannot create the original Git config.'
 
-    # Use the real bundle for shell and desktop integration, with offline stand-ins for installers.
-    ln --symbolic "$bundle/share" "$profile/share" || fail 'Cannot link the bundle resources.'
+    # Use the real bundle for shell and desktop integration, with stand-ins for the hooks.
+    for resource in "$bundle"/share/*; do
+        [[ ${resource##*/} != workbench ]] || continue
+        ln --symbolic "$resource" "$profile/share/" || fail "Cannot link $resource."
+    done
     for tool in alacritty tmux zsh git fzf direnv; do
         ln --symbolic "$bundle/bin/$tool" "$profile/bin/$tool" || fail "Cannot link $tool."
     done
+    for hook in first second; do
+        install tests/fixtures/hook.sh "$hooks/$hook" || fail "Cannot prepare the $hook hook."
+    done
 
-    for tool in nix sudo curl nvim apt-config; do
+    for tool in nix sudo apt-config; do
         install "tests/fixtures/$tool.sh" "$bin/$tool" || fail "Cannot prepare $tool."
     done
-    install tests/fixtures/install_plugins.sh "$tpm/bin/install_plugins" \
-        || fail 'Cannot set up TPM.'
-    ln --symbolic install_plugins "$tpm/bin/update_plugins" || fail 'Cannot link the TPM updater.'
-    ln --symbolic /bin/true "$tpm/tpm" || fail 'Cannot create TPM entry point.'
-    ln --symbolic /bin/true "$bin/copilot" || fail 'Cannot simulate an existing Copilot install.'
 
     export PATH="$bin:$PATH"
     export TERM=xterm-256color
+}
+
+expect_actions() {
+    local expected actual
+
+    expected=$(printf '%s\n' "$@")
+    actual=$(<"$HOME/actions") || fail 'Cannot read the action log.'
+    [[ $actual == "$expected" ]] || fail "Expected actions: $expected. Got: $actual"
+    : >"$HOME/actions" || fail 'Cannot reset the action log.'
 }
 
 expect_entries() {
@@ -71,15 +81,16 @@ test_docker_conflicts() {
 }
 
 test_install_recovery() {
-    FAIL_EDITOR=1 expect_failure 'Neovim setup failed' "$install"
-    [[ -L $state/profile ]] || fail 'Missing generation after editor failure.'
+    FAIL_HOOK=second expect_failure 'The second install hook failed' "$install"
+    [[ -L $state/profile ]] || fail 'Missing generation after a hook failure.'
+    expect_actions 'nix build' 'first install'
 
     "$install" || fail 'Cannot retry a failed installation.'
     "$install" || fail 'Cannot repeat an installation.'
 
     [[ -L $HOME/.config/nvim ]] || fail 'Missing Neovim configuration.'
-    expect_entries "$HOME/actions" install_plugins MasonToolsInstallSync
-    [[ ! -e $HOME/.local/bin/copilot ]] || fail 'Reinstalled a user-owned CLI.'
+    expect_actions 'nix build' 'first install' 'second install' \
+        'nix build' 'first install' 'second install'
 }
 
 test_ubuntu_settings() {
@@ -92,15 +103,14 @@ test_ubuntu_settings() {
 }
 
 test_update() {
-    : >"$HOME/actions" || fail 'Cannot reset the action log.'
     : >"$HOME/host-log" || fail 'Cannot reset the host log.'
 
-    "$update" || fail 'Cannot update an installation.'
+    FAIL_HOOK=first expect_failure 'The first update hook failed' "$update"
+    expect_actions 'flake update' 'nix build'
 
+    "$update" || fail 'Cannot update an installation.'
+    expect_actions 'flake update' 'nix build' 'first update' 'second update'
     [[ ! -s $HOME/host-log ]] || fail 'Update attempted to change Ubuntu settings.'
-    expect_entries "$HOME/actions" \
-        'flake update' update_plugins vim.pack.update MasonToolsUpdateSync codex claude
-    [[ ! -e $HOME/.local/bin/copilot ]] || fail 'Update replaced a user-owned CLI.'
 }
 
 test_desktop_login() (
@@ -123,13 +133,17 @@ test_desktop_login() (
 )
 
 test_uninstall() {
-    : >"$HOME/actions" || fail 'Cannot reset the action log.'
+    FAIL_HOOK=second expect_failure 'The second clean hook failed' "$uninstall"
+    [[ -L $state/profile && -L $HOME/.config/nvim ]] || fail 'Continued after a failed hook.'
+    expect_actions 'first clean'
+
     "$uninstall" || fail 'Cannot uninstall Workbench.'
-    expect_entries "$HOME/actions" 'profile wipe-history'
+    expect_actions 'first clean' 'second clean' 'profile wipe-history'
 
     [[ ! -L $HOME/.config/environment.d/99-workbench.conf ]] || fail 'Left desktop settings linked.'
     [[ ! -L $state/profile && ! -L $state/profile-1-link ]] || fail 'Left profile links behind.'
     [[ ! -L $HOME/.config/nvim ]] || fail 'Left Neovim linked.'
+    [[ ! -e $state/records ]] || fail 'Left hook records behind.'
 
     # Simulate interruption after removing the generation but before unlinking the profile.
     ln --symbolic profile-1-link "$state/profile" || fail 'Cannot simulate interrupted removal.'
@@ -138,7 +152,6 @@ test_uninstall() {
 
     "$uninstall" || fail 'Cannot repeat uninstall.'
     [[ $(<"$local_git") == before ]] || fail 'Lost the original Git config.'
-    [[ -x $HOME/.local/bin/claude && -x $HOME/.local/bin/codex ]] || fail 'Removed an AI tool.'
 }
 
 prepare_home
@@ -149,7 +162,6 @@ test_install_recovery
 test_ubuntu_settings
 test_update
 test_desktop_login || exit 1
-FAIL_CLI=codex expect_failure 'Cannot update codex' "$update"
 test_uninstall
 
 echo 'Ubuntu lifecycle and failure recovery passed.'

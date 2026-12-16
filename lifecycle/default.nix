@@ -6,37 +6,29 @@ let
       name = "workbench-${action}";
       bashOptions = [ ];
 
-      runtimeInputs =
-        with pkgs;
-        [
-          coreutils
-          stow
-          util-linux
-        ]
-        ++ lib.optionals (action != "uninstall") [
-          findutils
-          git
-        ];
+      runtimeInputs = with pkgs; [
+        coreutils
+        diffutils
+        findutils
+        git
+        gnugrep
+        stow
+        util-linux
+      ];
 
       text = ''
         action=${action}
         ${builtins.readFile ./common.sh}
         ${builtins.readFile ./workbench.sh}
         ${builtins.readFile ./dotfiles.sh}
+        ${builtins.readFile ./hooks.sh}
 
         check_checkout
         ${script}
       '';
     };
 
-  activate = ''
-    # shellcheck disable=SC1091
-    source ${../platforms}/host.sh || fail 'Cannot load the platform checks.'
-    ${builtins.readFile ../packages/tmux/plugins.sh}
-    ${builtins.readFile ../packages/neovim/plugins.sh}
-    ${builtins.readFile ../packages/ai.sh}
-    ${builtins.readFile ./activate.sh}
-  '';
+  activate = builtins.readFile ./activate.sh;
 in
 {
   install =
@@ -48,6 +40,8 @@ in
     in
     command "install" ''
       export docker_key=${dockerKey}
+      # shellcheck disable=SC1091
+      source ${../platforms}/host.sh || fail 'Cannot load the platform checks.'
       ${activate}
     '';
   update = command "update" activate;

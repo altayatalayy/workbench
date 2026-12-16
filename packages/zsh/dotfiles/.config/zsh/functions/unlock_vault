@@ -1,6 +1,6 @@
 local BW_CLIENTID BW_CLIENTSECRET BW_MASTER_PASS
 if ! command -v bw >/dev/null || ! command -v secret-tool >/dev/null; then
-    echo 'Install Bitwarden CLI and libsecret-tools before unlocking the vault.' >&2
+    echo 'Check that the Workbench profile provides bw and secret-tool on PATH.' >&2
     return 1
 fi
 

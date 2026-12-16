@@ -10,4 +10,10 @@
     bash tests/dotfiles.sh || exit 1
     touch "$out"
   '';
+
+  hooks = pkgs.runCommand "workbench-hook-test" { } ''
+    cd ${../.} || exit 1
+    bash tests/hooks.sh || exit 1
+    touch "$out"
+  '';
 }

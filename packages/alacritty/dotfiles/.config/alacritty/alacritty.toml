@@ -6,7 +6,7 @@ TERM = "alacritty"
 
 [terminal.shell]
 program = "/bin/sh"
-args = ["-c", "exec \"$HOME/.local/state/workbench/profile/bin/zsh\""]
+args = ["-c", "exec \"$WORKBENCH/bin/zsh\""]
 
 [font]
 size = 12

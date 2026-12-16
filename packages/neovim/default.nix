@@ -1,4 +1,4 @@
-pkgs:
+{ pkgs, lifecycleHook, ... }:
 let
   # Keep parser builds and Mason runtimes behind the project's toolchain.
   tools = with pkgs; [
@@ -9,14 +9,22 @@ let
     python3
     python3Packages.pip
 
+    bash
+    coreutils
+    getconf
+    git
+    gnugrep
+    gnused
     unzip
     curl
     gnutar
     gzip
+
+    wl-clipboard
+    xclip
   ];
-in
-[
-  (pkgs.symlinkJoin {
+
+  neovim = pkgs.symlinkJoin {
     name = "workbench-neovim";
     paths = [ pkgs.neovim ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
@@ -24,5 +32,17 @@ in
     postBuild = ''
       wrapProgram "$out/bin/nvim" --suffix PATH : ${pkgs.lib.makeBinPath tools}
     '';
+  };
+in
+[
+  neovim
+
+  (lifecycleHook {
+    name = "neovim";
+    script = ./lifecycle.sh;
+    runtimeInputs = [
+      neovim
+      pkgs.findutils
+    ];
   })
 ]
