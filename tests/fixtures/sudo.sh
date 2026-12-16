@@ -12,6 +12,7 @@ case $1 in
         esac
         ;;
     systemctl) [[ " $* " == *" enable "* && " $* " == *" --now "* ]] ;;
+    usermod) [[ $* == "usermod --append --groups docker $(id --user --name)" ]] ;;
     apt-get | env | */setcap) exit 0 ;;
     *) exit 1 ;;
 esac

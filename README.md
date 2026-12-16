@@ -12,13 +12,10 @@ shell. You need internet access and sudo privileges. Keep the repo in place unti
 1. Run `./bootstrap.sh` to set up Nix and enable flakes.
 2. Open a new login shell and return to the repository root.
 3. Run `nix run .#install`. This enables daily Ubuntu security updates and installs Docker Engine,
-   Buildx and Compose system-wide from Docker’s APT repository.
-4. Sign out and back in to load Recall Focus, desktop apps and fonts.
+   Buildx and Compose system-wide from Docker’s APT repository. It also adds your account to the
+   `docker` group.
+4. Sign out and back in to load Recall Focus, desktop apps, fonts and Docker access.
    Press **Ctrl+Shift+R** in Alacritty to open Recall.
-
-Use `sudo docker` or follow
-[Docker’s post-install steps](https://docs.docker.com/engine/install/linux-postinstall/)
-to grant your account root-equivalent Docker access. Update Docker through APT.
 
 **If files conflict**, move the listed files aside and retry. For Neovim, move the entire
 `~/.config/nvim` directory. Workbench does not back up or restore files.
@@ -52,11 +49,11 @@ Each directory in [packages](packages/) is a group listed in
 The profile exposes hooks in `share/workbench/lifecycle/`. Workbench runs them in name order and
 stops at the first failure:
 
-| Command | Order |
-| --- | --- |
-| `install` | Install the Nix profile, link dotfiles, run `install()` |
-| `update` | Update the Nix profile, link dotfiles, run `update()` |
-| `uninstall` | Run `clean()`, unlink dotfiles, remove the Nix profile |
+| Command     | Order                                                   |
+| ----------- | ------------------------------------------------------- |
+| `install`   | Install the Nix profile, link dotfiles, run `install()` |
+| `update`    | Update the Nix profile, link dotfiles, run `update()`   |
+| `uninstall` | Run `clean()`, unlink dotfiles, remove the Nix profile  |
 
 Hooks receive the XDG base directories, `WORKBENCH` (the profile) and `WORKBENCH_RECORDS`, a
 directory for tracking what the group installed. Workbench deletes the records after `clean()`.

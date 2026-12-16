@@ -7,7 +7,7 @@ prepare_bootstrap() {
 }
 
 configure_host() {
-    require_tools sudo systemctl apt-config grep tee dpkg-query cmp install
+    require_tools sudo systemctl apt-config grep tee dpkg-query cmp install id
     configure_docker_repo
     install_missing "${bootstrap_packages[@]}" ncurses-term openssh-client gnupg \
         gjs unattended-upgrades \
@@ -15,7 +15,20 @@ configure_host() {
 
     sudo systemctl enable --now containerd.service docker.service \
         || fail 'Check containerd.service and docker.service with systemctl status.'
+    configure_docker_access
     configure_updates
+}
+
+# The docker-ce package creates the docker group.
+configure_docker_access() {
+    local user groups
+
+    user=$(id --user --name) || fail 'Cannot determine the current user.'
+    # Query by name to include membership that this login session does not have yet.
+    groups=$(id --groups --name "$user") || fail "Cannot read the groups of $user."
+    [[ " $groups " != *' docker '* ]] || return 0
+
+    sudo usermod --append --groups docker "$user" || fail "Cannot add $user to the docker group."
 }
 
 configure_updates() {
