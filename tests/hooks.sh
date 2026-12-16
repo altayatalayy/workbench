@@ -131,6 +131,23 @@ test_independent_ai_tools() {
     [[ ! -e $HOME/.codex/packages/standalone ]] || fail 'Left Codex behind.'
 }
 
+test_recall() {
+    write_command "$stubs/recall-install" <<<"echo install >>\"$log\""
+    write_command "$stubs/recall-uninstall" <<<"echo uninstall >>\"$log\""
+
+    run_hooks install
+    mkdir "$XDG_STATE_HOME/recall" || fail 'Cannot create the Recall state.'
+    ln --symbolic /nonexistent "$XDG_STATE_HOME/recall/profile" || fail 'Cannot link Recall.'
+    run_hooks update
+    run_hooks clean
+    expect_log install install uninstall
+
+    # The remaining profile now stands for an independent installation.
+    run_hooks install
+    run_hooks clean
+    [[ ! -s $log ]] || fail 'Changed an independent Recall installation.'
+}
+
 test_neovim() {
     local data="$XDG_DATA_HOME/nvim" path
     local plugins="$data/site/pack/core/opt"
@@ -209,6 +226,7 @@ INSTALL
 test_groups_are_complete
 run_test test_ai_tools ai
 run_test test_independent_ai_tools ai
+run_test test_recall recall
 run_test test_neovim neovim
 run_test test_neovim_without_user_data neovim
 run_test test_tmux tmux

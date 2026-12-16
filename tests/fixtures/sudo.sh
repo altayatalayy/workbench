@@ -12,6 +12,6 @@ case $1 in
         esac
         ;;
     systemctl) [[ " $* " == *" enable "* && " $* " == *" --now "* ]] ;;
-    apt-get | env) exit 0 ;;
+    apt-get | env | */setcap) exit 0 ;;
     *) exit 1 ;;
 esac

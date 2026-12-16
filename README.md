@@ -1,7 +1,8 @@
 # Workbench
 
 Workbench sets up a personal **Ubuntu 26.04 x86-64** desktop with Alacritty, Zsh, tmux,
-Neovim, CLI tools and fonts. Nix manages packages. GNU Stow links your dotfiles to this repo.
+Neovim, [Recall](https://github.com/altayatalayy/recall), CLI tools and fonts.
+Nix manages packages. GNU Stow links your dotfiles to this repo.
 
 ## Install
 
@@ -12,7 +13,8 @@ shell. You need internet access and sudo privileges. Keep the repo in place unti
 2. Open a new login shell and return to the repository root.
 3. Run `nix run .#install`. This enables daily Ubuntu security updates and installs Docker Engine,
    Buildx and Compose system-wide from Docker’s APT repository.
-4. Sign out and back in so desktop apps and fonts are available.
+4. Sign out and back in to load Recall Focus, desktop apps and fonts.
+   Press **Ctrl+Shift+R** in Alacritty to open Recall.
 
 Use `sudo docker` or follow
 [Docker’s post-install steps](https://docs.docker.com/engine/install/linux-postinstall/)
@@ -24,14 +26,15 @@ to grant your account root-equivalent Docker access. Update Docker through APT.
 ## Manage Workbench
 
 - Edit dotfiles directly in [packages](packages/) under each group's `dotfiles/` directory.
-- Run `nix run .#update` to update packages, plugins and AI tools and refresh dotfile links.
+- Run `nix run .#update` to update packages, Recall, plugins and AI tools and refresh dotfile links.
+  Recall requires sudo to set the hotkey capability on install and update.
   Run `nix run .#install` again to apply changes to Ubuntu settings.
 - Run `nix run .#uninstall` to remove everything Workbench installed except Nix and the Ubuntu
   packages and settings, then sign out and back in.
 
 If a command fails, fix the reported error and run it again.
 
-Workbench does not update or remove AI tools that you installed yourself.
+Workbench does not update or remove AI tools or a Recall installation that you set up yourself.
 Uninstalling also keeps settings, credentials, editor history, Neovim plugins that existed before
 the first install and Mason tools that you added with `:Mason`.
 

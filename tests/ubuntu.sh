@@ -97,7 +97,7 @@ test_ubuntu_settings() {
     expect_entries "$HOME/host-log" \
         /etc/apt/keyrings/docker.asc /etc/apt/sources.list.d/docker.sources \
         docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin \
-        docker.service containerd.service \
+        docker.service containerd.service gjs \
         apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service
     grep --quiet 'Unattended-Upgrade "1"' "$HOME/apt-policy" || fail 'Daily upgrades are disabled.'
 }

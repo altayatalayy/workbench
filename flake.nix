@@ -1,9 +1,13 @@
 {
   description = "Personal Ubuntu workstation";
   inputs.nixpkgs.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz";
+  inputs.recall = {
+    url = "git+https://github.com/altayatalayy/recall.git";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
 
   outputs =
-    { nixpkgs, ... }:
+    { nixpkgs, ... }@inputs:
     let
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
@@ -24,7 +28,7 @@
       commands = import ./lifecycle { inherit pkgs; };
     in
     {
-      packages.${system}.default = import ./packages { inherit pkgs; };
+      packages.${system}.default = import ./packages { inherit pkgs inputs; };
 
       apps.${system} = builtins.mapAttrs (action: program: {
         type = "app";

@@ -1,14 +1,15 @@
-{ pkgs }:
+{ pkgs, inputs }:
 let
   lifecycleHook = import ../lifecycle/hook.nix { inherit pkgs; };
 
-  groups = map (path: import path { inherit pkgs lifecycleHook; }) [
+  groups = map (path: import path { inherit pkgs inputs lifecycleHook; }) [
     ./ai
     ./alacritty
     ./direnv
     ./fonts
     ./git
     ./neovim
+    ./recall
     ./secrets
     ./shell
     ./tmux

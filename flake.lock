@@ -13,9 +13,30 @@
         "url": "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz"
       }
     },
+    "recall": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797419576,
+        "narHash": "sha256-1HpZNp1o4RTdPx5gsSyYUJekWWOdZAhr8/l4jYadYac=",
+        "ref": "refs/heads/main",
+        "rev": "1a6883e11a4305b0dd1cfc93d1a4e60560e720e1",
+        "revCount": 9,
+        "type": "git",
+        "url": "https://github.com/altayatalayy/recall.git"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://github.com/altayatalayy/recall.git"
+      }
+    },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "recall": "recall"
       }
     }
   },
