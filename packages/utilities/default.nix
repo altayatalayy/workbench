@@ -1,19 +1,15 @@
-{ pkgs, lifecycleHook, ... }:
-with pkgs;
-[
-  wget
-  unzip
+{ pkgs, ... }:
+{
+  packages = with pkgs; [
+    wget
+    unzip
 
-  wl-clipboard
-  xclip
+    wl-clipboard
+    xclip
 
-  htop
-  btop
-  iftop
-  nethogs
-
-  (lifecycleHook {
-    name = "utilities";
-    script = ./lifecycle.sh;
-  })
-]
+    htop
+    btop
+    iftop
+    nethogs
+  ];
+}

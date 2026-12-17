@@ -2,7 +2,6 @@
     useConfigOnly = true
 
 [core]
-    editor = nvim
     autocrlf = input
 
 [init]
@@ -28,23 +27,6 @@
 [merge]
     conflictStyle = zdiff3
 
-[credential]
-    useHttpPath = true
-
-[includeIf "gitdir:~/projects/work/"]
-    path = ~/.config/git/work.config
-
-[includeIf "gitdir:~/projects/personal/"]
-    path = ~/.config/git/personal.config
-
-[credential "https://github.com"]
-    helper =
-    helper = !gh auth git-credential
-
-[credential "https://gist.github.com"]
-    helper =
-    helper = !gh auth git-credential
-
 [filter "lfs"]
     clean = git-lfs clean -- %f
     smudge = git-lfs smudge -- %f
@@ -52,4 +34,5 @@
     required = true
 
 [include]
-    path = ~/.config/git/local.config
+    path = user.config
+    path = projects.config

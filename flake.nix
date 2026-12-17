@@ -1,5 +1,5 @@
 {
-  description = "Personal Ubuntu workstation";
+  description = "Composable Ubuntu development environments";
   inputs.nixpkgs.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz";
   inputs.recall = {
     url = "git+https://github.com/altayatalayy/recall.git";
@@ -25,18 +25,35 @@
         zsh
       ];
 
-      commands = import ./lifecycle { inherit pkgs; };
+      framework = import ./lib { inherit inputs; };
+      workstation = framework.lib.mkWorkbench {
+        modules = builtins.attrValues framework.profiles;
+      };
     in
-    {
-      packages.${system}.default = import ./packages { inherit pkgs inputs; };
+    workstation
+    // {
+      inherit (framework) lib modules profiles;
 
-      apps.${system} = builtins.mapAttrs (action: program: {
-        type = "app";
-        meta.description = "Workbench " + action;
-        program = pkgs.lib.getExe program;
-      }) commands;
+      templates = {
+        desktop = {
+          path = ./templates/desktop;
+          description = "Development workstation with Alacritty, fonts and Recall";
+        };
+        developer = {
+          path = ./templates/developer;
+          description = "Development tools with Neovim, tmux and Docker";
+        };
+        infra = {
+          path = ./templates/infra;
+          description = "Infrastructure tools with BWS, GitHub CLI and NetBird";
+        };
+      };
 
-      checks.${system} = commands // import ./tests { inherit pkgs styleTools; };
+      checks.${system} =
+        workstation.checks.${system}
+        // import ./tests {
+          inherit pkgs styleTools framework;
+        };
 
       devShells.${system}.default = pkgs.mkShellNoCC {
         packages =

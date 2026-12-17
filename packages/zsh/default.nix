@@ -1,15 +1,14 @@
-{ pkgs, lifecycleHook, ... }:
-with pkgs;
-[
-  zsh
-  zsh-autosuggestions
-  zsh-syntax-highlighting
+{ pkgs, lib, ... }:
+{
+  programs.shell = lib.mkDefault true;
 
-  # Used by .zshrc and tmux_sessions
-  fzf
+  packages = with pkgs; [
+    zsh
+    zsh-autosuggestions
+    zsh-syntax-highlighting
 
-  (lifecycleHook {
-    name = "zsh";
-    script = ./lifecycle.sh;
-  })
-]
+    # Used by .zshrc and tmux_sessions
+    fzf
+  ];
+  dotfiles.zsh = lib.mkDefault "packages/zsh/dotfiles";
+}

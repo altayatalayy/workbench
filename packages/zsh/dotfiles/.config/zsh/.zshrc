@@ -12,7 +12,12 @@ fi
 unset workbench_hook
 
 fpath=("$ZDOTDIR/functions" "$WORKBENCH/share/zsh/site-functions" $fpath)
-autoload -Uz unlock_vault get_access_token tmux_sessions
+if command -v bw >/dev/null; then
+    autoload -Uz unlock_vault
+fi
+if command -v tmux >/dev/null; then
+    autoload -Uz tmux_sessions
+fi
 autoload -Uz vcs_info compinit
 
 zstyle ':vcs_info:*' enable git

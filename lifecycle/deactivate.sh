@@ -7,14 +7,13 @@ if [[ -e $profile ]]; then
 fi
 
 remove_stale_links
-stow_configs --delete
 
 if [[ -L $state/$generation ]]; then
     nix profile wipe-history --profile "$profile" || fail 'Cannot remove old profile generations.'
     unlink "$state/$generation" || fail 'Cannot remove the current generation.'
 fi
 
-rm --recursive --force "$state/links" "$state/links.pending" "$state/records" \
+rm --recursive --force "$state/links" "$state/links.pending" "$state/records" "$state/checkout" \
     || fail 'Cannot clear the Workbench state.'
 unlink "$profile" || fail 'Cannot unlink the Workbench profile.'
 

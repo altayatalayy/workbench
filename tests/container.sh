@@ -24,6 +24,7 @@ docker build --tag workbench-test:26.04 tests || fail "Cannot build the test ima
 docker run --rm --network="$network" --user=1000:1000 --cap-drop=ALL \
     --security-opt=no-new-privileges --env HOME=/tmp/workbench-test \
     --volume /nix/store:/nix/store:ro \
+    --volume "$PWD/flake.nix:/repo/flake.nix:ro" \
     --volume "$PWD/bootstrap.sh:/repo/bootstrap.sh:ro" \
     --volume "$PWD/platforms:/repo/platforms:ro" \
     --volume "$PWD/packages:/repo/packages:ro" \

@@ -5,7 +5,9 @@ export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 export XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 
 export WORKBENCH="$XDG_STATE_HOME/workbench/profile"
-export EDITOR=nvim VISUAL=nvim
+if [ -x "$WORKBENCH/bin/nvim" ]; then
+    export EDITOR=nvim VISUAL=nvim
+fi
 
 # Preserve a parent development shell's existing search order.
 for dir in /nix/var/nix/profiles/default/bin "$HOME/.local/bin" "$WORKBENCH/bin"; do
@@ -16,6 +18,11 @@ for dir in /nix/var/nix/profiles/default/bin "$HOME/.local/bin" "$WORKBENCH/bin"
 done
 unset dir
 export PATH
+
+case ":${TERMINFO_DIRS:-}:" in
+    *":$WORKBENCH/share/terminfo:"*) ;;
+    *) export TERMINFO_DIRS="$WORKBENCH/share/terminfo:${TERMINFO_DIRS:-}" ;;
+esac
 
 case ":${XDG_DATA_DIRS:-}:" in
     *":$WORKBENCH/share:"*) ;;

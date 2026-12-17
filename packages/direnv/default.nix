@@ -1,11 +1,10 @@
-{ pkgs, lifecycleHook, ... }:
-with pkgs;
-[
-  direnv
-  nix-direnv
+{ pkgs, lib, ... }:
+{
+  programs.shell = lib.mkDefault true;
 
-  (lifecycleHook {
-    name = "direnv";
-    script = ./lifecycle.sh;
-  })
-]
+  packages = with pkgs; [
+    direnv
+    nix-direnv
+  ];
+  dotfiles.direnv = lib.mkDefault "packages/direnv/dotfiles";
+}

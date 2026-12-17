@@ -28,6 +28,7 @@ source "$PWD/lifecycle/common.sh"
 source "$PWD/packages/$group/lifecycle.sh"
 "\$1"
 HOOK
+    echo "$group" >"$hooks/../order" || fail 'Cannot set hook order.'
     source lifecycle/hooks.sh || exit 1
     exec 9<"$state" || fail 'Cannot open the test state.'
 
@@ -47,19 +48,6 @@ expect_log() {
     actual=$(<"$log") || fail 'Cannot read the action log.'
     [[ $actual == "$expected" ]] || fail "Expected: $expected. Got: $actual"
     : >"$log" || fail 'Cannot reset the action log.'
-}
-
-test_groups_are_complete() {
-    local group
-    local environment=(XDG_CONFIG_HOME=/ XDG_CACHE_HOME=/ XDG_DATA_HOME=/ XDG_STATE_HOME=/
-        WORKBENCH_RECORDS=/ PLUGIN_DIR=/ TPM=/)
-
-    for group in packages/*/; do
-        [[ -f $group/default.nix && -f $group/lifecycle.sh ]] || fail "Incomplete group: $group"
-        { cat "$group/lifecycle.sh" && echo 'declare -F install update clean >/dev/null'; } \
-            | env "${environment[@]}" "$BASH" \
-            || fail "Define install(), update() and clean() in $group."
-    done
 }
 
 prepare_vendors() {
@@ -223,7 +211,23 @@ INSTALL
     [[ -d $XDG_DATA_HOME/tmux/plugins ]] || fail 'Removed independent tmux plugins.'
 }
 
-test_groups_are_complete
+test_remove_group() {
+    local next="$tmp/next" directory="$profile/share/workbench/lifecycle"
+    mkdir --parents "$next/share/workbench/lifecycle" || fail 'Cannot create the new generation.'
+    write_command "$directory/keep" <<<"exit 1"
+    write_command "$directory/remove" <<'HOOK'
+[[ $1 == clean ]] || exit 1
+echo removed >>"$log"
+HOOK
+    ln --symbolic "$directory/keep" "$next/share/workbench/lifecycle/keep" \
+        || fail 'Cannot retain hook.'
+    printf 'keep\nremove\n' >"$directory/../order" || fail 'Cannot write hook order.'
+
+    run_hooks clean "$next"
+    expect_log removed
+}
+
+run_test test_remove_group ai
 run_test test_ai_tools ai
 run_test test_independent_ai_tools ai
 run_test test_recall recall

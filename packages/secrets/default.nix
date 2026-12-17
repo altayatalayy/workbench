@@ -1,4 +1,4 @@
-{ pkgs, lifecycleHook, ... }:
+{ pkgs, ... }:
 let
   unfreePkgs = import pkgs.path {
     inherit (pkgs.stdenv.hostPlatform) system;
@@ -14,13 +14,20 @@ let
     };
   });
 in
-[
-  pkgs.bitwarden-cli
-  pkgs.libsecret
-  bws
-
-  (lifecycleHook {
-    name = "secrets";
-    script = ./lifecycle.sh;
-  })
-]
+{
+  packages = [
+    pkgs.bitwarden-cli
+    pkgs.libsecret
+    bws
+    (pkgs.writeShellApplication {
+      name = "workbench-secret";
+      bashOptions = [ ];
+      runtimeInputs = [
+        bws
+        pkgs.libsecret
+        pkgs.jq
+      ];
+      text = builtins.readFile ./secret.sh;
+    })
+  ];
+}

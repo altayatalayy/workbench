@@ -1,7 +1,6 @@
-{ pkgs, lifecycleHook, ... }:
-[
-  (lifecycleHook {
-    name = "ai";
+{ pkgs, ... }:
+{
+  hooks.ai = {
     script = ./lifecycle.sh;
 
     # The vendor installers and updaters call these tools.
@@ -19,5 +18,5 @@
       util-linux
       zstd
     ];
-  })
-]
+  };
+}

@@ -1,12 +1,25 @@
-# Package a group's lifecycle.sh where the Workbench commands discover it in the profile.
 { pkgs }:
 {
   name,
   script,
-  runtimeInputs ? [ ],
-  runtimeEnv ? { },
+  runtimeInputs,
+  runtimeEnv,
+  secrets,
+  ...
 }:
 let
+  inherit (pkgs) lib;
+  loadSecret =
+    key: id:
+    if builtins.match "[A-Z][A-Z0-9_]*" key == null || key == "BWS_ACCESS_TOKEN" then
+      throw "Invalid secret variable ${key} in ${name}"
+    else
+      ''
+        ${key}=$(BWS_ACCESS_TOKEN="$BWS_ACCESS_TOKEN" "$WORKBENCH/bin/workbench-secret" \
+            ${id}) || exit 1
+        export ${key}
+      '';
+
   hook = pkgs.writeShellApplication {
     name = "workbench-${name}-lifecycle";
     bashOptions = [ ];
@@ -15,17 +28,22 @@ let
 
     text = ''
       ${builtins.readFile ./common.sh}
+      export -n BWS_ACCESS_TOKEN
       ${builtins.readFile script}
 
-      declare -F install update clean >/dev/null \
-          || fail 'Define install(), update() and clean() in packages/${name}/lifecycle.sh.'
-
       case ''${1:-} in
-          install) install ;;
-          update) update ;;
-          clean) clean ;;
+          install) declare -F install >/dev/null || fail 'Define install() for ${name}.' ;;
+          update | clean) declare -F "$1" >/dev/null || exit 0 ;;
           *) fail 'Expected install, update or clean.' ;;
       esac
+
+      ${lib.optionalString (secrets != { }) ''
+        if [[ $1 != clean ]]; then
+            ${lib.concatStrings (lib.mapAttrsToList loadSecret secrets)}
+        fi
+      ''}
+      unset BWS_ACCESS_TOKEN
+      "$1"
     '';
   };
 in

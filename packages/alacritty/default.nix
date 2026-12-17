@@ -1,10 +1,10 @@
-{ pkgs, lifecycleHook, ... }:
-with pkgs;
-[
-  alacritty
+{ pkgs, lib, ... }:
+{
+  programs.zsh = lib.mkDefault true;
+  programs.fonts = lib.mkDefault true;
 
-  (lifecycleHook {
-    name = "alacritty";
-    script = ./lifecycle.sh;
-  })
-]
+  packages = with pkgs; [
+    alacritty
+  ];
+  dotfiles.alacritty = lib.mkDefault "packages/alacritty/dotfiles";
+}

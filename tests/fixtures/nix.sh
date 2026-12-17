@@ -11,7 +11,11 @@ case $1 in
         ;;
     store) [[ $2 == ping ]] ;;
     build)
-        [[ $2 == .#default && $3 == --no-link && $4 == --profile ]] || exit 1
+        if [[ $2 == .#default && $3 == --out-link && $5 == --print-out-paths ]]; then
+            echo "$HOME/profile"
+            exit 0
+        fi
+        [[ $2 == "$HOME/profile" && $3 == --no-link && $4 == --profile ]] || exit 1
         profile=$5
         ln --symbolic --force --no-target-directory "$HOME/profile" "$profile-1-link" || exit 1
         ln --symbolic --force --no-target-directory profile-1-link "$profile" || exit 1

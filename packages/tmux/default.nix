@@ -1,4 +1,4 @@
-{ pkgs, lifecycleHook, ... }:
+{ pkgs, lib, ... }:
 let
   # XDG_DATA_HOME is only known at runtime, so the shell expands it.
   pluginDir = "workbench/tmux-plugins";
@@ -40,17 +40,21 @@ let
     };
   };
 in
-[
-  tmux
-  tpm
+{
+  programs.zsh = lib.mkDefault true;
 
-  (lifecycleHook {
-    name = "tmux";
+  packages = [
+    tmux
+    tpm
+  ];
+  dotfiles.tmux = lib.mkDefault "packages/tmux/dotfiles";
+
+  hooks.tmux = {
     script = ./lifecycle.sh;
     runtimeInputs = [ tmux ] ++ tools;
     runtimeEnv = {
       PLUGIN_DIR = pluginDir;
       TPM = "${tpm}/share/tmux-plugins/tpm";
     };
-  })
-]
+  };
+}

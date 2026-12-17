@@ -1,4 +1,4 @@
-{ pkgs, lifecycleHook, ... }:
+{ pkgs, lib, ... }:
 let
   # Keep parser builds and Mason runtimes behind the project's toolchain.
   tools = with pkgs; [
@@ -34,15 +34,17 @@ let
     '';
   };
 in
-[
-  neovim
+{
+  packages = [
+    neovim
+  ];
+  dotfiles.neovim = lib.mkDefault "packages/neovim/dotfiles";
 
-  (lifecycleHook {
-    name = "neovim";
+  hooks.neovim = {
     script = ./lifecycle.sh;
     runtimeInputs = [
       neovim
       pkgs.findutils
     ];
-  })
-]
+  };
+}

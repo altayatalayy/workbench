@@ -1,20 +1,30 @@
 # shellcheck shell=bash
-: "${action:?}" "${profile:?}"
-
-check_configs
+: "${action:?}" "${profile:?}" "${repo:?}" "${state:?}"
 
 if [[ $action == update ]]; then
     nix flake update --refresh || fail 'Cannot refresh flake.lock. Check the network.'
-else
-    configure_host
 fi
-
-nix build .#default --no-link --profile "$profile" || fail 'Cannot activate the Nix profile.'
 
 tmp=$(mktemp --directory) || fail 'Cannot create the installation directory.'
 trap 'rm --recursive --force -- "$tmp"' EXIT
-link_configs "$tmp/links"
 
+# Inspect the exact generation before changing the host or switching the profile.
+next=$(nix build .#default --out-link "$tmp/next" --print-out-paths) \
+    || fail 'Cannot build Workbench.'
+read_configs "$next/share/workbench"
+check_configs
+
+if [[ $action == install ]]; then
+    configure_host
+fi
+
+if [[ -e $profile ]]; then
+    run_hooks clean "$next"
+fi
+printf '%s\n' "$repo" >"$state/checkout" || fail 'Cannot record the configuration checkout.'
+nix build "$next" --no-link --profile "$profile" || fail 'Cannot activate the Nix profile.'
+
+link_configs
 run_hooks "$action"
 
 echo 'Workbench is ready. Start a new login session.'

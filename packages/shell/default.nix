@@ -1,11 +1,14 @@
-{ pkgs, lifecycleHook, ... }:
-with pkgs;
-[
-  ripgrep
-  jq
+{ pkgs, lib, ... }:
+{
+  packages = with pkgs; [
+    curl
+    xz
+    openssh
+    gnupg
+    (lib.lowPrio ncurses)
 
-  (lifecycleHook {
-    name = "shell";
-    script = ./lifecycle.sh;
-  })
-]
+    ripgrep
+    jq
+  ];
+  dotfiles.shell = lib.mkDefault "packages/shell/dotfiles";
+}

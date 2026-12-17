@@ -6,11 +6,11 @@ if [[ ! -f /.dockerenv || $HOME != /tmp/workbench-test ]]; then
 fi
 : "${bundle:?}" "${install:?}" "${update:?}" "${uninstall:?}"
 
-require_tools fc-match grep install ln mkdir python3 unlink
+require_tools cmp fc-match grep install ln mkdir python3 unlink
 
 bin="$HOME/bin"
 state="$HOME/.local/state/workbench"
-local_git="$HOME/.config/git/local.config"
+user_git="$HOME/.config/git/user.config"
 
 prepare_home() {
     local profile="$HOME/profile"
@@ -19,16 +19,19 @@ prepare_home() {
 
     mkdir --parents "$bin" "$profile/bin" "$hooks" "$HOME/.config/git" \
         || fail 'Cannot create fixture directories.'
-    echo before >"$local_git" || fail 'Cannot create the original Git config.'
+    echo before >"$user_git" || fail 'Cannot create the original Git config.'
 
     # Use the real bundle for shell and desktop integration, with stand-ins for the hooks.
     for resource in "$bundle"/share/*; do
         [[ ${resource##*/} != workbench ]] || continue
         ln --symbolic "$resource" "$profile/share/" || fail "Cannot link $resource."
     done
-    for tool in alacritty tmux zsh git fzf direnv; do
+    for tool in alacritty tmux zsh git fzf direnv ssh curl xz gpg; do
         ln --symbolic "$bundle/bin/$tool" "$profile/bin/$tool" || fail "Cannot link $tool."
     done
+    printf 'first\nsecond\n' >"$hooks/../order" || fail 'Cannot set hook order.'
+    cp "$bundle/share/workbench/dotfiles" "$hooks/../" || fail 'Cannot copy dotfile groups.'
+    echo projects/example >"$hooks/../projects" || fail 'Cannot set project directories.'
     for hook in first second; do
         install tests/fixtures/hook.sh "$hooks/$hook" || fail "Cannot prepare the $hook hook."
     done
@@ -68,8 +71,31 @@ test_bootstrap() {
     first=$(<"$config") || fail 'Missing Nix configuration.'
     bash bootstrap.sh || fail 'Cannot repeat bootstrap.'
 
+    [[ ! -e $HOME/host-log ]] || fail 'Bootstrap used sudo with Nix already installed.'
     [[ $(<"$config") == "$first" ]] || fail 'Repeated bootstrap changed the Nix configuration.'
 }
+
+test_bootstrap_dependencies() (
+    source platforms/ubuntu/apt.sh || exit 1
+    local tools="$HOME/bootstrap" requested
+    mkdir "$tools" || fail 'Cannot prepare a bootstrap PATH.'
+
+    install_missing() {
+        requested="$*"
+        /usr/bin/ln --symbolic --force /bin/true "$tools/curl" || exit 1
+        /usr/bin/ln --symbolic --force /bin/true "$tools/xz" || exit 1
+    }
+
+    PATH="$tools" prepare_bootstrap
+    [[ $requested == 'ca-certificates curl xz-utils' ]] || fail 'Missing bootstrap dependencies.'
+
+    unlink "$tools/xz" || exit 1
+    PATH="$tools" prepare_bootstrap
+    [[ $requested == 'ca-certificates xz-utils' ]] || fail 'Requested an existing curl.'
+
+    PATH="$tools" prepare_bootstrap
+    [[ $requested == ca-certificates ]] || fail 'Requested existing bootstrap tools.'
+)
 
 test_docker_conflicts() {
     install tests/fixtures/dpkg-query.sh "$bin/dpkg-query" || fail 'Cannot simulate conflicts.'
@@ -82,6 +108,8 @@ test_docker_conflicts() {
 
 test_install_recovery() {
     FAIL_HOOK=second expect_failure 'The second install hook failed' "$install"
+    [[ $(grep --count --line-regexp update "$HOME/host-log") == 1 ]] \
+        || fail 'Expected one APT refresh per install.'
     [[ -L $state/profile ]] || fail 'Missing generation after a hook failure.'
     expect_actions 'nix build' 'first install'
 
@@ -97,9 +125,16 @@ test_ubuntu_settings() {
     expect_entries "$HOME/host-log" \
         /etc/apt/keyrings/docker.asc /etc/apt/sources.list.d/docker.sources \
         docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin \
-        docker.service containerd.service usermod gjs \
+        docker.service containerd.service usermod gjs netbird netbird.service \
         apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service
-    grep --quiet 'Unattended-Upgrade "1"' "$HOME/apt-policy" || fail 'Daily upgrades are disabled.'
+    if grep --quiet --extended-regexp '^(curl|xz-utils|openssh-client|gnupg|ncurses-term)$' \
+        "$HOME/host-log"; then
+        fail 'Requested a user tool through APT.'
+    fi
+
+    cmp "$HOME/apt-policy" platforms/ubuntu/26.04/90workbench || fail 'Wrong update policy.'
+    expect_entries "$HOME/apt-policy" 'APT::Periodic::Unattended-Upgrade "1";' \
+        'APT::Periodic::Update-Package-Lists "1";' 'Unattended-Upgrade::Automatic-Reboot "false";'
 }
 
 test_update() {
@@ -120,12 +155,22 @@ test_desktop_login() (
     while IFS= read -r setting; do
         case $setting in
             PATH=*) export PATH="${setting#*=}" ;;
+            TERMINFO_DIRS=*) export TERMINFO_DIRS="${setting#*=}" ;;
             XDG_DATA_DIRS=*) export XDG_DATA_DIRS="${setting#*=}" ;;
         esac
     done <<<"$settings"
 
     [[ $(command -v alacritty) == "$state/profile/bin/alacritty" ]] || fail 'Missing Alacritty.'
     [[ :$XDG_DATA_DIRS: == *:/usr/share/gnome:* ]] || fail 'Lost existing XDG data directories.'
+    for tool in ssh curl xz gpg; do
+        [[ $(command -v "$tool") == "$state/profile/bin/$tool" ]] || fail "Missing $tool."
+    done
+    ssh -G -T -F /dev/null localhost >/dev/null || fail 'Cannot load SSH configuration.'
+    for term in alacritty tmux-256color; do
+        entry=$(/usr/bin/infocmp "$term") || fail "Cannot look up $term."
+        [[ $entry == *"$state/profile/share/terminfo/"* ]] || fail "Wrong terminfo for $term."
+    done
+
     python3 tests/desktop.py || fail 'Cannot discover Alacritty and its icon.'
 
     font=$(fc-match --format='%{file}' 'Hack Nerd Font') || fail 'Font lookup failed.'
@@ -135,14 +180,15 @@ test_desktop_login() (
 test_uninstall() {
     FAIL_HOOK=second expect_failure 'The second clean hook failed' "$uninstall"
     [[ -L $state/profile && -L $HOME/.config/nvim ]] || fail 'Continued after a failed hook.'
-    expect_actions 'first clean'
+    expect_actions ''
 
     "$uninstall" || fail 'Cannot uninstall Workbench.'
-    expect_actions 'first clean' 'second clean' 'profile wipe-history'
+    expect_actions 'second clean' 'first clean' 'profile wipe-history'
 
     [[ ! -L $HOME/.config/environment.d/99-workbench.conf ]] || fail 'Left desktop settings linked.'
     [[ ! -L $state/profile && ! -L $state/profile-1-link ]] || fail 'Left profile links behind.'
     [[ ! -L $HOME/.config/nvim ]] || fail 'Left Neovim linked.'
+    [[ -d $HOME/projects/example ]] || fail 'Missing project directory after uninstall.'
     [[ ! -e $state/records ]] || fail 'Left hook records behind.'
 
     # Simulate interruption after removing the generation but before unlinking the profile.
@@ -151,11 +197,12 @@ test_uninstall() {
     [[ ! -L $state/profile ]] || fail 'Left a dangling profile.'
 
     "$uninstall" || fail 'Cannot repeat uninstall.'
-    [[ $(<"$local_git") == before ]] || fail 'Lost the original Git config.'
+    [[ $(<"$user_git") == before ]] || fail 'Lost the original Git config.'
 }
 
 prepare_home
 test_bootstrap
+test_bootstrap_dependencies || exit 1
 expect_failure 'before updating' "$update"
 test_docker_conflicts
 test_install_recovery

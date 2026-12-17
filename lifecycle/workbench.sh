@@ -5,7 +5,7 @@ check_user
 require_tools nix
 
 repo=$(pwd -P) || fail 'Cannot locate the current directory.'
-[[ -f $repo/lifecycle/default.nix && -d $repo/packages ]] || fail 'Run from the Workbench root.'
+[[ -f $repo/flake.nix ]] || fail 'Run from the configuration flake root.'
 
 export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
