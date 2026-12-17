@@ -12,17 +12,29 @@ run_test() {
     repo="$tmp/repo"
     state="$HOME/.local/state/workbench"
     config="$HOME/.config"
-    packages="$repo/packages"
+    packages="$tmp/packages"
+    manifest="$tmp/manifest"
 
     mkdir --parents "$repo" "$state" "$config/git" || fail 'Cannot create the test checkout.'
-    cp --recursive packages "$repo/" || fail 'Cannot copy the packages.'
+    mkdir "$packages" "$manifest" || fail 'Cannot prepare the module directories.'
+    touch "$manifest/projects" || fail 'Cannot prepare the project list.'
+
+    local group
+    for group in packages/*/dotfiles; do
+        cp --recursive "$group" "$tmp/${group%/*}" || fail "Cannot copy $group."
+    done
     chmod --recursive u+w "$packages" || fail 'Cannot make the test packages writable.'
     source lifecycle/dotfiles.sh || exit 1
 
-    configs=("$packages"/*/dotfiles)
+    read_modules
     echo "$repo" >"$state/checkout" || fail 'Cannot record the test checkout.'
     echo "Running $1"
     "$1" || fail "$1 failed."
+}
+
+read_modules() {
+    printf '%s\n' "$packages"/* >"$manifest/dotfiles" || fail 'Cannot select modules.'
+    read_configs "$manifest"
 }
 
 test_all_conflicts_are_reported() {
@@ -34,11 +46,13 @@ test_all_conflicts_are_reported() {
     echo local >"$HOME/.zshenv" || fail 'Cannot create the original Zsh config.'
     mkdir "$config/nvim" || fail 'Cannot create the Neovim directory.'
 
+    touch "$config/nvim/init.lua" || fail 'Cannot create a Neovim conflict.'
+
     if report=$(check_configs 2>&1); then
         fail 'Validation accepted existing configurations.'
     fi
 
-    for conflict in .config/git/config .config/nvim .zshenv blocked/sub .zshenv/child \
+    for conflict in .config/git/config .config/nvim/init.lua .zshenv blocked/sub .zshenv/child \
         projects.config; do
         [[ $report == *"$conflict"* ]] || fail "Missing conflict for $conflict in $report"
     done
@@ -58,14 +72,15 @@ test_existing_directory_link_is_preserved() {
 }
 
 test_install_and_checkout_ownership() {
-    local nvim="$packages/neovim/dotfiles/.config/nvim"
-    local git_config="$packages/git/dotfiles/.config/git/config"
+    local nvim="$packages/neovim/.config/nvim"
+    local git_config="$packages/git/.config/git/config"
     local original_repo=$repo
 
     check_configs
     link_configs
 
-    [[ $config/nvim -ef $nvim ]] || fail 'Stow did not link the entire Neovim directory.'
+    [[ ! -L $config/nvim && $config/nvim/init.lua -ef $nvim/init.lua ]] \
+        || fail 'Expected an individual link for init.lua.'
     [[ $config/git/config -ef $git_config ]] || fail 'Stow did not link the Git config.'
     repo="$tmp/other" expect_failure "$original_repo" check_checkout
 }
@@ -74,12 +89,12 @@ test_retry_after_partial_restow() {
     check_configs
     link_configs
     cp "$state/links" "$tmp/original-links" || fail 'Cannot save the original list.'
-    touch "$packages/alacritty/dotfiles/.new" || fail 'Cannot add an Alacritty dotfile.'
+    touch "$packages/alacritty/.new" || fail 'Cannot add an Alacritty dotfile.'
     check_configs
 
     # Git fails after Alacritty has linked its new file.
     echo local >"$HOME/.conflict" || fail 'Cannot create a local file.'
-    touch "$packages/git/dotfiles/.conflict" || fail 'Cannot create the late conflict.'
+    touch "$packages/git/.conflict" || fail 'Cannot create the late conflict.'
     expect_failure '.conflict' link_configs
 
     cmp "$tmp/original-links" "$state/links" || fail 'Failed restow replaced the dotfile list.'
@@ -87,7 +102,7 @@ test_retry_after_partial_restow() {
 
     # Removing the package prevents Stow from cleaning up the pending link itself.
     mv "$packages/alacritty" "$tmp/alacritty" || fail 'Cannot simulate package removal.'
-    configs=("$packages"/*/dotfiles)
+    read_modules
     rm "$HOME/.conflict" || fail 'Cannot clear the late conflict.'
     check_configs
     [[ -L $HOME/.new ]] || fail 'Validation removed a stale link.'
@@ -110,40 +125,68 @@ test_uninstall_preserves_user_files() {
 
     [[ $(<"$config/git/personal.config") == private ]] || fail 'Private Git settings changed.'
     [[ $(readlink "$config/git/ignore") == "$tmp/local" ]] || fail 'Removed a user-owned link.'
-    [[ ! -L $config/nvim ]] || fail 'Left Neovim linked.'
+    [[ ! -L $config/nvim/init.lua ]] || fail 'Left Neovim linked.'
     [[ ! -L $config/git/config ]] || fail 'Left a link from the removed Git package.'
 }
 
-test_consumer_profiles() {
-    local manifest="$tmp/manifest" personal="$repo/dotfiles"
-    mkdir "$manifest" "$personal" || fail 'Cannot prepare the user module.'
-    mv "$packages" "$manifest/defaults" || fail 'Cannot prepare default dotfiles.'
-    printf 'git/dotfiles\ndotfiles\n' >"$manifest/dotfiles" || fail 'Cannot select groups.'
-    touch "$manifest/projects" || fail 'Cannot create the project list.'
-    echo custom >"$personal/.custom" || fail 'Cannot add a user dotfile.'
-
-    read_configs "$manifest"
+test_overrides() {
+    local overrides="$repo/overrides" git="$config/git" lock="$config/nvim/nvim-pack-lock.json"
     check_configs
     link_configs
-    [[ $(<"$HOME/.custom") == custom && -L $config/git/config ]] || fail 'Missing user links.'
-    [[ ! -e $HOME/.zshenv ]] || fail 'Linked a disabled group.'
+    echo local >"$lock" || fail 'Cannot write application state.'
 
-    echo edited >"$config/git/config" || fail 'Cannot edit a default.'
-    read_configs "$manifest"
-    [[ $(<"$config/git/config") == edited ]] || fail 'Overwrote a user edit.'
-    touch "$repo/git/dotfiles/.custom" || fail 'Cannot create a duplicate target.'
-    expect_failure 'Duplicate target .custom' check_configs
-
-    echo dotfiles >"$manifest/dotfiles" || fail 'Cannot disable Git.'
-    read_configs "$manifest"
+    mkdir --parents "$overrides/.config/git" || fail 'Cannot create overrides.'
+    echo custom >"$overrides/.config/git/config" || fail 'Cannot override Git.'
+    echo extra >"$overrides/.extra" || fail 'Cannot add a dotfile.'
+    read_modules
     check_configs
     link_configs
-    [[ ! -L $config/git/config && -L $HOME/.custom ]] || fail 'Incorrect profile switch.'
+    [[ $git/config -ef $overrides/.config/git/config ]] || fail 'Missing override.'
+    [[ $git/ignore -ef $packages/git/.config/git/ignore ]] || fail 'Lost a default.'
+    [[ $HOME/.extra -ef $overrides/.extra ]] || fail 'Missing extra file.'
+
+    mv "$packages/git" "$packages/git-next" || fail 'Cannot change generation.'
+    echo newer >"$packages/git-next/.config/git/ignore" || fail 'Cannot change a default.'
+    read_modules
+    check_configs
+    link_configs
+    [[ $(<"$git/config") == custom && $(<"$git/ignore") == newer ]] \
+        || fail 'Update did not preserve precedence.'
+
+    unlink "$overrides/.config/git/config" || fail 'Cannot remove the override.'
+    read_modules
+    check_configs
+    link_configs
+    [[ $git/config -ef $packages/git-next/.config/git/config ]] || fail 'Default not restored.'
+
+    mv "$overrides" "$tmp/removed" || fail 'Cannot remove overrides.'
+    read_modules
+    check_configs
+    link_configs
+    [[ ! -L $HOME/.extra ]] || fail 'Left an override linked.'
+    [[ $(<"$lock") == local ]] || fail 'Changed application state.'
+}
+
+test_override_conflicts() {
+    mkdir "$repo/overrides" || fail 'Cannot create overrides.'
+    touch "$repo/overrides/.config" || fail 'Cannot mask a directory.'
+    read_modules
+    expect_failure 'beneath file .config' check_configs
+
+    mv "$repo/overrides/.config" "$repo/overrides/.zshenv" || fail 'Cannot move the override.'
+    echo private >"$HOME/.zshenv" || fail 'Cannot create an unmanaged file.'
+    expect_failure '.zshenv' check_configs
+    [[ $(<"$HOME/.zshenv") == private ]] || fail 'Changed an unmanaged file.'
+}
+
+test_duplicate_modules() {
+    touch "$packages/git/.zshenv" || fail 'Cannot create a duplicate.'
+    expect_failure 'Duplicate target .zshenv' check_configs
 }
 
 test_project_mappings() {
     : "${bundle:?}"
-    local git_dir="$repo/dotfiles/.config/git" clients="$HOME/client projects" directory name
+    local git_dir="$repo/overrides/.config/git" clients="$HOME/client projects" directory name
     ln --symbolic "$bundle" "$state/profile" || fail 'Cannot set the active profile.'
     mkdir --parents "$git_dir" || fail 'Cannot prepare user dotfiles.'
     for name in user company team; do
@@ -174,7 +217,9 @@ test_project_mappings() {
 }
 
 run_test test_project_mappings
-run_test test_consumer_profiles
+run_test test_overrides
+run_test test_override_conflicts
+run_test test_duplicate_modules
 run_test test_all_conflicts_are_reported
 run_test test_existing_directory_link_is_preserved
 run_test test_install_and_checkout_ownership

@@ -20,10 +20,6 @@ prepare_home() {
     echo private >"$data/nvim/harpoon/marks" || fail 'Cannot create Neovim data.'
     ln --symbolic "$bundle" "$HOME/profile" || fail 'Cannot link the bundle.'
 
-    # vim.pack updates its lockfile in the checkout.
-    cp --recursive /repo "$HOME/repo" || fail 'Cannot copy the checkout.'
-    chmod --recursive u+w "$HOME/repo" || fail 'Cannot make the checkout writable.'
-
     # Expose only the commands that must come from the host.
     for tool in nix nix-env sudo apt-config; do
         install "tests/fixtures/$tool.sh" "$bin/$tool" || fail "Cannot prepare $tool."
@@ -38,7 +34,7 @@ run_workbench() {
     local mason_log="$HOME/.local/state/nvim/mason.log"
 
     echo "Running ${1##*/}"
-    if ! (cd "$HOME/repo" && PATH="$bin" "$1"); then
+    if ! PATH="$bin" "$1"; then
         [[ ! -e $mason_log ]] || cat "$mason_log"
         fail "${1##*/} failed."
     fi
@@ -50,8 +46,8 @@ list_installations() {
 }
 
 check_installations() {
-    local tool plugin file
-    local lockfile="$HOME/repo/packages/neovim/dotfiles/.config/nvim/nvim-pack-lock.json"
+    local tool plugin file plugins
+    local lockfile="$HOME/.config/nvim/nvim-pack-lock.json"
 
     for tool in codex claude copilot; do
         "$local_bin/$tool" --version || fail "Cannot run $tool."
@@ -62,7 +58,9 @@ check_installations() {
     for tool in lua-language-server stylua bash-language-server shellcheck shfmt; do
         [[ -x $data/nvim/mason/bin/$tool ]] || fail "Missing Mason tool $tool."
     done
-    for plugin in $("$bundle/bin/jq" --raw-output '.plugins | keys[]' "$lockfile"); do
+    plugins=$("$bundle/bin/jq" --exit-status --raw-output '.plugins | keys[]' "$lockfile") \
+        || fail 'Missing Neovim plugin lock entries.'
+    for plugin in $plugins; do
         [[ -d $data/nvim/site/pack/core/opt/$plugin ]] || fail "Missing Neovim plugin $plugin."
     done
     [[ -f $data/nvim/site/parser/zig.so ]] || fail 'Missing Neovim parsers.'
@@ -110,7 +108,7 @@ test_uninstall() {
     for path in "$data/workbench" "$data/nvim/site" "$data/nvim/mason/packages/stylua" \
         "$data/nvim/mason/bin/stylua" "$HOME/.cache/nvim/luac" \
         "$data/claude" "$HOME/.codex/packages/standalone" \
-        "$HOME/.local/state/recall/profile" "$state/profile" "$HOME/.config/nvim"; do
+        "$HOME/.local/state/recall/profile" "$state/profile" "$HOME/.config/nvim/init.lua"; do
         [[ ! -e $path && ! -L $path ]] || fail "Left $path behind."
     done
     [[ -z $(find "$local_bin" -mindepth 1) ]] || fail 'Left commands in ~/.local/bin.'

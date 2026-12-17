@@ -47,7 +47,7 @@ in
     tmux
     tpm
   ];
-  dotfiles.tmux = lib.mkDefault "packages/tmux/dotfiles";
+  dotfiles.tmux = lib.mkDefault ./dotfiles;
 
   hooks.tmux = {
     script = ./lifecycle.sh;

@@ -6,5 +6,5 @@
     direnv
     nix-direnv
   ];
-  dotfiles.direnv = lib.mkDefault "packages/direnv/dotfiles";
+  dotfiles.direnv = lib.mkDefault ./dotfiles;
 }

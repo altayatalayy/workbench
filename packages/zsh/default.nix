@@ -10,5 +10,5 @@
     # Used by .zshrc and tmux_sessions
     fzf
   ];
-  dotfiles.zsh = lib.mkDefault "packages/zsh/dotfiles";
+  dotfiles.zsh = lib.mkDefault ./dotfiles;
 }

@@ -23,5 +23,5 @@ in
     pkgs.git-lfs
   ]
   ++ lib.optional (mappings != { }) projects;
-  dotfiles.git = lib.mkDefault "packages/git/dotfiles";
+  dotfiles.git = lib.mkDefault ./dotfiles;
 }

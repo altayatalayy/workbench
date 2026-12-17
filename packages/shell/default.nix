@@ -10,5 +10,5 @@
     ripgrep
     jq
   ];
-  dotfiles.shell = lib.mkDefault "packages/shell/dotfiles";
+  dotfiles.shell = lib.mkDefault ./dotfiles;
 }

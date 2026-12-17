@@ -116,7 +116,7 @@ test_install_recovery() {
     "$install" || fail 'Cannot retry a failed installation.'
     "$install" || fail 'Cannot repeat an installation.'
 
-    [[ -L $HOME/.config/nvim ]] || fail 'Missing Neovim configuration.'
+    [[ -L $HOME/.config/nvim/init.lua ]] || fail 'Missing Neovim configuration.'
     expect_actions 'nix build' 'first install' 'second install' \
         'nix build' 'first install' 'second install'
 }
@@ -179,7 +179,8 @@ test_desktop_login() (
 
 test_uninstall() {
     FAIL_HOOK=second expect_failure 'The second clean hook failed' "$uninstall"
-    [[ -L $state/profile && -L $HOME/.config/nvim ]] || fail 'Continued after a failed hook.'
+    [[ -L $state/profile && -L $HOME/.config/nvim/init.lua ]] \
+        || fail 'Continued after a failed hook.'
     expect_actions ''
 
     "$uninstall" || fail 'Cannot uninstall Workbench.'
@@ -187,7 +188,7 @@ test_uninstall() {
 
     [[ ! -L $HOME/.config/environment.d/99-workbench.conf ]] || fail 'Left desktop settings linked.'
     [[ ! -L $state/profile && ! -L $state/profile-1-link ]] || fail 'Left profile links behind.'
-    [[ ! -L $HOME/.config/nvim ]] || fail 'Left Neovim linked.'
+    [[ ! -L $HOME/.config/nvim/init.lua ]] || fail 'Left Neovim linked.'
     [[ -d $HOME/projects/example ]] || fail 'Missing project directory after uninstall.'
     [[ ! -e $state/records ]] || fail 'Left hook records behind.'
 

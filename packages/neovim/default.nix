@@ -38,7 +38,7 @@ in
   packages = [
     neovim
   ];
-  dotfiles.neovim = lib.mkDefault "packages/neovim/dotfiles";
+  dotfiles.neovim = lib.mkDefault ./dotfiles;
 
   hooks.neovim = {
     script = ./lifecycle.sh;

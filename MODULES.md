@@ -1,55 +1,56 @@
-# Modules and authentication
+# Configure Workbench
 
-`workbench.lib.mkWorkbench { modules = [ ... ]; }` evaluates Nix modules with `lib.evalModules`.
-Use `workbench.profiles`, individual `workbench.modules`, local files or inline modules.
-Modules receive `config`, `lib` and `pkgs`. See [options](lib/options.nix) and
-[profile definitions](profiles/default.nix).
-
-## Ubuntu setup
-
-The shell module provides curl, xz, OpenSSH, GnuPG and terminal definitions through Nix.
-Use `ubuntu.packages` for dependencies that need system integration. Docker and NetBird pin
-their repository keys in their own modules.
-
-[Ubuntu setup](platforms/ubuntu/) checks for conflicts, installs missing packages together
-and enables services. Keep release-specific files in [26.04](platforms/ubuntu/26.04/),
-including the APT sources and the `90workbench` security update policy.
-
-## Optional authentication
-
-The infrastructure profile works without a BWS token. Use `gh auth login` and `sudo netbird up`
-for interactive sign-in. To use [Bitwarden Secrets Manager][bws]
-instead, give a machine account read access to the required secrets.
-
-1. Run `nix run .#secret -- --provision` in a terminal with an unlocked Secret Service keyring.
-   The prompt hides input. For a temporary session, supply `BWS_ACCESS_TOKEN` through the
-   environment instead. It takes precedence over the keyring.
-2. Add the desired secret IDs to `user.nix` and run `nix run .#install`. Use only IDs in Nix.
-   The Nix store and Git history can expose literal credentials.
+In `flake.nix`, pass any combination of [profiles](profiles/default.nix), individual modules and
+local files to `workbench.lib.mkWorkbench`. Keep new Nix files tracked in Git.
 
 ```nix
-{
-  github.tokenId = "11111111-1111-1111-1111-111111111111";
-  netbird.setupKeyId = "22222222-2222-2222-2222-222222222222";
-}
+modules = [
+  workbench.profiles.minimal
+  workbench.profiles.developer
+  workbench.modules.fonts
+  ./user.nix
+];
 ```
 
-Each setting is independent and defaults to `null`. Enable the corresponding program and
-`programs.secrets`. GitHub CLI fetches its token on demand unless `GH_TOKEN` or `GITHUB_TOKEN`
-is set. NetBird reads its setup key from standard input during install. Updates and removal
-leave host enrollment intact.
+## Personal settings
 
-`workbench-secret SECRET_ID` writes the value to standard output. Pass it directly to the
-consumer. To remove the stored machine token, run `secret-tool clear service workbench-bws`.
-
-## Custom hooks
-
-Define hooks alongside packages and dotfiles in a module. This example requires the secrets
-module and the developer profile's tmux hook.
+Edit `user.nix` to override defaults. See [all options](lib/options.nix) and the
+[infra template](templates/infra/user.nix) for GitHub and NetBird authentication.
 
 ```nix
 { pkgs, ... }:
 {
+  packages = [ pkgs.fd ];
+  programs.ai = false;
+  dotfiles.tmux = null;
+
+  projects = {
+    "projects/work" = "work.config";
+    "experiments" = null;
+  };
+}
+```
+
+Set a dotfile group to `null` to skip its defaults while keeping the program installed.
+Files under `overrides/` stay editable. Removing an override restores the default on the next
+install or update. Neovim generates its own plugin lockfile locally.
+
+Install and update create project directories under `$HOME`. Uninstall preserves them.
+Put `work.config` beside `overrides/.config/git/user.config`. Workbench generates `projects.config`
+so Git loads matching files after `user.config`, parent before child. A `null` mapping only creates
+the directory.
+
+## Custom modules
+
+Add `imports = [ ./modules/client ];` to `user.nix`. In `modules/client/default.nix`, declare
+only what the application needs. This example uses the tmux and secrets modules.
+
+```nix
+{ pkgs, ... }:
+{
+  packages = [ pkgs.httpie ];
+  dotfiles.client = ./dotfiles;
+
   hooks.client = {
     script = ./client.sh;
     after = [ "tmux" ];
@@ -59,13 +60,14 @@ module and the developer profile's tmux hook.
 }
 ```
 
-Define `install()` in the Bash file. Add `update()` and `clean()` as needed. Functions must be
-safe to repeat. Use `fail 'message'` for errors and `WORKBENCH_RECORDS` to track ownership.
-`WORKBENCH` points to the user profile. Use `runtimeEnv` for nonsecret strings.
+Module dotfiles mirror `$HOME` and enter the Nix store. Two modules cannot claim the same file.
+Use only BWS secret IDs in Nix. Use `ubuntu.packages` for system packages.
 
-Workbench validates dependencies and rejects cycles. It activates packages and links before
-running hooks in dependency order. Only install and update functions receive declared secrets.
-Removal runs clean functions in reverse order using the previous generation. A failure stops
-the lifecycle. Fix the reported problem and rerun the command.
+Define a repeatable Bash `install()` and optional `update()` and `clean()` functions.
+Hooks run after packages and links are active, in dependency order. Only install and update receive
+secrets. Cleanup runs in reverse order using the previous generation.
 
-[bws]: https://bitwarden.com/help/secrets-manager-cli/
+Use `runtimeEnv` for nonsecret strings, `WORKBENCH` for the profile path, `WORKBENCH_RECORDS` for
+ownership records and `fail 'message'` to stop on errors.
+
+Run `nix flake check` and `bash tests/container.sh` from the Workbench checkout to test changes.

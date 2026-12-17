@@ -54,9 +54,9 @@ in
     };
 
     dotfiles = mkOption {
-      type = types.attrsOf (types.nullOr (types.strMatching "([a-zA-Z0-9_-]+/)*dotfiles"));
+      type = types.attrsOf (types.nullOr types.path);
       default = { };
-      description = "Checkout-relative Stow directories. Set a group to null to omit it.";
+      description = "Module dotfile directories. Set a group to null to omit it.";
     };
 
     projects = mkOption {

@@ -24,7 +24,6 @@
         modules = [
           framework.modules.git
           {
-            dotfiles.personal = "dotfiles";
             projects = {
               "client projects" = "company.config";
               "client projects/team" = "team.config";

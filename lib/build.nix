@@ -33,23 +33,12 @@ let
       sorted.result;
 
   dotfiles = lib.filterAttrs (_: path: path != null) config.dotfiles;
-  defaults = lib.filterAttrs (
-    name: path:
-    validName name
-    && path == "packages/${name}/dotfiles"
-    && builtins.pathExists (../packages + "/${name}/dotfiles")
-  ) dotfiles;
   writeList = name: entries: pkgs.writeText name (lib.concatMapStrings (item: "${item}\n") entries);
-  manifest = pkgs.linkFarm "workbench-manifest" (
-    {
-      "share/workbench/order" = writeList "order" order;
-      "share/workbench/projects" = writeList "projects" (builtins.attrNames config.projects);
-      "share/workbench/dotfiles" = writeList "dotfiles" (lib.attrValues dotfiles);
-    }
-    // lib.mapAttrs' (
-      _: path: lib.nameValuePair "share/workbench/defaults/${path}" (../. + "/${path}")
-    ) defaults
-  );
+  manifest = pkgs.linkFarm "workbench-manifest" {
+    "share/workbench/order" = writeList "order" order;
+    "share/workbench/projects" = writeList "projects" (builtins.attrNames config.projects);
+    "share/workbench/dotfiles" = writeList "dotfiles" (lib.attrValues dotfiles);
+  };
 
   lifecycleHook = import ../lifecycle/hook.nix { inherit pkgs; };
   bundle = pkgs.buildEnv {

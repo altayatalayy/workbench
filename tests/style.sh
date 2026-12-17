@@ -16,7 +16,7 @@ yaml=()
 for file in * lib/** profiles/** templates/** lifecycle/** packages/** platforms/** tests/**; do
     [[ -f $file ]] || continue
     case $file in
-        flake.lock | */nvim-pack-lock.json) continue ;;
+        flake.lock) continue ;;
         packages/zsh/dotfiles/*)
             zsh -fn "$file" || fail "Invalid Zsh syntax in $file."
             ;;

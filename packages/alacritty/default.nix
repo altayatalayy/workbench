@@ -6,5 +6,5 @@
   packages = with pkgs; [
     alacritty
   ];
-  dotfiles.alacritty = lib.mkDefault "packages/alacritty/dotfiles";
+  dotfiles.alacritty = lib.mkDefault ./dotfiles;
 }

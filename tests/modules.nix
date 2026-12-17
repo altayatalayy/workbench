@@ -14,7 +14,7 @@ let
       profiles.minimal
       {
         programs.utilities = false;
-        dotfiles.git = "private/dotfiles";
+        dotfiles.git = ./fixtures;
         dotfiles.zsh = null;
         github.tokenId = id;
         netbird.setupKeyId = id;
@@ -51,7 +51,7 @@ assert developer.config.programs.docker && developer.dotfiles ? neovim;
 assert !developer.config.programs.netbird;
 assert desktop.dotfiles ? alacritty && !desktop.config.programs.docker;
 assert infrastructure.config.programs.secrets && infrastructure.order == [ ];
-assert custom.dotfiles.git == "private/dotfiles" && !(custom.dotfiles ? zsh);
+assert custom.dotfiles.git == ./fixtures && !(custom.dotfiles ? zsh);
 assert !custom.config.programs.utilities;
 assert
   custom.order == [

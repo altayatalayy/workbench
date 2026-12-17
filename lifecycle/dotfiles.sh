@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 : "${state:?}" "${repo:?}"
 
+stow_dir="$state/stow"
 configs=()
 projects=()
 git_link="$HOME/.config/git/projects.config"
@@ -26,19 +27,25 @@ read_configs() {
         map_projects=1
     fi
 
+    local -a sources
+    mapfile -t sources <"$manifest/dotfiles" || fail 'Cannot read the dotfile groups.'
+    if [[ -e $repo/overrides || -L $repo/overrides ]]; then
+        sources+=("$repo/overrides")
+    fi
+
+    # Stow recognizes overrides only between packages under the same directory.
+    mkdir --parents "$stow_dir" || fail 'Cannot create the Stow directory.'
     configs=()
-    while IFS= read -r path; do
-        package="$repo/$path"
-        if [[ ! -e $package && ! -L $package && -d $manifest/defaults/$path ]]; then
-            # Seed editable defaults once in a consumer checkout.
-            mkdir --parents "${package%/*}" || fail "Cannot create ${package%/*}."
-            cp --recursive --dereference "$manifest/defaults/$path" "$package" \
-                || fail "Cannot copy $path."
-            chmod --recursive u+w "$package" || fail "Cannot make $path editable."
+    for path in "${sources[@]}"; do
+        [[ -d $path ]] || fail "Missing dotfile directory $path."
+        package="$stow_dir/${path##*/}"
+        if [[ ! -L $package ]]; then
+            ln --symbolic --no-target-directory "$path" "$package" || fail "Cannot register $path."
+        elif [[ $(readlink "$package") != "$path" ]]; then
+            fail "Unexpected Stow package at $package."
         fi
-        [[ -d $package ]] || fail "Missing dotfile directory $path."
         configs+=("$package")
-    done <"$manifest/dotfiles" || fail 'Cannot read the dotfile groups.'
+    done
 }
 
 # A failed restow can leave links from both the previous and pending dotfile lists.
@@ -58,7 +65,7 @@ remove_stale_links() {
         while IFS= read -r -d '' source; do
             IFS= read -r -d '' relative || fail "Incomplete $list."
             package=${source%/"$relative"}
-            [[ $package == "$repo"/* && $package == */dotfiles ]] || fail "Invalid $list."
+            [[ $package == "$stow_dir"/* ]] || fail "Invalid $list."
             [[ -z ${selected[$package]} || ! -e $source ]] || continue
 
             target="$HOME/$relative"
@@ -74,23 +81,21 @@ remove_stale_links() {
             fi
         done <"$list" || fail "Cannot read $list."
     done
+
+    for package in "$stow_dir"/*; do
+        [[ -L $package && -z ${selected[$package]} ]] || continue
+        unlink "$package" || fail "Cannot unregister $package."
+    done
 }
 
 stow_package() {
-    local package=$1 nvim="$HOME/.config/nvim"
-    local options=(--restow "${@:2}")
-
-    if [[ -d $package/.config/nvim ]]; then
-        # vim.pack replaces its lockfile, so link the whole directory.
-        if [[ -d $nvim && ! -L $nvim ]]; then
-            fail "Move $nvim before installing."
-        fi
-    else
-        options+=(--no-folding)
+    local package=$1 priority='--defer=.*'
+    if [[ $package == "$stow_dir/overrides" ]]; then
+        priority='--override=.*'
     fi
 
-    stow --dir="${package%/*}" --target="$HOME" "${options[@]}" dotfiles \
-        || fail "Check conflicts in $package."
+    stow --dir="$stow_dir" --target="$HOME" --no-folding "$priority" "${@:2}" \
+        --restow "${package##*/}" || fail "Check conflicts in $package."
 }
 
 check_configs() {
@@ -100,14 +105,14 @@ check_configs() {
 
     : >"$tmp/links" || fail 'Cannot create the dotfile list.'
     if ((${#configs[@]})); then
-        find "${configs[@]}" \( -path '*/.config/nvim' -prune -o -type f -o -type l \) \
+        find -H "${configs[@]}" \( -type f -o -type l \) \
             -printf '%p\0%P\0' >"$tmp/links" || fail 'Cannot list dotfiles.'
     fi
 
     # Separate Stow simulations cannot see collisions between selected groups.
     while IFS= read -r -d '' source; do
         IFS= read -r -d '' relative || fail 'Incomplete dotfile list.'
-        if [[ -n ${owners[$relative]} ]]; then
+        if [[ -n ${owners[$relative]} && $source != "$stow_dir/overrides/"* ]]; then
             printf 'Duplicate target %s from %s and %s\n' "$relative" "${owners[$relative]}" \
                 "$source" >&2
             conflicts=1
@@ -125,7 +130,20 @@ check_configs() {
         owners[$relative]=$git_source
     fi
 
+    # A file cannot override a directory, even when both are new.
     local directory path
+    for relative in "${!owners[@]}"; do
+        path=$relative
+        while [[ $path == */* ]]; do
+            path=${path%/*}
+            if [[ -n ${owners[$path]} ]]; then
+                printf 'Cannot link %s beneath file %s.\n' "$relative" "$path" >&2
+                conflicts=1
+                break
+            fi
+        done
+    done
+
     for directory in "${projects[@]}"; do
         path=$directory
         while [[ -n $path ]]; do
