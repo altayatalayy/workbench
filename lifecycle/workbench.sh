@@ -33,3 +33,33 @@ elif [[ $action == uninstall ]]; then
     echo 'Workbench is not installed.'
     exit 0
 fi
+
+if [[ -f $state/checkout ]]; then
+    checkout=$(<"$state/checkout") || fail 'Cannot read the configuration checkout.'
+    [[ $checkout == "$repo" ]] || fail "Run Workbench in $checkout."
+fi
+export state profile repo
+
+if [[ $action == uninstall ]]; then
+    if [[ -e $profile ]]; then
+        "$profile/share/workbench/generation" uninstall \
+            || fail 'Cannot deactivate the current generation.'
+        nix profile wipe-history --profile "$profile" || fail 'Cannot remove old generations.'
+        unlink "$state/$generation" || fail 'Cannot remove the current generation.'
+    fi
+    # A retry may find only the dangling profile link.
+    unlink "$profile" || fail 'Cannot unlink the Workbench profile.'
+    echo 'Workbench removed. Nix, host settings, host packages and application data remain.'
+    exit 0
+fi
+
+if [[ $action == update ]]; then
+    nix flake update --refresh || fail 'Cannot refresh flake.lock. Check the network.'
+fi
+
+tmp=$(mktemp --directory) || fail 'Cannot create the installation directory.'
+trap 'rm --recursive --force -- "$tmp"' EXIT
+next=$(nix build .#default --out-link "$tmp/next" --print-out-paths) \
+    || fail 'Cannot build Workbench.'
+"$next/share/workbench/generation" "$action" "$next" "$tmp" \
+    || fail 'Cannot activate Workbench.'

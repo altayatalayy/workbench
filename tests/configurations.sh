@@ -11,9 +11,8 @@ export HOME="$tmp/home"
 repo="$tmp/repo"
 state="$HOME/.local/state/workbench"
 config="$HOME/.config"
-source lifecycle/directories.sh || exit 1
 source lifecycle/dotfiles.sh || exit 1
-source lifecycle/conflicts.sh || exit 1
+source lifecycle/preflight.sh || exit 1
 
 prepare_configuration() {
     local extras="$repo/overrides/.config"
@@ -26,7 +25,9 @@ prepare_configuration() {
     echo 'set -g @example ready' >"$extras/tmux/personal.conf" || exit 1
     touch "$extras/alacritty/personal.toml" || exit 1
 
-    read_configs "$bundle/share/workbench"
+    mapfile -t directories <<<"${required:?}"
+    mapfile -t sources <<<"${groups:?}"
+    read_configs "${sources[@]}"
     check_configs
     link_configs
 }

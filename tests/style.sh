@@ -13,7 +13,7 @@ markdown=()
 toml=()
 yaml=()
 
-for file in * lib/** profiles/** templates/** lifecycle/** packages/** platforms/** tests/**; do
+for file in * lib/** profiles/** templates/** lifecycle/** packages/** tests/**; do
     [[ -f $file ]] || continue
     case $file in
         flake.lock) continue ;;

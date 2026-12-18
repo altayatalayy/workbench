@@ -11,25 +11,18 @@ let
     auth = secrets;
   };
   dotfiles = lib.filterAttrs (_: path: path != null) config.dotfiles;
-  writeList = name: entries: pkgs.writeText name (lib.concatLines (map (item: "${item}") entries));
-  manifest = pkgs.linkFarm "workbench-manifest" (
-    hooks.files
-    // {
-      "share/workbench/host.sh" = pkgs.writeText "host.sh" (
-        import ../platforms {
-          inherit lib;
-          inherit (config) ubuntu;
-        }
-      );
-      "share/workbench/order" = writeList "order" hooks.order;
-      "share/workbench/directories" = writeList "directories" config.directories;
-      "share/workbench/dotfiles" = writeList "dotfiles" (lib.attrValues dotfiles);
-    }
-  );
+  lifecycle = import ../lifecycle {
+    inherit
+      config
+      dotfiles
+      hooks
+      pkgs
+      ;
+  };
 
   bundle = pkgs.buildEnv {
     name = "workbench";
-    paths = config.packages ++ [ manifest ];
+    paths = config.packages ++ [ lifecycle.generation ];
     pathsToLink = [
       "/bin"
       "/share"
@@ -37,10 +30,17 @@ let
     extraOutputsToInstall = [ "man" ];
   };
 
-  commands = import ../lifecycle { inherit pkgs; } // hooks.commands;
+  commands = lifecycle.commands // hooks.commands;
+  validate = [
+    config.platform
+    config.directories
+    config.systemd.user.units
+    (builtins.attrNames config.apt.repositories)
+  ];
 in
-{
+builtins.deepSeq validate {
   inherit config dotfiles;
+  inherit (lifecycle) generation;
   inherit (hooks) order;
   outputs = {
     packages.${system}.default = bundle;

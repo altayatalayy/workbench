@@ -11,8 +11,12 @@ case ${1:-offline} in
     *) fail 'Usage: bash tests/container.sh [offline | online]' ;;
 esac
 
-bundle=$(nix build --no-link --print-out-paths .#default) || fail 'Cannot build Workbench.'
-args=()
+generations=$(nix build --no-link --print-out-paths .#checks.x86_64-linux.ubuntu) \
+    || fail 'Cannot build the test generations.'
+args=(--env "changed=$generations/changed")
+bundle="$generations/initial"
+[[ $network == none ]] || bundle="$generations/online"
+
 for action in install update uninstall; do
     output=".#checks.x86_64-linux.$action"
     path=$(nix build --no-link --print-out-paths "$output") || fail "Cannot build $output."
@@ -27,7 +31,6 @@ docker run --rm --network="$network" --user=1000:1000 --cap-drop=ALL \
     --volume "$PWD/flake.nix:/repo/flake.nix:ro" \
     --volume "$PWD/bootstrap.sh:/repo/bootstrap.sh:ro" \
     --volume "$PWD/templates:/repo/templates:ro" \
-    --volume "$PWD/platforms:/repo/platforms:ro" \
     --volume "$PWD/lifecycle:/repo/lifecycle:ro" \
     --volume "$PWD/tests:/repo/tests:ro" \
     --workdir /repo --env "bundle=$bundle" "${args[@]}" workbench-test:26.04 bash "$suite" \

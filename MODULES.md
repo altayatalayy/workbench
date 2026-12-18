@@ -104,6 +104,21 @@ nix run .#secret -- provision keyring github-personal
   and configure `programs.netbird.secrets.default` or run `sudo netbird up` after installation.
 - Without secrets, Workbench skips provisioning and installs the original tools.
 
+## Host settings
+
+`platform = "ubuntu-26.04";` is the default. Nix rejects incompatible modules.
+Activation checks the running OS and architecture before applying system changes.
+Install and update repair missing packages, group membership and inactive services.
+Uninstall leaves system packages, repositories, groups and security settings in place.
+
+- [Security updates](packages/security-updates/module.nix) manages the APT policy by default.
+- The Docker group grants root-equivalent access. Review the [Docker module](packages/docker).
+- Recall requires a systemd user session and the default `XDG_DATA_HOME`. Keep an existing
+  standalone installation by setting `programs.recall.enable = false;` in `user.nix`.
+  Otherwise remove it with its own uninstaller first. Workbench uses sudo to grant
+  `CAP_SYS_PTRACE` to a private hotkey copy when needed. Sign out and back in for GNOME to
+  discover the extension.
+
 ## Custom modules
 
 Add `imports = [ ./modules/client ];` to `user.nix`. In `modules/client/default.nix`, declare
@@ -130,7 +145,7 @@ only what the application needs. This example uses the tmux and BWS modules.
 Module dotfiles mirror `$HOME` and enter the Nix store. Two modules cannot claim the same file.
 For settings that require `$HOME`, a [renderer](packages/direnv/module.nix) can write a Stow
 group to its first argument. Keep credentials out of both forms.
-Use `ubuntu.packages` for system packages. For runtime credentials, see
+For runtime credentials, see
 [GitHub CLI](packages/github/module.nix) for an example of `secrets.withSecrets`.
 
 To register a provider, follow [keyring](packages/keyring/provider.nix). Its entry under
@@ -145,4 +160,27 @@ Cleanup runs in reverse order using the previous generation.
 Use `runtimeEnv` for nonsecret strings, `WORKBENCH` for the profile path, `WORKBENCH_RECORDS` for
 ownership records and `fail 'message'` to stop on errors.
 
-Run `nix flake check` and `bash tests/container.sh` from the Workbench checkout to test changes.
+### System dependencies
+
+Declare requirements inside the enabled module. Use `supportedPlatforms.client` to limit
+the module to tested releases. See [Docker](packages/docker/module.nix) for a signed repository
+and package conflicts.
+
+```nix
+{
+  supportedPlatforms.client = [ "ubuntu-26.04" ];
+  apt.packages = [ "openssh-server" ];
+  systemd.system.units = [ "ssh.socket" ];
+}
+```
+
+For user services, add packages containing `lib/systemd/user/` to `systemd.user.packages`.
+Map unit names to their target in `systemd.user.units`. Use `null` for units started on demand.
+[Recall](packages/recall/module.nix) shows both forms. Workbench links the selected units,
+restarts changed services and stops departing units before unlinking them.
+
+### Testing
+
+Run `nix flake check` and `bash tests/container.sh` from the Workbench checkout.
+The offline container uses two generated configurations and simulates privileged operations.
+The optional `bash tests/container.sh online` downloads vendor tools, including Claude Code.

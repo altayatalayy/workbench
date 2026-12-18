@@ -53,6 +53,8 @@ export -f secret-tool bws
 cat >"$HOME/sudo" <<STUB || exit 1
 #!$BASH
 [[ -z \$BWS_ACCESS_TOKEN && -z \$NETBIRD_SETUP_KEY ]] || exit 1
+[[ ! -e "$HOME/enrolled-once" ]] || exit 1
+touch "$HOME/enrolled-once" || exit 1
 [[ \$* == 'netbird up --setup-key-file /dev/stdin' && \$(cat) == setup-key ]]
 STUB
 chmod +x "$HOME/sudo" || exit 1
@@ -88,7 +90,10 @@ SHELL="$BASH" script --quiet --return --command \
     || fail 'Cannot rotate a keyring secret.'
 [[ -e $HOME/personal ]] || fail 'Did not store the keyring secret.'
 
+export WORKBENCH_RECORDS="$HOME"
 "$hooks/netbird" install || fail 'NetBird enrollment failed.'
+[[ -f $HOME/enrolled-once ]] || fail 'Skipped NetBird enrollment.'
+"$hooks/netbird" install || fail 'Repeated NetBird enrollment.'
 LOCKED=1 "$hooks/netbird" update || fail 'NetBird should only enroll on install.'
 "$hooks/client" install || fail 'Custom hook did not receive its secret.'
 INVALID=1 expect_failure 'Cannot read BWS' "$hooks/client" update

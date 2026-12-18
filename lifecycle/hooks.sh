@@ -1,14 +1,15 @@
 # shellcheck shell=bash
+declare -a order reverse_order
 : "${state:?}" "${profile:?}"
 
 run_hooks() {
-    local requested=$1 action next=${2:-} hook name records
-    local reader=cat order hooks=()
-    [[ $requested != clean ]] || reader=tac
-    order=$("$reader" "$profile/share/workbench/order") || fail 'Cannot read the hook order.'
-    [[ -n $order ]] || return 0
-
-    mapfile -t hooks <<<"$order" || fail 'Cannot load hook names.'
+    local requested=$1 action keep=${2:-} hook name records
+    local -a hooks=()
+    if [[ $requested == clean ]]; then
+        hooks=("${reverse_order[@]}")
+    else
+        hooks=("${order[@]}")
+    fi
     for name in "${hooks[@]}"; do
         action=$requested
         hook="$profile/share/workbench/lifecycle/$name"
@@ -16,7 +17,7 @@ run_hooks() {
         records="$state/records/$name"
         if [[ $action == clean ]]; then
             # On a profile change, only clean groups that leave the installation.
-            [[ -z $next || ! -x $next/share/workbench/lifecycle/$name ]] || continue
+            [[ " $keep " != *" $name "* ]] || continue
             [[ -d $records ]] || continue
         elif [[ $action == install || ! -f $records/.complete ]]; then
             action=install

@@ -1,6 +1,9 @@
 #!/bin/bash
 
-case ${!#} in
-    docker.io | runc) echo installed ;;
-    *) exit 1 ;;
+package=${!#}
+case $package in
+    ca-certificates) ;;
+    docker.io | runc) [[ -n $CONFLICTS ]] || exit 1 ;;
+    *) [[ -f $HOME/installed-$package ]] || exit 1 ;;
 esac
+echo installed

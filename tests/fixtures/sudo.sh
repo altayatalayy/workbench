@@ -14,8 +14,18 @@ case $1 in
             *) exit 1 ;;
         esac
         ;;
-    systemctl) [[ " $* " == *" enable "* && " $* " == *" --now "* ]] ;;
+    systemctl)
+        [[ $2 == enable && $3 == --now ]] || exit 1
+        touch "$HOME/enabled-$4"
+        ;;
     usermod) [[ $* == "usermod --append --groups docker $(id --user --name)" ]] ;;
-    apt-get | env | */setcap) exit 0 ;;
+    apt-get) [[ $2 == update ]] ;;
+    env)
+        [[ $3 == apt-get && $4 == install ]] || exit 1
+        shift 4
+        for package in "$@"; do
+            [[ $package == --* ]] || touch "$HOME/installed-$package" || exit 1
+        done
+        ;;
     *) exit 1 ;;
 esac

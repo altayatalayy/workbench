@@ -18,10 +18,9 @@ prepare_home() {
         || fail 'Cannot create the test home.'
     echo private >"$HOME/.codex/auth.json" || fail 'Cannot create Codex credentials.'
     echo private >"$data/nvim/harpoon/marks" || fail 'Cannot create Neovim data.'
-    ln --symbolic "$bundle" "$HOME/profile" || fail 'Cannot link the bundle.'
 
     # Expose only the commands that must come from the host.
-    for tool in nix nix-env sudo apt-config; do
+    for tool in nix sudo apt-config; do
         install "tests/fixtures/$tool.sh" "$bin/$tool" || fail "Cannot prepare $tool."
     done
     ln --symbolic /bin/true "$bin/snap" || fail 'Cannot simulate an installed Chromium Snap.'
@@ -52,7 +51,6 @@ check_installations() {
     for tool in codex claude copilot; do
         "$local_bin/$tool" --version || fail "Cannot run $tool."
     done
-    [[ -x $local_bin/recall-hotkey && -x $local_bin/recall ]] || fail 'Missing Recall.'
     for file in .profile .bashrc .zshrc; do
         [[ ! -e $HOME/$file ]] || fail "An installer created $file."
     done
@@ -96,7 +94,7 @@ test_uninstall() {
     for path in "$data/workbench" "$data/nvim/site" "$data/nvim/mason/packages/stylua" \
         "$data/nvim/mason/bin/stylua" "$HOME/.cache/nvim/luac" \
         "$data/claude" "$HOME/.codex/packages/standalone" \
-        "$HOME/.local/state/recall/profile" "$state/profile" "$HOME/.config/nvim/init.lua"; do
+        "$state/profile" "$HOME/.config/nvim/init.lua"; do
         [[ ! -e $path && ! -L $path ]] || fail "Left $path behind."
     done
     [[ -z $(find "$local_bin" -mindepth 1) ]] || fail 'Left commands in ~/.local/bin.'

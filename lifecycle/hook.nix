@@ -35,7 +35,7 @@ let
     else if sorted ? cycle then
       throw "Workbench hook cycle: ${lib.concatStringsSep " -> " sorted.cycle}"
     else
-      builtins.deepSeq [ config.directories references ] sorted.result;
+      builtins.deepSeq references sorted.result;
 
   executable =
     name:

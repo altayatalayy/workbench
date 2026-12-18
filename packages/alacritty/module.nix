@@ -26,7 +26,7 @@ in
 
   config = lib.mkIf config.programs.alacritty.enable {
     programs.zsh.enable = true;
-    programs.recall.enable = true;
+    programs.recall.enable = lib.mkDefault true;
     programs.fonts.enable = true;
 
     packages = with pkgs; [

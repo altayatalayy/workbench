@@ -13,31 +13,11 @@ state="$HOME/.local/state/workbench"
 user_git="$HOME/.config/git/user.config"
 
 prepare_home() {
-    local profile="$HOME/profile"
-    local hooks="$profile/share/workbench/lifecycle"
-    local resource tool hook
-
-    mkdir --parents "$bin" "$profile/bin" "$hooks" "$HOME/.config/git" \
-        || fail 'Cannot create fixture directories.'
+    local tool
+    mkdir --parents "$bin" "$HOME/.config/git" || fail 'Cannot create fixture directories.'
     echo before >"$user_git" || fail 'Cannot create the original Git config.'
 
-    # Use the real bundle for shell and desktop integration, with stand-ins for the hooks.
-    for resource in "$bundle"/share/*; do
-        [[ ${resource##*/} != workbench ]] || continue
-        ln --symbolic "$resource" "$profile/share/" || fail "Cannot link $resource."
-    done
-    for tool in alacritty tmux zsh git fzf direnv ssh curl xz gpg; do
-        ln --symbolic "$bundle/bin/$tool" "$profile/bin/$tool" || fail "Cannot link $tool."
-    done
-    printf 'first\nsecond\n' >"$hooks/../order" || fail 'Cannot set hook order.'
-    cp "$bundle/share/workbench/host.sh" "$hooks/../" || fail 'Cannot copy host settings.'
-    cp "$bundle/share/workbench/dotfiles" "$hooks/../" || fail 'Cannot copy dotfile groups.'
-    echo projects/example >"$hooks/../directories" || fail 'Cannot set project directories.'
-    for hook in first second; do
-        install tests/fixtures/hook.sh "$hooks/$hook" || fail "Cannot prepare the $hook hook."
-    done
-
-    for tool in nix sudo apt-config; do
+    for tool in nix sudo apt-config systemctl dpkg-query; do
         install "tests/fixtures/$tool.sh" "$bin/$tool" || fail "Cannot prepare $tool."
     done
 
@@ -95,25 +75,35 @@ test_bootstrap() {
     [[ $(<"$destination/user.nix") == custom ]] || fail 'Overwrote user settings.'
 }
 
-test_docker_conflicts() {
-    install tests/fixtures/dpkg-query.sh "$bin/dpkg-query" || fail 'Cannot simulate conflicts.'
+test_host_conflicts() {
+    mkdir --parents "$HOME/.local/state/recall" || exit 1
+    ln --symbolic independent "$HOME/.local/state/recall/profile" || exit 1
+    expect_failure 'standalone Recall' "$install"
+    unlink "$HOME/.local/state/recall/profile" || exit 1
 
-    expect_failure 'docker.io runc' "$install"
+    CONFLICTS=1 expect_failure 'docker.io runc' "$install"
 
     [[ ! -e $HOME/host-log ]] || fail 'Modified packages before reporting conflicts.'
-    unlink "$bin/dpkg-query" || fail 'Cannot clear the Docker conflicts.'
 }
 
 test_install_recovery() {
+    FAIL_UNIT=recall-tickets.timer expect_failure 'Cannot restart recall-tickets.timer' "$install"
+    expect_actions 'nix build'
     FAIL_HOOK=second expect_failure 'The second install hook failed' "$install"
     [[ $(grep --count --line-regexp update "$HOME/host-log") == 1 ]] \
-        || fail 'Expected one APT refresh per install.'
+        || fail 'Repeated APT installation on retry.'
     [[ -L $state/profile ]] || fail 'Missing generation after a hook failure.'
     expect_actions 'nix build' 'first install'
 
     "$install" || fail 'Cannot retry a failed installation.'
     "$install" || fail 'Cannot repeat an installation.'
 
+    # Check enablement on disk without contacting the systemd user manager.
+    /usr/bin/systemctl --user --root=/ is-enabled recall-daemon.service recall-tickets.timer \
+        || fail 'Recall services are not enabled.'
+    [[ -x $state/profile/bin/recall && -x $state/profile/bin/recall-hotkey ]] \
+        || fail 'Missing Recall commands.'
+    [[ $(wc --lines <"$HOME/services") == 2 ]] || fail 'Unexpected user service restart.'
     [[ -L $HOME/.config/nvim/init.lua ]] || fail 'Missing Neovim configuration.'
     expect_actions 'nix build' 'first install' 'second install' \
         'nix build' 'first install' 'second install'
@@ -144,21 +134,32 @@ test_update() {
 
     "$update" || fail 'Cannot update an installation.'
     expect_actions 'flake update' 'nix build' 'first update' 'second update'
-    [[ ! -s $HOME/host-log ]] || fail 'Update repeated unchanged host setup.'
+    if grep --quiet --line-regexp systemctl "$HOME/host-log"; then
+        fail 'Restarted healthy system services.'
+    fi
 
-    local old="$HOME/previous" manifest="$HOME/profile/share/workbench"
-    cp --recursive "$HOME/profile" "$old" || fail 'Cannot save the current generation.'
-    ln --symbolic --force --no-target-directory "$old" "$state/profile-1-link" \
-        || fail 'Cannot keep the previous generation active.'
-    unlink "$manifest/host.sh" || fail 'Cannot replace the host setup.'
-    printf 'echo changed >>%q\n' "$HOME/host-log" >"$manifest/host.sh" \
-        || fail 'Cannot change host setup.'
-    install tests/fixtures/hook.sh "$manifest/lifecycle/third" || fail 'Cannot add a new hook.'
-    echo third >>"$manifest/order" || fail 'Cannot register the new hook.'
+    unlink "$HOME/enabled-docker.service" || fail 'Cannot simulate service drift.'
+    "$update" || fail 'Cannot repair a disabled service.'
+    [[ -e $HOME/enabled-docker.service ]] || fail 'Docker service was not repaired.'
+    expect_actions 'flake update' 'nix build' 'first update' 'second update'
 
-    "$update" || fail 'Cannot apply changed host requirements.'
-    expect_entries "$HOME/host-log" changed
-    expect_actions 'flake update' 'nix build' 'first update' 'second update' 'third install'
+    mkdir "$HOME/other" || exit 1
+    touch "$HOME/other/flake.nix" || exit 1
+    (cd "$HOME/other" && expect_failure 'Run Workbench in /repo' "$update") || exit 1
+
+    : >"$HOME/host-log" || exit 1
+    export candidate="${changed:?}"
+    FAIL_HOOK=second expect_failure 'The second clean hook failed' "$update"
+    [[ $state/profile -ef $bundle ]] || fail 'Switched profiles after failed cleanup.'
+    expect_actions 'flake update'
+
+    "$update" || fail 'Cannot apply the next generation.'
+    expect_actions 'flake update' 'second clean' 'nix build' 'first update' 'third install'
+    [[ ! -s $HOME/host-log ]] || fail 'Used sudo for satisfied requirements.'
+    [[ -d $HOME/projects/changed ]] || fail 'Ignored the incoming generation.'
+    [[ ! -e $HOME/active-recall-daemon.service ]] || fail 'Left the old daemon running.'
+    [[ ! -L $HOME/.config/systemd/user/recall-daemon.service ]] || fail 'Left a unit linked.'
+    [[ -e $HOME/enabled-docker.service ]] || fail 'Disabled a shared system service.'
 }
 
 test_desktop_login() (
@@ -197,7 +198,7 @@ test_uninstall() {
     expect_actions ''
 
     "$uninstall" || fail 'Cannot uninstall Workbench.'
-    expect_actions 'third clean' 'second clean' 'first clean' 'profile wipe-history'
+    expect_actions 'third clean' 'first clean' 'profile wipe-history'
 
     [[ ! -L $HOME/.config/environment.d/99-workbench.conf ]] || fail 'Left desktop settings linked.'
     [[ ! -L $state/profile && ! -L $state/profile-1-link ]] || fail 'Left profile links behind.'
@@ -216,7 +217,7 @@ test_uninstall() {
 prepare_home
 test_bootstrap
 expect_failure 'before updating' "$update"
-test_docker_conflicts
+test_host_conflicts
 test_install_recovery
 test_ubuntu_settings
 test_update

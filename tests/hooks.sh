@@ -21,11 +21,15 @@ run_test() {
     mkdir --parents "$state" "$bin" "$stubs" || fail 'Cannot create the test home.'
     : >"$log" || fail 'Cannot create the action log.'
 
-    source lifecycle/hooks.sh || exit 1
+    export state profile
     exec 9<"$state" || fail 'Cannot open the test state.'
 
     echo "Running $1"
     (PATH="$stubs:$PATH" "$1") || fail "$1 failed."
+}
+
+run_hooks() {
+    "$profile/share/workbench/hooks" "$@" || exit 1
 }
 
 write_command() {
@@ -80,7 +84,7 @@ test_ai_tools() {
     expect_log 'codex update' 'claude update' 'copilot update'
 
     mkdir --parents "$XDG_CACHE_HOME/copilot/pkg" || fail 'Cannot create a Copilot update.'
-    run_hooks clean "${codex:?}"
+    run_hooks clean codex
     [[ -x $bin/codex && ! -e $bin/claude && ! -e $bin/copilot ]] \
         || fail 'Profile change did not keep only Codex.'
     run_hooks clean
@@ -115,20 +119,26 @@ test_independent_ai_tools() {
 }
 
 test_recall() {
-    write_command "$stubs/recall-install" <<<"echo install >>\"$log\""
-    write_command "$stubs/recall-uninstall" <<<"echo uninstall >>\"$log\""
+    write_command "$stubs/sudo" <<'SUDO'
+[[ $1 == */setcap && $2 == cap_sys_ptrace+ep ]] || exit 1
+echo capability >>"$log"
+touch "$3.cap"
+SUDO
+    write_command "$stubs/setcap" <<'SETCAP'
+[[ $1 == -v && -f ${3%/*}/staged.cap && -z $LOST_CAP ]]
+SETCAP
+    write_command "$stubs/gjs" <<'GJS'
+[[ $1 == --module && -f $2 ]] || exit 1
+echo "$3" >>"$log"
+GJS
 
     run_hooks install
-    mkdir "$XDG_STATE_HOME/recall" || fail 'Cannot create the Recall state.'
-    ln --symbolic /nonexistent "$XDG_STATE_HOME/recall/profile" || fail 'Cannot link Recall.'
+    run_hooks update
+    expect_log capability install install
+    LOST_CAP=1 expect_failure 'Missing Recall hotkey capability' run_hooks update
     run_hooks update
     run_hooks clean
-    expect_log install install uninstall
-
-    # The remaining profile now stands for an independent installation.
-    run_hooks install
-    run_hooks clean
-    [[ ! -s $log ]] || fail 'Changed an independent Recall installation.'
+    expect_log capability install uninstall
 }
 
 test_neovim() {
@@ -225,14 +235,19 @@ touch "$HOME/installed"
 SUDO
     write_command "$stubs/xdg-settings" <<'XDG'
 case "$*" in
-    "set default-web-browser chromium_chromium.desktop") echo default >>"$log" ;;
-    "get default-web-browser") echo "${BROWSER_ID:-chromium_chromium.desktop}" ;;
+    "set default-web-browser chromium_chromium.desktop")
+        echo default >>"$log"
+        echo chromium_chromium.desktop >"$HOME/browser"
+        ;;
+    "get default-web-browser") echo "${BROWSER_ID:-$(<"$HOME/browser")}" ;;
     *) exit 1 ;;
 esac
 XDG
 
     export WAYLAND_DISPLAY=wayland-0
+    echo other.desktop >"$HOME/browser" || exit 1
     run_hooks install
+    run_hooks update
     expect_log install default
     profile="${browserOff:?}" run_hooks update
     expect_log

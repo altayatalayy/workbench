@@ -35,20 +35,32 @@ let
         };
         modules = [
           ./options.nix
+          ../lifecycle/system/systemd.nix
+          { programs.security-updates.enable = lib.mkDefault true; }
         ]
         ++ packages
         ++ modules;
       };
-    in
-    import ./build.nix {
       inherit (evaluated) config;
-      inherit
-        lib
-        pkgs
-        system
-        secrets
-        ;
-    };
+      unsupported = lib.filterAttrs (
+        _: platforms: !(builtins.elem config.platform platforms)
+      ) config.supportedPlatforms;
+      incompatible = lib.concatStringsSep ", " (builtins.attrNames unsupported);
+    in
+    if system != "x86_64-linux" then
+      throw "Unsupported Workbench system: ${system}"
+    else if unsupported != { } then
+      throw "Unsupported on ${config.platform}: ${incompatible}"
+    else
+      import ./build.nix {
+        inherit
+          config
+          lib
+          pkgs
+          system
+          secrets
+          ;
+      };
 in
 {
   inherit modules;

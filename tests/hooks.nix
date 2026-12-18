@@ -1,13 +1,12 @@
 {
   framework,
   lib,
-  system,
 }:
 let
   # Keep the real hook generators and let the test supply external commands on PATH.
   profile =
     names: settings:
-    (framework.lib.mkWorkbench {
+    (framework.evaluate {
       modules = map (name: framework.modules.${name}) names ++ [
         {
           hooks = lib.genAttrs names (_: {
@@ -16,14 +15,13 @@ let
         }
         settings
       ];
-    }).packages.${system}.default;
+    }).generation;
 in
 {
   ai = profile [ "codex" "claude" "copilot" ] {
     hooks.claude.after = [ "codex" ];
     hooks.copilot.after = [ "claude" ];
   };
-  codex = profile [ "codex" ] { };
   chromium = profile [ "chromium" ] { programs.chromium.defaultBrowser = true; };
   browserOff = profile [ "chromium" ] { };
   recall = profile [ "recall" ] { };

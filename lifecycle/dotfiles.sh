@@ -1,23 +1,14 @@
 # shellcheck shell=bash
+declare -a directories
 : "${state:?}" "${repo:?}"
 
 stow_dir="$state/stow"
 configs=()
 
-check_checkout() {
-    local checkout
-    [[ -f $state/checkout ]] || return 0
-    checkout=$(<"$state/checkout") || fail 'Cannot read the configuration checkout.'
-    [[ $checkout == "$repo" ]] || fail "Run Workbench in $checkout."
-}
-
 read_configs() {
     : "${tmp:?}"
-    local manifest=$1 path package generated
-    read_directories "$manifest"
-
-    local -a sources
-    mapfile -t sources <"$manifest/dotfiles" || fail 'Cannot read the dotfile groups.'
+    local path package generated
+    local -a sources=("$@")
     if [[ -e $repo/overrides || -L $repo/overrides ]]; then
         [[ -d $repo/overrides ]] || fail "Expected a directory at $repo/overrides."
         sources+=("$repo/overrides")
@@ -47,6 +38,13 @@ read_configs() {
     done
 }
 
+link_target() {
+    local target=$1 link
+    link=$(readlink "$target") || fail "Cannot read $target."
+    [[ $link == /* ]] || link="${target%/*}/$link"
+    realpath --canonicalize-missing --no-symlinks "$link" || fail "Cannot resolve $target."
+}
+
 # A failed restow can leave links from both the previous and pending dotfile lists.
 remove_stale_links() {
     local list source target link package relative
@@ -66,11 +64,7 @@ remove_stale_links() {
             target="$HOME/$relative"
             [[ -L $target ]] || continue
 
-            link=$(readlink "$target") || fail "Cannot read $target."
-            [[ $link == /* ]] || link="${target%/*}/$link"
-            link=$(realpath --canonicalize-missing --no-symlinks "$link") \
-                || fail "Cannot resolve $target."
-
+            link=$(link_target "$target") || exit 1
             if [[ $link == "$source" ]]; then
                 unlink "$target" || fail "Cannot remove $target."
             fi
@@ -97,25 +91,11 @@ stow_package() {
         --restow "${package##*/}" || fail "Check conflicts in $package."
 }
 
-check_configs() {
-    : "${tmp:?}"
-    local package report conflicts=0
-
-    : >"$tmp/links" || fail 'Cannot create the dotfile list.'
-    if ((${#configs[@]})); then
-        find -H "${configs[@]}" \( -type f -o -type l \) \
-            -printf '%p\0%P\0' >"$tmp/links" || fail 'Cannot list dotfiles.'
-    fi
-
-    check_targets "$tmp/links" "$stow_dir/overrides" || conflicts=1
-    for package in "${configs[@]}"; do
-        if ! report=$(stow_package "$package" --simulate 2>&1); then
-            printf '%s\n' "$report" >&2
-            conflicts=1
-        fi
+create_directories() {
+    local directory
+    for directory in "${directories[@]}"; do
+        mkdir --parents "$HOME/$directory" || fail "Cannot create $HOME/$directory."
     done
-
-    ((conflicts == 0)) || fail 'Resolve the configuration conflicts above and retry.'
 }
 
 link_configs() {

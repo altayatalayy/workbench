@@ -19,14 +19,12 @@ let
     let
       source = lib.fileset.toSource {
         root = ../.;
-        fileset = lib.fileset.unions (
-          [
-            (./. + "/${name}.sh")
-            ./common.sh
-            ../lifecycle/common.sh
-          ]
-          ++ files
-        );
+        fileset = lib.fileset.unions [
+          (./. + "/${name}.sh")
+          ./common.sh
+          ../lifecycle/common.sh
+          files
+        ];
       };
     in
     pkgs.runCommand "workbench-${name}-test" attrs ''
@@ -34,12 +32,6 @@ let
       HOME="$TMPDIR" bash tests/${name}.sh || exit 1
       touch "$out"
     '';
-
-  dotfiles = [
-    ../lifecycle/conflicts.sh
-    ../lifecycle/directories.sh
-    ../lifecycle/dotfiles.sh
-  ];
 
   consumer = framework.evaluate {
     modules = [
@@ -61,42 +53,30 @@ let
         programs.alacritty.extraConfig = [ "personal.toml" ];
 
         programs.direnv.trustedDirectories = [ "client projects" ];
-        directories = [
-          "client projects/team"
-        ];
+        directories = [ "client projects/team" ];
       }
     ];
   };
-
 in
 {
+  ubuntu = import ./ubuntu.nix { inherit framework pkgs; };
   modules = import ./modules.nix { inherit pkgs framework secrets; };
 
-  style = run "style" [ ../. ] { nativeBuildInputs = styleTools; };
-  dotfiles = run "dotfiles" dotfiles { nativeBuildInputs = [ pkgs.stow ]; };
+  style = run "style" ../. { nativeBuildInputs = styleTools; };
+  dotfiles = run "dotfiles" ../lifecycle { nativeBuildInputs = [ pkgs.stow ]; };
+  hooks = run "hooks" lib.fileset.empty (import ./hooks.nix { inherit framework lib; });
 
-  configurations =
-    run "configurations"
-      (
-        dotfiles
-        ++ [
-          ./fixtures/personal.md
-          ./fixtures/team.md
-        ]
-      )
-      {
-        nativeBuildInputs = [
-          pkgs.stow
-          pkgs.taplo
-        ];
-        bundle = consumer.outputs.packages.${system}.default;
-      };
+  configurations = run "configurations" (lib.fileset.union ../lifecycle ./fixtures) {
+    nativeBuildInputs = [
+      pkgs.stow
+      pkgs.taplo
+    ];
+    required = lib.concatStringsSep "\n" consumer.config.directories;
+    groups = lib.concatMapStringsSep "\n" (path: "${path}") (lib.attrValues consumer.dotfiles);
+    bundle = consumer.outputs.packages.${system}.default;
+  };
 
-  hooks = run "hooks" [ ../lifecycle/hooks.sh ] (
-    import ./hooks.nix { inherit framework lib system; }
-  );
-
-  secrets = run "secrets" [ ] {
+  secrets = run "secrets" lib.fileset.empty {
     nativeBuildInputs = [ pkgs.util-linux ];
     githubId = secrets.id;
     bundle = secrets.custom.outputs.packages.${system}.default;

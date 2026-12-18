@@ -7,11 +7,23 @@
 let
   inherit (lib) mkOption types;
   identifier = types.strMatching "[a-zA-Z][a-zA-Z0-9_-]*";
-  signingKey = mkOption {
-    type = types.nullOr types.package;
-    default = null;
-    description = "Pinned repository signing key, or null to skip repository setup.";
-  };
+  unit = types.strMatching "[a-zA-Z0-9_@-]+[.](service|timer|socket|target)";
+  aptPackage = types.strMatching "[a-z0-9][a-z0-9+.-]+";
+
+  list =
+    type:
+    mkOption {
+      type = types.listOf type;
+      default = [ ];
+      apply = lib.unique;
+    };
+
+  validateNames =
+    type: values:
+    let
+      invalid = lib.filter (key: !type.check key) (builtins.attrNames values);
+    in
+    if invalid == [ ] then values else throw "Invalid names: ${lib.concatStringsSep ", " invalid}";
 
   validPart = part: part != "." && part != ".." && builtins.match "[a-zA-Z0-9_. +@-]+" part != null;
 
@@ -85,13 +97,52 @@ in
       default = { };
     };
 
-    ubuntu = {
-      dockerKey = signingKey;
-      netbirdKey = signingKey;
-      packages = mkOption {
-        type = types.listOf (types.strMatching "[a-z0-9][a-z0-9+.-]+");
-        default = [ ];
+    platform = mkOption {
+      type = types.enum [ "ubuntu-26.04" ];
+      default = "ubuntu-26.04";
+    };
+
+    supportedPlatforms = mkOption {
+      type = types.attrsOf (types.listOf types.str);
+      default = { };
+    };
+
+    apt = {
+      packages = list aptPackage;
+      conflicts = list aptPackage;
+      repositories = mkOption {
+        apply = validateNames identifier;
+        type = types.attrsOf (
+          types.submodule {
+            options = {
+              key = mkOption { type = types.package; };
+              source = mkOption { type = types.path; };
+            };
+          }
+        );
+        default = { };
       };
+    };
+
+    groups = list (types.strMatching "[a-z_][a-z0-9_-]*");
+    systemd.system.units = list unit;
+    systemd.user = {
+      packages = list types.package;
+      units = mkOption {
+        apply = validateNames unit;
+        type = types.attrsOf (types.nullOr (types.strMatching "[a-zA-Z0-9_-]+[.]target"));
+        default = { };
+        description = "User unit names mapped to their target, or null for activation on demand.";
+      };
+    };
+
+    preflight = mkOption {
+      type = types.lines;
+      default = "";
+    };
+    postApt = mkOption {
+      type = types.lines;
+      default = "";
     };
   };
 }

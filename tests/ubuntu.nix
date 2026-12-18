@@ -1,0 +1,40 @@
+{ framework, pkgs }:
+let
+  inherit (pkgs) lib;
+  hook = name: after: {
+    inherit after;
+    runtimeEnv.NAME = name;
+    script = ./fixtures/hook.sh;
+  };
+
+  build =
+    settings:
+    (framework.lib.mkWorkbench {
+      modules = builtins.attrValues framework.profiles ++ [
+        { directories = [ "projects/example" ]; }
+        settings
+      ];
+    }).packages.${pkgs.stdenv.hostPlatform.system}.default;
+in
+pkgs.linkFarm "workbench-test-generations" {
+  online = build { programs.recall.enable = false; };
+
+  initial = build {
+    hooks = lib.mkForce {
+      first = hook "first" [ ];
+      second = hook "second" [ "first" ];
+    };
+  };
+
+  changed = build {
+    programs.recall.enable = false;
+    programs.docker.enable = false;
+    programs.netbird.enable = false;
+    programs.security-updates.enable = false;
+    directories = [ "projects/changed" ];
+    hooks = lib.mkForce {
+      first = hook "first" [ ];
+      third = hook "third" [ "first" ];
+    };
+  };
+}

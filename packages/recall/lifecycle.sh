@@ -1,24 +1,31 @@
 # shellcheck shell=bash
-: "${XDG_STATE_HOME:?}" "${WORKBENCH_RECORDS:?}"
+: "${WORKBENCH_RECORDS:?}" "${RECALL_SETTINGS:?}" "${RECALL_HOTKEY:?}"
 
-managed="$WORKBENCH_RECORDS/managed"
+install_hotkey() {
+    local hotkey="$WORKBENCH_RECORDS/recall-hotkey" staged="$WORKBENCH_RECORDS/staged"
+    local setcap
+    setcap=$(command -v setcap) || fail 'Cannot find setcap.'
 
-install() {
-    if [[ ! -e $managed && -L $XDG_STATE_HOME/recall/profile ]]; then
-        echo 'Keeping the existing Recall installation.'
+    if cmp --silent "$RECALL_HOTKEY" "$hotkey" \
+        && "$setcap" -v cap_sys_ptrace+ep "$hotkey" >/dev/null; then
         return 0
     fi
 
-    # Record ownership first so that clean() covers an interrupted installation.
-    touch "$managed" || fail "Cannot write $managed."
-    recall-install || fail 'Cannot install Recall.'
+    # File capabilities belong on a private copy outside the Nix store.
+    command install --mode=0700 "$RECALL_HOTKEY" "$staged" || fail 'Cannot stage the Recall hotkey.'
+    sudo "$setcap" cap_sys_ptrace+ep "$staged" || fail 'Cannot grant Recall terminal access.'
+    "$setcap" -v cap_sys_ptrace+ep "$staged" || fail 'Missing Recall hotkey capability.'
+    mv --force --no-target-directory "$staged" "$hotkey" || fail 'Cannot install the Recall hotkey.'
 }
 
-update() {
-    install
+install() {
+    require_tools gjs
+    install_hotkey
+    gjs --module "$RECALL_SETTINGS" install || fail 'Cannot enable Recall Focus.'
 }
+
+update() { install; }
 
 clean() {
-    [[ -e $managed ]] || return 0
-    recall-uninstall || fail 'Cannot uninstall Recall.'
+    gjs --module "$RECALL_SETTINGS" uninstall || fail 'Cannot remove Recall Focus settings.'
 }

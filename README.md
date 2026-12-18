@@ -38,7 +38,7 @@ Sign out and back in to apply group and desktop changes.
 Keep your configuration directory in place and run commands from it.
 
 - `nix run .#install` applies your configuration changes.
-- `nix run .#update` updates Workbench and your packages.
+- `nix run .#update` refreshes the flake inputs and applies the new generation.
 - `nix run .#uninstall` removes the user profile and managed links.
   Nix, system packages, host settings and personal files remain.
 
