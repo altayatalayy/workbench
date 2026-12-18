@@ -239,12 +239,13 @@ test_agent_instructions() {
         [[ -L $file ]] || fail "Missing instructions at $file."
     done
 
-    local guide
-    for guide in "$standards"/{general,languages/bash}.md; do
-        [[ -s $guide ]] || fail "Missing guide at $guide."
-        grep --fixed-strings --quiet "($(realpath "$guide"))" "$codex" \
-            || fail "Missing absolute link to $guide."
-    done
+    local source
+    source=$(realpath "$standards") || fail 'Cannot resolve the standards directory.'
+    [[ -s $source/general.md && -d $source/languages ]] || fail 'Missing engineering guides.'
+    grep --fixed-strings --quiet "($source/general.md)" "$codex" \
+        || fail 'Missing absolute link to the general guidelines.'
+    grep --fixed-strings --quiet "($source/languages/)" "$codex" \
+        || fail 'Missing absolute link to the language guides directory.'
 
     cmp tests/fixtures/personal.md "$HOME/.claude/CLAUDE.md" || fail 'Cannot replace standards.'
     {
