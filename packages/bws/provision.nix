@@ -21,12 +21,12 @@ in
     runtimeEnv = { };
     runtimeInputs = secrets.runtimeInputs;
     secrets = { };
-    text = ''
+    script = ''
       ${secrets.functions}
       ${provision}
 
       install() {
-          ${lib.concatStrings (lib.mapAttrsToList ensure accounts)}
+          ${lib.concatMapAttrsStringSep "" ensure accounts}
       }
 
       update() { install; }
@@ -44,7 +44,7 @@ in
 
       [[ $# == 2 && $1 == provision ]] || fail 'Usage: nix run .#secret -- provision ACCOUNT'
       case "$2" in
-          ${lib.concatStrings (lib.mapAttrsToList rotate accounts)}
+          ${lib.concatMapAttrsStringSep "" rotate accounts}
           *) fail "Unknown BWS account $2." ;;
       esac
     '';

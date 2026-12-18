@@ -14,13 +14,22 @@
 
   dotfiles =
     let
-      consumer = framework.lib.mkWorkbench {
+      consumer = framework.evaluate {
         modules = [
-          framework.modules.git
+          framework.profiles.developer
+          framework.profiles.desktop
           {
-            git.directories = {
-              "client projects".config = "company.config";
-              "client projects/team".config = "team.config";
+            git.extraConfig = [ "user.config" ];
+            zsh.disabledConfig = [ "prompt.zsh" ];
+            zsh.extraConfig = [ "personal.zsh" ];
+            shell.extraConfig = [ "personal.sh" ];
+            tmux.extraConfig = [ "personal.conf" ];
+            alacritty.extraConfig = [ "personal.toml" ];
+
+            projects = {
+              "client projects".direnv.trust = true;
+              "client projects".git.config = "company.config";
+              "client projects/team".git.config = "team.config";
               sandbox = { };
             };
           }
@@ -33,7 +42,15 @@
           pkgs.stow
           pkgs.git
         ];
-        bundle = consumer.packages.${pkgs.stdenv.hostPlatform.system}.default;
+        groups = pkgs.linkFarm "test-dotfiles" {
+          inherit (consumer.dotfiles)
+            git
+            neovim
+            zsh
+            alacritty
+            ;
+        };
+        bundle = consumer.outputs.packages.${pkgs.stdenv.hostPlatform.system}.default;
       }
       ''
         cd ${../.} || exit 1

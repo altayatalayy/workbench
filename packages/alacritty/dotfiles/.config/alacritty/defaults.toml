@@ -1,6 +1,3 @@
-[general]
-import = ["~/.config/alacritty/rose-pine.toml"]
-
 [env]
 TERM = "alacritty"
 

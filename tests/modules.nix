@@ -21,9 +21,9 @@ let
         programs.utilities = false;
         dotfiles.git = ./fixtures;
         dotfiles.zsh = null;
-        git.directories = {
-          "client projects".profile = "work";
-          "client projects/home".profile = "personal";
+        projects = {
+          "client projects".git.profile = "work";
+          "client projects/home".git.profile = "personal";
         };
         git.github.secrets = {
           inherit work;
@@ -45,11 +45,18 @@ let
   };
 
   rejected = module: !(builtins.tryEval (profile module).order).success;
+  invalidZsh =
+    settings:
+    let
+      evaluated = profile { zsh = settings; };
+    in
+    !(builtins.tryEval (builtins.deepSeq evaluated.config.zsh true)).success;
+
   invalidPath =
     path:
     rejected {
       programs.git = true;
-      git.directories.${path} = { };
+      projects.${path} = { };
     };
   hook = after: {
     script = ./fixtures/client.sh;
@@ -61,6 +68,15 @@ let
     git.github.secrets.default = work;
   };
 in
+assert (profile framework.modules.codex).order == [ "codex" ];
+assert
+  (profile {
+    programs.tmux = true;
+    dotfiles.tmux = null;
+  }).order == [ ];
+assert desktop.config.programs.recall;
+assert rejected { projects.work.direnv.trust = true; };
+assert rejected { projects.work.git.profile = "unknown"; };
 assert minimal.order == [ ];
 assert
   minimal.config.ubuntu == {
@@ -107,14 +123,17 @@ assert rejected {
     id = "plain-text";
   };
 };
+assert invalidZsh { extraConfig = [ "../outside" ]; };
+assert invalidZsh { extraConfig = [ "history.zsh" ]; };
+assert invalidZsh { disabledConfig = [ "unknown.zsh" ]; };
 assert invalidPath "/absolute";
 assert invalidPath "../escape";
 assert invalidPath "work/*";
 assert rejected {
   programs.git = true;
-  git.directories.work.config = "../outside";
+  projects.work.git.config = "../outside";
 };
-assert rejected { git.directories.work.config = "work.config"; };
+assert rejected { projects.work.git.config = "work.config"; };
 assert rejected {
   programs.netbird = true;
   netbird.secrets.default = work;

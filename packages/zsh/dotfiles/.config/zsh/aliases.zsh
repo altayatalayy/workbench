@@ -1,3 +1,5 @@
+setopt AUTO_PUSHD PUSHD_IGNORE_DUPS PUSHD_SILENT
+
 alias d='dirs -v'
 for index in {1..9}; do
     alias "$index"="cd +$index"

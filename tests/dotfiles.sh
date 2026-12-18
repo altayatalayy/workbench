@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 source tests/common.sh || exit 1
+: "${groups:?}" "${bundle:?}"
 require_tools chmod cmp cp find ln mkdir mktemp mv readlink realpath rm stow touch unlink
 
 root=$(mktemp --directory) || fail 'Cannot create the test directory.'
@@ -17,11 +18,11 @@ run_test() {
 
     mkdir --parents "$repo" "$state" "$config/git" || fail 'Cannot create the test checkout.'
     mkdir "$packages" "$manifest" || fail 'Cannot prepare the module directories.'
-    touch "$manifest/projects" || fail 'Cannot prepare the project list.'
+    touch "$manifest/directories" || fail 'Cannot prepare the project list.'
 
     local group
-    for group in packages/*/dotfiles; do
-        cp --recursive "$group" "$tmp/${group%/*}" || fail "Cannot copy $group."
+    for group in "$groups"/*; do
+        cp --recursive --dereference "$group" "$packages/" || fail "Cannot copy $group."
     done
     chmod --recursive u+w "$packages" || fail 'Cannot make the test packages writable.'
     source lifecycle/dotfiles.sh || exit 1
@@ -29,7 +30,7 @@ run_test() {
     read_modules
     echo "$repo" >"$state/checkout" || fail 'Cannot record the test checkout.'
     echo "Running $1"
-    "$1" || fail "$1 failed."
+    WORKBENCH="$bundle" PATH="$bundle/bin:$PATH" "$1" || fail "$1 failed."
 }
 
 read_modules() {
@@ -39,9 +40,8 @@ read_modules() {
 
 test_all_conflicts_are_reported() {
     local report conflict
-    projects=(blocked/sub .zshenv/child)
-    map_projects=1
-    touch "$HOME/blocked" "$git_link" || fail 'Cannot create project conflicts.'
+    directories=(blocked/sub .zshenv/child)
+    touch "$HOME/blocked" "$config/git/projects.config" || fail 'Cannot create project conflicts.'
     echo original >"$config/git/config" || fail 'Cannot create the original Git config.'
     echo local >"$HOME/.zshenv" || fail 'Cannot create the original Zsh config.'
     mkdir "$config/nvim" || fail 'Cannot create the Neovim directory.'
@@ -185,7 +185,6 @@ test_duplicate_modules() {
 }
 
 test_project_mappings() {
-    : "${bundle:?}"
     local git_dir="$repo/overrides/.config/git" clients="$HOME/client projects" directory name
     ln --symbolic "$bundle" "$state/profile" || fail 'Cannot set the active profile.'
     mkdir --parents "$git_dir" || fail 'Cannot prepare user dotfiles.'
@@ -210,12 +209,60 @@ test_project_mappings() {
     git -C "$clients" config user.name repo || fail 'Cannot set the repository override.'
     [[ $(git -C "$clients" config user.name) == repo ]] || fail 'Ignored repository override.'
 
-    map_projects=0
+    configs=()
     remove_stale_links
-    [[ ! -L $git_link && -d $clients/.git ]] || fail 'Incorrect project cleanup.'
-    [[ $(git -C "$clients/team" config user.name) == user ]] || fail 'Stale project override.'
+    [[ ! -L $config/git/projects.config && -d $clients/.git ]] || fail 'Incorrect project cleanup.'
 }
 
+test_entry_files() {
+    local extras="$repo/overrides/.config"
+    mkdir --parents "$extras"/{zsh,shell,alacritty,tmux} || fail 'Cannot prepare extra files.'
+    echo 'export FROM_SHELL=ready' >"$extras/shell/personal.sh" || exit 1
+    echo "export FROM_ZSH=\$FROM_SHELL" >"$extras/zsh/personal.zsh" || exit 1
+    echo 'set -g base-index 7' >"$extras/tmux/personal.conf" || exit 1
+    touch "$extras/alacritty/personal.toml" || exit 1
+
+    read_configs "$bundle/share/workbench"
+    check_configs
+    link_configs
+    [[ ! -e $config/zsh/prompt.zsh ]] || fail 'Disabled prompt is still present.'
+    [[ $(<"$config/alacritty/alacritty.toml") == *personal.toml* ]] || fail 'Missing import.'
+
+    ln --symbolic "$bundle" "$state/profile" || fail 'Cannot set the active profile.'
+    "$bundle/bin/zsh" -ic "[[ \$FROM_ZSH == ready && -n \$HISTFILE ]]" || fail "Zsh startup failed."
+
+    (
+        export TMUX_TMPDIR="$tmp"
+        unset TMUX
+        tmux new-session -d -s test 'sleep infinity' || fail 'Cannot start tmux.'
+        trap 'tmux kill-server' EXIT
+        [[ $(tmux show-options -gv prefix) == C-a ]] || fail 'Missing default tmux bindings.'
+        [[ $(tmux show-options -gv base-index) == 7 ]] || fail 'Missing tmux override.'
+    ) || fail 'tmux startup failed.'
+}
+
+test_direnv_trust() (
+    read_configs "$bundle/share/workbench"
+    check_configs
+    link_configs
+    local trusted="$HOME/client projects/team" other="$HOME/client projects-old"
+    mkdir "$other" || exit 1
+    for path in "$trusted" "$other"; do
+        echo 'export TRUST_TEST=yes' >"$path/.envrc" || exit 1
+    done
+
+    direnv exec "$trusted" bash -c "[[ \$TRUST_TEST == yes ]]" || fail "Trusted project blocked."
+    expect_failure 'is blocked' direnv exec "$other" true
+
+    read_modules
+    check_configs
+    link_configs
+    [[ ! -L $config/direnv/direnv.toml ]] || fail 'Kept an obsolete trust list.'
+    expect_failure 'is blocked' direnv exec "$trusted" true
+)
+
+run_test test_direnv_trust
+run_test test_entry_files
 run_test test_project_mappings
 run_test test_overrides
 run_test test_override_conflicts

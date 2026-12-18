@@ -14,33 +14,37 @@ modules = [
 
 ## Personal settings
 
-Edit `user.nix` to override defaults. See [all options](lib/options.nix) and the
-[infra template](templates/infra/user.nix) for GitHub and NetBird authentication.
+In `user.nix`, set individual programs, project directories and configuration files.
 
 ```nix
 { pkgs, ... }:
 {
   packages = [ pkgs.fd ];
-  programs.ai = false;
-  dotfiles.tmux = null;
+  programs.copilot = false;
 
-  git.directories = {
-    "projects/work" = {
-      config = "work.config";
-      profile = "work";
-    };
-    experiments = { };
+  zsh.disabledConfig = [ "prompt.zsh" ];
+  zsh.extraConfig = [ "personal.zsh" ];
+  git.extraConfig = [ "user.config" ];
+
+  projects."projects/work" = {
+    git.config = "work.config";
+    direnv.trust = true;
   };
 }
 ```
 
-Set a dotfile group to `null` to skip its defaults while keeping the program installed.
-Files under `overrides/` stay editable. Removing an override restores the default on the next
-install or update. Neovim generates its own plugin lockfile locally.
+- The developer profile enables `claude`, `codex` and `copilot` individually.
+- For `shell`, `zsh`, `tmux`, `alacritty` and `git`, Workbench generates the entry file.
+  It omits disabled defaults and loads extras in list order. Put extra files under
+  `overrides/.config/<program>/`, for example `overrides/.config/zsh/personal.zsh`.
+- Replace any file by mirroring its path under `overrides/`. Set `dotfiles.tmux = null;`
+  to skip the whole tmux group and TPM setup.
+- Project paths are relative to home. Install and update create them. Uninstall keeps them.
+  Git loads `work.config` after `user.config` through the generated `projects.config`.
+  See the [infra template](templates/infra/user.nix) for `git.profile` and BWS.
 
-Install and update create project directories under `$HOME`. Uninstall preserves them.
-Put `work.config` beside `overrides/.config/git/user.config`. Workbench generates `projects.config`
-so Git loads matching files after `user.config`, parent before child. Both fields are optional.
+**Trust is off by default.** Enabling `direnv.trust` lets any current or future `.envrc` in
+that directory or its subdirectories run without approval, including changes from collaborators.
 
 ## Authentication
 
@@ -80,6 +84,8 @@ only what the application needs. This example uses the tmux and BWS modules.
 ```
 
 Module dotfiles mirror `$HOME` and enter the Nix store. Two modules cannot claim the same file.
+For settings that require `$HOME`, a [renderer](packages/direnv/default.nix) can write a Stow
+group to its first argument. Keep credentials out of both forms.
 Use `ubuntu.packages` for system packages. For runtime credentials, see
 [GitHub CLI](packages/github/default.nix) for an example of `secrets.withSecrets`.
 

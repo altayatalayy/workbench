@@ -69,7 +69,7 @@ in
           profile=default
           ${select}
           case "$profile" in
-              ${lib.concatStrings (lib.mapAttrsToList match named)}
+              ${lib.concatMapAttrsStringSep "" match named}
               *) ${lib.optionalString (profiles ? default) (load variable profiles.default)}
                  ;;
           esac

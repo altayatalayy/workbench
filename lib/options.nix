@@ -13,17 +13,11 @@ let
     description = "Pinned repository signing key, or null to skip repository setup.";
   };
 
-  # Both paths become literal Git config entries. Avoid patterns and path traversal.
   validPart = part: part != "." && part != ".." && builtins.match "[a-zA-Z0-9_. +@-]+" part != null;
-  relativePath = path: lib.all validPart (lib.splitString "/" path);
-  reserved = [
-    "config"
-    "projects.config"
-  ];
 
   hook = types.submodule {
     options = {
-      script = mkOption { type = types.path; };
+      script = mkOption { type = types.coercedTo types.path builtins.readFile types.lines; };
       runtimeInputs = mkOption {
         type = types.listOf types.package;
         default = [ ];
@@ -52,45 +46,27 @@ in
     };
 
     dotfiles = mkOption {
-      type = types.attrsOf (types.nullOr types.path);
+      type = types.attrsOf (types.nullOr (types.either types.path types.package));
       default = { };
-      description = "Module dotfile directories. Set a group to null to omit it.";
+      description = "Stow directory or executable renderer. Set a group to null to omit it.";
     };
 
-    git.directories = mkOption {
-      type = types.attrsOf (
-        types.submodule {
-          options = {
-            config = mkOption {
-              type = types.nullOr types.str;
-              default = null;
-            };
-            profile = mkOption {
-              type = types.nullOr identifier;
-              default = null;
-            };
-          };
-        }
-      );
+    projects = mkOption {
+      type = types.attrsOf (types.submodule { });
       default = { };
       apply = lib.mapAttrs (
         directory: entry:
-        let
-          file = entry.config;
-        in
-        if !relativePath directory then
-          throw "Invalid home-relative project directory: ${directory}"
-        else if file != null && (!relativePath file || builtins.elem file reserved) then
-          throw "Invalid Git config for ${directory}: ${file}"
-        else
+        if lib.all validPart (lib.splitString "/" directory) then
           entry
+        else
+          throw "Invalid home-relative project directory: ${directory}"
       );
     };
 
-    git.github.secrets = secrets.option;
-    netbird.secrets.default = mkOption {
-      type = types.nullOr secrets.reference;
-      default = null;
+    errors = mkOption {
+      type = types.listOf types.str;
+      default = [ ];
+      internal = true;
     };
 
     runtimeSecrets = mkOption {
@@ -112,6 +88,5 @@ in
         default = [ ];
       };
     };
-
   };
 }

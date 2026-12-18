@@ -19,7 +19,8 @@ Choose a template and initialize it in an empty directory. All three include Zsh
 nix flake init --template github:altayatalayy/workbench#desktop
 ```
 
-Edit `user.nix` and set your Git identity in `overrides/.config/git/user.config`.
+Edit [your settings](MODULES.md) in `user.nix` and set your Git identity in
+`overrides/.config/git/user.config`.
 For `#infra`, follow the [optional BWS setup](templates/infra/user.nix) in `user.nix`.
 
 ```bash

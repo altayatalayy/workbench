@@ -1,6 +1,7 @@
 { pkgs, ... }:
 {
   packages = [ pkgs.fd ];
+  git.extraConfig = [ "user.config" ];
 
   # Optional Bitwarden Secrets Manager setup
   # Give each machine account read access to its secrets. Use the secret UUIDs below.
@@ -8,9 +9,9 @@
   # To replace a token, run nix run .#secret -- provision work
   # Keep all token values out of Nix and Git.
 
-  # git.directories = {
-  #   "projects/work".profile = "work";
-  #   "projects/personal".profile = "personal";
+  # projects = {
+  #   "projects/work".git.profile = "work";
+  #   "projects/personal".git.profile = "personal";
   # };
   # git.github.secrets = {
   #   work = {

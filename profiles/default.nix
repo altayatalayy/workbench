@@ -14,14 +14,13 @@ with modules;
     tmux
     direnv
     docker
-    ai
+    claude
+    codex
+    copilot
   ];
 
   desktop.imports = [
-    zsh
     alacritty
-    fonts
-    recall
   ];
 
   infrastructure.imports = [

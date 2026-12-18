@@ -6,7 +6,6 @@
   secrets,
 }:
 let
-  inherit (config) programs git;
   hookList = lib.attrValues config.hooks;
   references = config.runtimeSecrets ++ lib.concatMap (hook: lib.attrValues hook.secrets) hookList;
   accounts = lib.groupBy (ref: ref.account) references;
@@ -28,14 +27,8 @@ let
   sorted = lib.toposort (a: b: builtins.elem a hooks.${b}.after) hookNames;
 
   order =
-    if git.directories != { } && !programs.git then
-      throw "Enable programs.git for git.directories"
-    else if git.github.secrets != { } && !programs.github then
-      throw "Enable programs.github for GitHub authentication"
-    else if config.netbird.secrets.default != null && !programs.netbird then
-      throw "Enable programs.netbird for NetBird authentication"
-    else if accounts != { } && !programs.bws then
-      throw "Enable programs.bws for BWS authentication"
+    if config.errors != [ ] then
+      throw (lib.concatLines config.errors)
     else if config.hooks ? bws then
       throw "The bws hook name is reserved"
     else if !lib.all validName hookNames then
@@ -45,10 +38,10 @@ let
     else if sorted ? cycle then
       throw "Workbench hook cycle: ${lib.concatStringsSep " -> " sorted.cycle}"
     else
-      builtins.deepSeq [ git.directories references ] sorted.result;
+      builtins.deepSeq [ config.projects references ] sorted.result;
 
   dotfiles = lib.filterAttrs (_: path: path != null) config.dotfiles;
-  writeList = name: entries: pkgs.writeText name (lib.concatMapStrings (item: "${item}\n") entries);
+  writeList = name: entries: pkgs.writeText name (lib.concatLines (map (item: "${item}") entries));
   manifest = pkgs.linkFarm "workbench-manifest" {
     "share/workbench/host.sh" = pkgs.writeText "host.sh" (
       import ../platforms {
@@ -57,7 +50,7 @@ let
       }
     );
     "share/workbench/order" = writeList "order" order;
-    "share/workbench/projects" = writeList "projects" (builtins.attrNames git.directories);
+    "share/workbench/directories" = writeList "directories" (builtins.attrNames config.projects);
     "share/workbench/dotfiles" = writeList "dotfiles" (lib.attrValues dotfiles);
   };
 

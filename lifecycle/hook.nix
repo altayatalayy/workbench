@@ -1,8 +1,7 @@
 { pkgs, auth }:
 {
   name,
-  script ? null,
-  text ? builtins.readFile script,
+  script,
   runtimeInputs,
   runtimeEnv,
   secrets,
@@ -23,7 +22,7 @@ let
     text = ''
       ${builtins.readFile ./common.sh}
       unset BWS_ACCESS_TOKEN
-      ${text}
+      ${script}
 
       case ''${1:-} in
           install) declare -F install >/dev/null || fail 'Define install() for ${name}.' ;;
@@ -34,7 +33,7 @@ let
       ${lib.optionalString (secrets != { }) ''
         if [[ $1 != clean ]]; then
             ${auth.functions}
-            ${lib.concatStrings (lib.mapAttrsToList auth.load secrets)}
+            ${lib.concatMapAttrsStringSep "" auth.load secrets}
         fi
       ''}
       "$1"

@@ -1,4 +1,10 @@
-{ pkgs, lib, ... }:
+{
+  fragments,
+  config,
+  pkgs,
+  lib,
+  ...
+}:
 let
   # XDG_DATA_HOME is only known at runtime, so the shell expands it.
   pluginDir = "workbench/tmux-plugins";
@@ -39,22 +45,48 @@ let
       hash = "sha256-CeI9Wq6tHqV68woE11lIY4cLoNY8XWyXyMHTDmFKJKI=";
     };
   };
+
+  dotfiles = fragments.compose {
+    name = "tmux";
+    settings = config.tmux;
+    entry = "tmux.conf";
+    defaults = [
+      ./dotfiles/.config/tmux/general.conf
+      ./dotfiles/.config/tmux/bindings.conf
+      ./dotfiles/.config/tmux/appearance.conf
+      ./dotfiles/.config/tmux/plugins.conf
+    ];
+    render =
+      files:
+      pkgs.writeText "tmux.conf" (
+        lib.concatMapStrings (file: ''
+          source-file "~/.config/tmux/${file}"
+        '') files
+        + ''
+          run-shell "$WORKBENCH/share/tmux-plugins/tpm/tpm"
+        ''
+      );
+  };
 in
 {
-  programs.zsh = lib.mkDefault true;
+  options.tmux = dotfiles.options;
 
-  packages = [
-    tmux
-    tpm
-  ];
-  dotfiles.tmux = lib.mkDefault ./dotfiles;
+  config = lib.mkIf config.programs.tmux {
+    programs.zsh = true;
 
-  hooks.tmux = {
-    script = ./lifecycle.sh;
-    runtimeInputs = [ tmux ] ++ tools;
-    runtimeEnv = {
-      PLUGIN_DIR = pluginDir;
-      TPM = "${tpm}/share/tmux-plugins/tpm";
+    packages = [
+      tmux
+      tpm
+    ];
+    dotfiles.tmux = dotfiles.package;
+
+    hooks.tmux = lib.mkIf (config.dotfiles.tmux != null) {
+      script = ./lifecycle.sh;
+      runtimeInputs = [ tmux ] ++ tools;
+      runtimeEnv = {
+        PLUGIN_DIR = pluginDir;
+        TPM = "${tpm}/share/tmux-plugins/tpm";
+      };
     };
   };
 }

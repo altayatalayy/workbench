@@ -32,7 +32,7 @@ prepare_home() {
     printf 'first\nsecond\n' >"$hooks/../order" || fail 'Cannot set hook order.'
     cp "$bundle/share/workbench/host.sh" "$hooks/../" || fail 'Cannot copy host settings.'
     cp "$bundle/share/workbench/dotfiles" "$hooks/../" || fail 'Cannot copy dotfile groups.'
-    echo projects/example >"$hooks/../projects" || fail 'Cannot set project directories.'
+    echo projects/example >"$hooks/../directories" || fail 'Cannot set project directories.'
     for hook in first second; do
         install tests/fixtures/hook.sh "$hooks/$hook" || fail "Cannot prepare the $hook hook."
     done

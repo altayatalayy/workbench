@@ -1,54 +1,26 @@
 { inputs }:
 let
   inherit (inputs.nixpkgs) lib;
-  names = [
-    "ai"
-    "alacritty"
-    "bws"
-    "direnv"
-    "docker"
-    "fonts"
-    "git"
-    "github"
-    "neovim"
-    "netbird"
-    "recall"
-    "shell"
-    "tmux"
-    "utilities"
-    "zsh"
-  ];
+
+  # Stop at a package boundary so dotfiles never become modules.
+  discover =
+    dir:
+    if builtins.pathExists (dir + "/default.nix") then
+      [ dir ]
+    else
+      lib.concatMap discover (
+        lib.mapAttrsToList (name: _: dir + "/${name}") (
+          lib.filterAttrs (_: type: type == "directory") (builtins.readDir dir)
+        )
+      );
+
+  packages = discover ../packages;
+  names = map baseNameOf packages;
 
   modules = lib.genAttrs names (name: {
     _file = "workbench/${name}";
     programs.${name} = lib.mkDefault true;
   });
-
-  groups =
-    {
-      config,
-      pkgs,
-      secrets,
-      ...
-    }:
-    {
-      config = lib.mkMerge (
-        map (
-          name:
-          lib.mkIf config.programs.${name} (
-            import (../packages + "/${name}") {
-              inherit
-                config
-                secrets
-                pkgs
-                inputs
-                lib
-                ;
-            }
-          )
-        ) names
-      );
-    };
 
   evaluate =
     {
@@ -59,11 +31,19 @@ let
       pkgs = inputs.nixpkgs.legacyPackages.${system};
       secrets = import ./secrets.nix { inherit pkgs lib; };
       evaluated = lib.evalModules {
-        specialArgs = { inherit pkgs names secrets; };
+        specialArgs = {
+          inherit
+            inputs
+            pkgs
+            names
+            secrets
+            ;
+          fragments = import ./fragments.nix { inherit lib pkgs; };
+        };
         modules = [
           ./options.nix
-          groups
         ]
+        ++ packages
         ++ modules;
       };
     in

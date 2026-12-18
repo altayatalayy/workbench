@@ -1,14 +1,46 @@
-{ pkgs, lib, ... }:
 {
-  programs.shell = lib.mkDefault true;
+  fragments,
+  config,
+  pkgs,
+  lib,
+  ...
+}:
+let
+  dotfiles = fragments.compose {
+    name = "zsh";
+    settings = config.zsh;
+    entry = ".zshrc";
+    defaults = [
+      ./dotfiles/.config/zsh/history.zsh
+      ./dotfiles/.config/zsh/aliases.zsh
+      ./dotfiles/.config/zsh/integrations.zsh
+      ./dotfiles/.config/zsh/completion.zsh
+      ./dotfiles/.config/zsh/prompt.zsh
+      ./dotfiles/.config/zsh/bindings.zsh
+    ];
+    files.".zshenv" = ./dotfiles/.zshenv;
+    render =
+      files:
+      pkgs.writeText "zshrc" (
+        lib.concatMapStrings (file: ''
+          source "$ZDOTDIR/${file}" || return 1
+        '') files
+        + builtins.readFile ./plugins.zsh
+      );
+  };
+in
+{
+  options.zsh = dotfiles.options;
 
-  packages = with pkgs; [
-    zsh
-    zsh-autosuggestions
-    zsh-syntax-highlighting
+  config = lib.mkIf config.programs.zsh {
+    programs.shell = true;
 
-    # Used by .zshrc and tmux_sessions
-    fzf
-  ];
-  dotfiles.zsh = lib.mkDefault ./dotfiles;
+    packages = with pkgs; [
+      zsh
+      zsh-autosuggestions
+      zsh-syntax-highlighting
+      fzf
+    ];
+    dotfiles.zsh = dotfiles.package;
+  };
 }

@@ -1,10 +1,10 @@
-{ lib, directories }:
+{ lib, projects }:
 let
-  mapped = lib.filterAttrs (_: entry: entry.profile != null) directories;
+  mapped = lib.filterAttrs (_: entry: entry.git.profile != null) projects;
   # Children sort after their parents. Match them first.
   paths = lib.reverseList (builtins.attrNames mapped);
   match = path: ''
-    "$home/${path}/"*) profile=${mapped.${path}.profile} ;;
+    "$home/${path}/"*) profile=${mapped.${path}.git.profile} ;;
   '';
 in
 lib.optionalString (paths != [ ]) ''

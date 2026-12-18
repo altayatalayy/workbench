@@ -9,7 +9,7 @@ trap 'rm --recursive --force -- "$root"' EXIT
 # Run these tests with nix flake check. AI tools on the host PATH change their results.
 # Each test runs a real lifecycle.sh and dispatcher with stand-ins for external commands.
 run_test() {
-    local group=$2 hooks
+    local group hooks
     tmp="$root/$1"
 
     export HOME="$tmp/home" log="$tmp/log"
@@ -23,12 +23,20 @@ run_test() {
     mkdir --parents "$hooks" "$bin" "$stubs" || fail 'Cannot create the test profile.'
     : >"$log" || fail 'Cannot create the action log.'
 
-    write_command "$hooks/$group" <<HOOK
+    local path
+    : >"$hooks/../order" || fail 'Cannot reset hook order.'
+    for path in "${@:2}"; do
+        group=${path##*/}
+        write_command "$hooks/$group" <<HOOK
 source "$PWD/lifecycle/common.sh"
-source "$PWD/packages/$group/lifecycle.sh"
+if [[ $path == ai/* ]]; then
+    source "$PWD/packages/ai/common.sh"
+fi
+source "$PWD/packages/$path/lifecycle.sh"
 "\$1"
 HOOK
-    echo "$group" >"$hooks/../order" || fail 'Cannot set hook order.'
+        echo "$group" >>"$hooks/../order" || fail 'Cannot set hook order.'
+    done
     source lifecycle/hooks.sh || exit 1
     exec 9<"$state" || fail 'Cannot open the test state.'
 
@@ -223,14 +231,14 @@ HOOK
         || fail 'Cannot retain hook.'
     printf 'keep\nremove\n' >"$directory/../order" || fail 'Cannot write hook order.'
 
-    mkdir --parents "$state/records/remove" || fail 'Cannot prepare hook state.'
+    mkdir --parents "$state/records/"{keep,remove} || fail 'Cannot prepare hook state.'
     run_hooks clean "$next"
     expect_log removed
 }
 
-run_test test_remove_group ai
-run_test test_ai_tools ai
-run_test test_independent_ai_tools ai
+run_test test_remove_group
+run_test test_ai_tools ai/codex ai/claude ai/copilot
+run_test test_independent_ai_tools ai/codex ai/claude ai/copilot
 run_test test_recall recall
 run_test test_neovim neovim
 run_test test_neovim_without_user_data neovim

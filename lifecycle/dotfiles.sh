@@ -3,14 +3,7 @@
 
 stow_dir="$state/stow"
 configs=()
-projects=()
-git_link="$HOME/.config/git/projects.config"
-git_source="$state/profile/share/workbench/projects.config"
-map_projects=0
-
-owns_git_link() {
-    [[ -L $git_link && $(readlink "$git_link") == "$git_source" ]]
-}
+directories=()
 
 check_checkout() {
     local checkout
@@ -20,16 +13,14 @@ check_checkout() {
 }
 
 read_configs() {
-    local manifest=$1 path package
-    mapfile -t projects <"$manifest/projects" || fail 'Cannot read project directories.'
-    map_projects=0
-    if [[ -f $manifest/projects.config ]]; then
-        map_projects=1
-    fi
+    : "${tmp:?}"
+    local manifest=$1 path package generated
+    mapfile -t directories <"$manifest/directories" || fail 'Cannot read project directories.'
 
     local -a sources
     mapfile -t sources <"$manifest/dotfiles" || fail 'Cannot read the dotfile groups.'
     if [[ -e $repo/overrides || -L $repo/overrides ]]; then
+        [[ -d $repo/overrides ]] || fail "Expected a directory at $repo/overrides."
         sources+=("$repo/overrides")
     fi
 
@@ -37,6 +28,15 @@ read_configs() {
     mkdir --parents "$stow_dir" || fail 'Cannot create the Stow directory.'
     configs=()
     for path in "${sources[@]}"; do
+        if [[ -f $path && -x $path ]]; then
+            generated="$state/generated/${path##*/}"
+            if [[ ! -d $generated ]]; then
+                "$path" "$tmp/generated" || fail "Cannot generate dotfiles with $path."
+                mkdir --parents "$state/generated" || fail 'Cannot create the generated groups.'
+                mv "$tmp/generated" "$generated" || fail "Cannot save $generated."
+            fi
+            path=$generated
+        fi
         [[ -d $path ]] || fail "Missing dotfile directory $path."
         package="$stow_dir/${path##*/}"
         if [[ ! -L $package ]]; then
@@ -50,10 +50,6 @@ read_configs() {
 
 # A failed restow can leave links from both the previous and pending dotfile lists.
 remove_stale_links() {
-    if ((! map_projects)) && owns_git_link; then
-        unlink "$git_link" || fail "Cannot remove $git_link."
-    fi
-
     local list source target link package relative
     local -A selected=()
     for package in "${configs[@]}"; do
@@ -85,6 +81,10 @@ remove_stale_links() {
     for package in "$stow_dir"/*; do
         [[ -L $package && -z ${selected[$package]} ]] || continue
         unlink "$package" || fail "Cannot unregister $package."
+        local generated="$state/generated/${package##*/}"
+        if [[ -d $generated ]]; then
+            rm --recursive --force -- "$generated" || fail "Cannot remove $generated."
+        fi
     done
 }
 
@@ -120,16 +120,6 @@ check_configs() {
         owners[$relative]=$source
     done <"$tmp/links" || fail 'Cannot check dotfile targets.'
 
-    if ((map_projects)); then
-        relative=.config/git/projects.config
-        if [[ -n ${owners[$relative]} ]] \
-            || { [[ -e $git_link || -L $git_link ]] && ! owns_git_link; }; then
-            printf 'Move %s before generating project mappings.\n' "$git_link" >&2
-            conflicts=1
-        fi
-        owners[$relative]=$git_source
-    fi
-
     # A file cannot override a directory, even when both are new.
     local directory path
     for relative in "${!owners[@]}"; do
@@ -144,7 +134,7 @@ check_configs() {
         done
     done
 
-    for directory in "${projects[@]}"; do
+    for directory in "${directories[@]}"; do
         path=$directory
         while [[ -n $path ]]; do
             if [[ -n ${owners[$path]} || -L $HOME/$path ||
@@ -173,7 +163,7 @@ link_configs() {
     remove_stale_links
 
     local directory
-    for directory in "${projects[@]}"; do
+    for directory in "${directories[@]}"; do
         mkdir --parents "$HOME/$directory" || fail "Cannot create $HOME/$directory."
     done
 
@@ -183,12 +173,6 @@ link_configs() {
     for package in "${configs[@]}"; do
         stow_package "$package"
     done
-
-    if ((map_projects)) && ! owns_git_link; then
-        mkdir --parents "${git_link%/*}" || fail 'Cannot create the Git configuration directory.'
-        ln --symbolic --no-target-directory "$git_source" "$git_link" \
-            || fail "Cannot link $git_link."
-    fi
 
     mv "$state/links.pending" "$state/links" || fail 'Cannot save the dotfile list.'
 }
