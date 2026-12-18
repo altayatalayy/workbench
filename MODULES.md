@@ -85,7 +85,8 @@ Use `ubuntu.packages` for system packages. For runtime credentials, see
 
 Define a repeatable Bash `install()` and optional `update()` and `clean()` functions.
 Hooks run after packages and links are active, in dependency order. Only install and update receive
-secrets. Cleanup runs in reverse order using the previous generation.
+secrets. Update runs install for new or unfinished hooks.
+Cleanup runs in reverse order using the previous generation.
 
 Use `runtimeEnv` for nonsecret strings, `WORKBENCH` for the profile path, `WORKBENCH_RECORDS` for
 ownership records and `fail 'message'` to stop on errors.

@@ -1,4 +1,4 @@
-{ pkgs, hostSetup }:
+{ pkgs }:
 let
   command =
     action: script:
@@ -31,10 +31,7 @@ let
   activate = builtins.readFile ./activate.sh;
 in
 {
-  install = command "install" ''
-    ${hostSetup}
-    ${activate}
-  '';
+  install = command "install" activate;
   update = command "update" activate;
   uninstall = command "uninstall" (builtins.readFile ./deactivate.sh);
 }

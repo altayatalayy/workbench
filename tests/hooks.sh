@@ -157,8 +157,8 @@ touch "${managed[2]}/stylua"
 [[ -z \$MASON_TOOLS ]] || printf 'stylua\nshfmt\n' >>"\$MASON_TOOLS"
 NVIM
 
-    FAIL_EDITOR=1 expect_failure 'Neovim setup failed' run_hooks install
-    run_hooks install
+    FAIL_EDITOR=1 expect_failure 'Neovim setup failed' run_hooks update
+    run_hooks update
     expect_log install MasonToolsInstallSync
     mkdir "$data/mason/packages/on-demand" || fail 'Cannot install an on-demand tool.'
     run_hooks update
@@ -223,6 +223,7 @@ HOOK
         || fail 'Cannot retain hook.'
     printf 'keep\nremove\n' >"$directory/../order" || fail 'Cannot write hook order.'
 
+    mkdir --parents "$state/records/remove" || fail 'Cannot prepare hook state.'
     run_hooks clean "$next"
     expect_log removed
 }

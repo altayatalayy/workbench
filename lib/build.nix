@@ -50,6 +50,12 @@ let
   dotfiles = lib.filterAttrs (_: path: path != null) config.dotfiles;
   writeList = name: entries: pkgs.writeText name (lib.concatMapStrings (item: "${item}\n") entries);
   manifest = pkgs.linkFarm "workbench-manifest" {
+    "share/workbench/host.sh" = pkgs.writeText "host.sh" (
+      import ../platforms {
+        inherit lib;
+        inherit (config) ubuntu;
+      }
+    );
     "share/workbench/order" = writeList "order" order;
     "share/workbench/projects" = writeList "projects" (builtins.attrNames git.directories);
     "share/workbench/dotfiles" = writeList "dotfiles" (lib.attrValues dotfiles);
@@ -73,13 +79,7 @@ let
   };
 
   commands =
-    import ../lifecycle {
-      inherit pkgs;
-      hostSetup = import ../platforms {
-        inherit lib;
-        inherit (config) ubuntu;
-      };
-    }
+    import ../lifecycle { inherit pkgs; }
     // lib.optionalAttrs (accounts != { }) { secret = provision.app; };
 in
 {

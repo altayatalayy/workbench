@@ -30,6 +30,7 @@ prepare_home() {
         ln --symbolic "$bundle/bin/$tool" "$profile/bin/$tool" || fail "Cannot link $tool."
     done
     printf 'first\nsecond\n' >"$hooks/../order" || fail 'Cannot set hook order.'
+    cp "$bundle/share/workbench/host.sh" "$hooks/../" || fail 'Cannot copy host settings.'
     cp "$bundle/share/workbench/dotfiles" "$hooks/../" || fail 'Cannot copy dotfile groups.'
     echo projects/example >"$hooks/../projects" || fail 'Cannot set project directories.'
     for hook in first second; do
@@ -145,7 +146,19 @@ test_update() {
 
     "$update" || fail 'Cannot update an installation.'
     expect_actions 'flake update' 'nix build' 'first update' 'second update'
-    [[ ! -s $HOME/host-log ]] || fail 'Update attempted to change Ubuntu settings.'
+    [[ ! -s $HOME/host-log ]] || fail 'Update repeated unchanged host setup.'
+
+    local old="$HOME/previous" manifest=share/workbench
+    mkdir --parents "$old/$manifest" || fail 'Cannot prepare the previous generation.'
+    touch "$old/$manifest/host.sh" || fail 'Cannot prepare old settings.'
+    echo first >"$old/$manifest/order" || fail 'Cannot prepare previous hooks.'
+    unlink "$state/records/second/.complete" || fail 'Cannot simulate a new hook.'
+    ln --symbolic --force --no-target-directory "$old" "$state/profile-1-link" \
+        || fail 'Cannot switch to the previous generation.'
+
+    "$update" || fail 'Cannot apply changed host requirements.'
+    expect_entries "$HOME/host-log" docker.service netbird.service
+    expect_actions 'flake update' 'nix build' 'first update' 'second install'
 }
 
 test_desktop_login() (

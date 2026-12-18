@@ -34,7 +34,8 @@ installs a system service when selected. Sign out and back in to apply group and
 Keep your configuration directory in place and run commands from it.
 
 - `nix run .#install` applies [configuration](MODULES.md), profile and host changes.
-- `nix run .#update` refreshes the lock file, packages, links and hooks. Recall needs sudo.
+- `nix run .#update` refreshes the lock file, packages, links and hooks.
+  Changed host settings apply automatically. Host setup and Recall need sudo.
 - `nix run .#uninstall` removes the user profile and managed links and runs cleanup hooks.
   Nix, system packages, host settings, credentials, data and your checkout remain.
 

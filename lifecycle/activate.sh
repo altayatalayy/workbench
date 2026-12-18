@@ -14,8 +14,10 @@ next=$(nix build .#default --out-link "$tmp/next" --print-out-paths) \
 read_configs "$next/share/workbench"
 check_configs
 
-if [[ $action == install ]]; then
-    configure_host
+host="$next/share/workbench/host.sh"
+if [[ $action == install || ! $host -ef $profile/share/workbench/host.sh ]]; then
+    # shellcheck disable=SC1090
+    (source "$host") || fail 'Cannot apply the host configuration.'
 fi
 
 if [[ -e $profile ]]; then
