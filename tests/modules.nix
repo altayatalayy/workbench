@@ -4,6 +4,7 @@ let
   profile = definition: evaluate { modules = [ definition ]; };
   minimal = profile profiles.minimal;
   developer = profile profiles.developer;
+  codex = profile framework.modules.codex;
   desktop = profile profiles.desktop;
   integrations = profile profiles.integrations;
   id = "12345678-1234-1234-1234-123456789abc";
@@ -69,7 +70,17 @@ let
     programs.github.secrets.default = work;
   };
 in
-assert (profile framework.modules.codex).order == [ "codex" ];
+assert codex.order == [ "codex" ];
+assert
+  builtins.attrNames codex.dotfiles == [
+    "codex"
+    "engineering-standards"
+  ];
+assert
+  (profile {
+    imports = [ framework.modules.codex ];
+    programs.engineering-standards.enable = false;
+  }).dotfiles == { };
 assert
   (profile {
     programs.tmux.enable = true;

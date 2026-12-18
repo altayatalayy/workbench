@@ -53,6 +53,26 @@ and place `work.config` beside it. GitHub CLI selects credentials independently 
 **Trust is off by default.** Adding a trusted directory lets any current or future `.envrc` in
 that directory or its subdirectories run without approval, including changes from collaborators.
 
+## Coding agents
+
+Enabling a coding agent installs the pinned
+[engineering standards](https://github.com/altayatalayy/engineering-standards)
+at `~/.config/engineering-standards/coding-guidelines.md`. Each enabled agent receives the
+same text at its default global path.
+
+| Agent | Instructions |
+| --- | --- |
+| Codex | `~/.codex/AGENTS.md` |
+| Claude Code | `~/.claude/CLAUDE.md` |
+| GitHub Copilot CLI | `~/.copilot/copilot-instructions.md` |
+
+Set `programs.engineering-standards.text = builtins.readFile ./guidelines.md;` in `user.nix`
+to replace the text for all agents. To keep your own instruction files, set
+`programs.engineering-standards.enable = false;` or skip one file with `dotfiles.codex = null;`.
+
+The active Nix profile retains the generated files across garbage collection.
+Run `nix run .#update` to take the revision pinned by the latest Workbench.
+
 ## Authentication
 
 Use one provider per secret. See the [full example](templates/full/user.nix).

@@ -1,5 +1,21 @@
 {
   "nodes": {
+    "engineering-standards": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797588955,
+        "narHash": "sha256-QgRTmfFrFeamTIHYNPh4H2XhGTgAr1YD4kpgAR3t2hM=",
+        "owner": "altayatalayy",
+        "repo": "engineering-standards",
+        "rev": "689ca94cfd45f80003dff9535489de9d8de9b955",
+        "type": "github"
+      },
+      "original": {
+        "owner": "altayatalayy",
+        "repo": "engineering-standards",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1797243615,
@@ -35,6 +51,7 @@
     },
     "root": {
       "inputs": {
+        "engineering-standards": "engineering-standards",
         "nixpkgs": "nixpkgs",
         "recall": "recall"
       }

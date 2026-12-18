@@ -221,6 +221,33 @@ EOF
     [[ ! -L $config/git/user.config && -d $clients/.git ]] || fail 'Incorrect project cleanup.'
 }
 
+test_agent_instructions() {
+    local guidelines="$config/engineering-standards/coding-guidelines.md"
+    local file files=(
+        "$HOME/.codex/AGENTS.md"
+        "$HOME/.claude/CLAUDE.md"
+        "$HOME/.copilot/copilot-instructions.md"
+    )
+
+    read_configs "$bundle/share/workbench"
+    check_configs
+    link_configs
+
+    [[ -L $guidelines && -s $guidelines ]] || fail 'Missing engineering standards.'
+    for file in "${files[@]}"; do
+        [[ -L $file ]] || fail "Missing instructions at $file."
+        cmp "$guidelines" "$file" || fail "Wrong instructions at $file."
+    done
+
+    read_modules
+    check_configs
+    link_configs
+
+    for file in "$guidelines" "${files[@]}"; do
+        [[ ! -L $file ]] || fail "Left instructions at $file after removing the agents."
+    done
+}
+
 test_entry_files() {
     local extras="$repo/overrides/.config"
     mkdir --parents "$extras"/{zsh,shell,alacritty,tmux} || fail 'Cannot prepare extra files.'
@@ -269,6 +296,7 @@ test_direnv_trust() (
 )
 
 run_test test_direnv_trust
+run_test test_agent_instructions
 run_test test_entry_files
 run_test test_user_git_config
 run_test test_overrides

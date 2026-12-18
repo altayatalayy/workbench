@@ -1,14 +1,5 @@
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
-{
-  config.hooks.copilot = lib.mkIf config.programs.copilot.enable (
-    import ../common.nix {
-      inherit pkgs;
-      script = ./lifecycle.sh;
-    }
-  );
+import ../common.nix {
+  name = "copilot";
+  instructions = ".copilot/copilot-instructions.md";
+  script = ./lifecycle.sh;
 }

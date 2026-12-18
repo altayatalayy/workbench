@@ -1,6 +1,10 @@
 {
   description = "Composable Ubuntu development environments";
   inputs.nixpkgs.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz";
+  inputs.engineering-standards = {
+    url = "github:altayatalayy/engineering-standards";
+    flake = false;
+  };
   inputs.recall = {
     url = "git+https://github.com/altayatalayy/recall.git";
     inputs.nixpkgs.follows = "nixpkgs";

@@ -1,14 +1,5 @@
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
-{
-  config.hooks.codex = lib.mkIf config.programs.codex.enable (
-    import ../common.nix {
-      inherit pkgs;
-      script = ./lifecycle.sh;
-    }
-  );
+import ../common.nix {
+  name = "codex";
+  instructions = ".codex/AGENTS.md";
+  script = ./lifecycle.sh;
 }
