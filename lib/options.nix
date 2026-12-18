@@ -1,6 +1,6 @@
 {
+  config,
   lib,
-  names,
   platforms,
   secretOptions,
   ...
@@ -9,6 +9,12 @@ let
   inherit (lib) mkOption types;
   identifier = types.strMatching "[a-zA-Z][a-zA-Z0-9_-]*";
   validPart = part: part != "." && part != ".." && builtins.match "[a-zA-Z0-9_. +@-]+" part != null;
+
+  names = builtins.attrNames config.hooks;
+  dependencies = lib.concatMap (name: config.hooks.${name}.after) names;
+  missing = lib.subtractLists names dependencies;
+  self = lib.filter (name: builtins.elem name config.hooks.${name}.after) names;
+  sorted = lib.toposort (a: b: builtins.elem a config.hooks.${b}.after) names;
 
   hook = types.submodule {
     options = {
@@ -27,12 +33,15 @@ let
 in
 {
   options = {
-    programs = lib.genAttrs names (name: {
-      enable = lib.mkEnableOption name;
-    });
     packages = mkOption {
       type = types.listOf types.package;
       default = [ ];
+    };
+
+    overrides = mkOption {
+      type = types.listOf types.path;
+      default = [ ];
+      description = "Override directories in increasing priority, before the active checkout.";
     };
 
     dotfiles = mkOption {
@@ -57,6 +66,12 @@ in
       type = types.listOf types.str;
       default = [ ];
       internal = true;
+    };
+
+    hookOrder = mkOption {
+      type = types.listOf identifier;
+      internal = true;
+      readOnly = true;
     };
 
     hooks = mkOption {
@@ -84,4 +99,14 @@ in
       default = "";
     };
   };
+
+  config.hookOrder = sorted.result or [ ];
+  config.errors =
+    lib.optional (config.hooks ? secrets) "The hook name secrets is reserved for provisioning."
+    ++ map (name: "Invalid hook name: ${name}") (lib.filter (name: !identifier.check name) names)
+    ++ map (name: "Hook ${name} depends on itself.") self
+    ++ lib.optional (missing != [ ]) "Missing hooks: ${lib.concatStringsSep ", " missing}"
+    ++ lib.optional (
+      sorted ? cycle
+    ) "Workbench hook cycle: ${lib.concatStringsSep " -> " sorted.cycle}";
 }

@@ -90,6 +90,12 @@ let
     testInvalidRepository = rejected { apt.repositories."../unsafe" = { }; };
     testInvalidUnit = rejected { systemd.user.units."../unsafe.service" = null; };
 
+    testInvalidFile = rejected { systemFiles."../unsafe".source = ./fixtures/client.sh; };
+    testMissingActivation = rejected {
+      systemFiles."systemd/system/client.service".source = ./fixtures/client.sh;
+    };
+    testInvalidHook = rejected { hooks."../invalid" = hook [ ]; };
+
     testMinimal = minimal.config.programs.zsh.enable;
     testMinimalWithoutDocker = !minimal.config.programs.docker.enable;
     testDeveloper = developer.config.programs.docker.enable && developer.dotfiles ? neovim;
@@ -119,6 +125,14 @@ let
     };
 
     testNoSecrets = !(integrations.outputs.apps ? secret) && !(integrations.config.hooks ? netbird);
+    testHookOnlySecret =
+      let
+        enrollment = profile {
+          imports = [ framework.modules.netbird ];
+          programs.netbird.profiles.default.secrets.NETBIRD_SETUP_KEY.keyring.name = "enroll";
+        };
+      in
+      enrollment.outputs.apps ? secret && enrollment.order == [ "netbird" ];
     testDefaultSecret = builtins.elem "secrets" secrets.fallback.order;
     testProfileDirectory = builtins.elem "client projects" custom.config.directories;
     testProviderOrder =
@@ -128,6 +142,7 @@ let
     testMissingHook = rejected {
       hooks.a = hook [ "missing" ];
     };
+    testSelfDependency = rejected { hooks.client = hook [ "client" ]; };
     testCycle = rejected {
       hooks.a = hook [ "b" ];
       hooks.b = hook [ "a" ];

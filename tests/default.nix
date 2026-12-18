@@ -35,6 +35,21 @@ let
       touch "$out"
     '';
 
+  composed = framework.lib.mkWorkbench {
+    dependencies = {
+      client = pkgs.writeShellScriptBin "example" "echo hello";
+      watch = pkgs.writeText "example.path" "[Path]\nPathChanged=/tmp/example";
+    };
+    modules = [
+      ./fixtures/personal/module.nix
+      (framework.lib.discoverPackages ./fixtures/work/packages)
+      {
+        programs.git.enable = false;
+        programs.example.enable = true;
+      }
+    ];
+  };
+
   consumer = framework.evaluate {
     modules = [
       framework.profiles.developer
@@ -67,6 +82,17 @@ in
     )
   );
   modules = import ./modules.nix { inherit pkgs framework secrets; };
+
+  files = run "files" ../lifecycle/system { };
+  composition =
+    pkgs.runCommand "workbench-composition"
+      {
+        bundle = composed.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      }
+      ''
+        "$bundle/bin/example" > "$out"
+        test ! -e "$bundle/bin/git"
+      '';
 
   style = run "style" ../. { nativeBuildInputs = styleTools; };
   dotfiles = run "dotfiles" ../lifecycle { nativeBuildInputs = [ pkgs.stow ]; };

@@ -14,6 +14,7 @@ run_test() {
     config="$HOME/.config"
     packages="$tmp/packages"
     directories=()
+    layers=()
 
     mkdir --parents "$repo" "$state" "$config" \
         "$packages/first/.config/example" "$packages/second" || fail 'Cannot prepare dotfiles.'
@@ -111,20 +112,20 @@ test_uninstall_preserves_user_files() {
 }
 
 test_overrides() {
-    local overrides="$repo/overrides" example="$config/example" lock="$config/example/state"
+    local local_dir="$repo/overrides" example="$config/example" lock="$config/example/state"
     check_configs
     link_configs
     echo local >"$lock" || fail 'Cannot write application state.'
 
-    mkdir --parents "$overrides/.config/example" || fail 'Cannot create overrides.'
-    echo custom >"$overrides/.config/example/config" || fail 'Cannot override a file.'
-    echo extra >"$overrides/.extra" || fail 'Cannot add a dotfile.'
+    mkdir --parents "$local_dir/.config/example" || fail 'Cannot create overrides.'
+    echo custom >"$local_dir/.config/example/config" || fail 'Cannot override a file.'
+    echo extra >"$local_dir/.extra" || fail 'Cannot add a dotfile.'
     read_configs "$packages"/*
     check_configs
     link_configs
-    [[ $example/config -ef $overrides/.config/example/config ]] || fail 'Missing override.'
+    [[ $example/config -ef $local_dir/.config/example/config ]] || fail 'Missing override.'
     [[ $example/ignore -ef $packages/first/.config/example/ignore ]] || fail 'Lost a default.'
-    [[ $HOME/.extra -ef $overrides/.extra ]] || fail 'Missing extra file.'
+    [[ $HOME/.extra -ef $local_dir/.extra ]] || fail 'Missing extra file.'
 
     mv "$packages/first" "$packages/first-next" || fail 'Cannot change generation.'
     echo newer >"$packages/first-next/.config/example/ignore" || fail 'Cannot change a default.'
@@ -134,18 +135,39 @@ test_overrides() {
     [[ $(<"$example/config") == custom && $(<"$example/ignore") == newer ]] \
         || fail 'Update did not preserve precedence.'
 
-    unlink "$overrides/.config/example/config" || fail 'Cannot remove the override.'
+    unlink "$local_dir/.config/example/config" || fail 'Cannot remove the override.'
     read_configs "$packages"/*
     check_configs
     link_configs
     [[ $example/config -ef $packages/first-next/.config/example/config ]] || fail 'Default lost.'
 
-    mv "$overrides" "$tmp/removed" || fail 'Cannot remove overrides.'
+    mv "$local_dir" "$tmp/removed" || fail 'Cannot remove overrides.'
     read_configs "$packages"/*
     check_configs
     link_configs
     [[ ! -L $HOME/.extra ]] || fail 'Left an override linked.'
     [[ $(<"$lock") == local ]] || fail 'Changed application state.'
+}
+
+test_layers() {
+    local personal="$tmp/personal" work="$repo/overrides"
+    mkdir "$personal" "$work" || exit 1
+    echo personal >"$personal/.example" || exit 1
+    echo retained >"$personal/.other" || exit 1
+    echo work >"$work/.example" || exit 1
+
+    layers=("$personal")
+    read_configs "$packages"/*
+    check_configs
+    link_configs
+    [[ $(<"$HOME/.example") == work && $(<"$HOME/.other") == retained ]] \
+        || fail 'Failed to compose overrides.'
+
+    unlink "$work/.example" || exit 1
+    read_configs "$packages"/*
+    check_configs
+    link_configs
+    [[ $(<"$HOME/.example") == personal ]] || fail 'Missing fallback to personal override.'
 }
 
 test_override_conflicts() {
@@ -165,6 +187,7 @@ test_duplicate_modules() {
     expect_failure '.example' check_configs
 }
 
+run_test test_layers
 run_test test_overrides
 run_test test_override_conflicts
 run_test test_duplicate_modules

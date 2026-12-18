@@ -38,6 +38,8 @@ builtins.deepSeq config.directories {
       meta.description = "Workbench " + action;
       program = lib.getExe program;
     }) commands;
-    checks = commands;
+    checks = commands // {
+      default = bundle;
+    };
   };
 }

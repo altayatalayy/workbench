@@ -32,7 +32,9 @@ In `user.nix`, set individual programs, project directories and configuration fi
 ```
 
 - The developer profile enables Claude Code, Codex and Copilot. All starter
-  templates disable Claude Code in `user.nix`.
+  templates disable Claude Code in `user.nix`. Nix checks installer scripts against pinned
+  hashes. Review a changed script before updating its hash in the package module.
+  The agents manage their own releases.
 - For `shell`, `zsh`, `tmux`, `alacritty` and `git`, Workbench generates the entry file.
   It omits disabled defaults and loads extras in list order. Put extra files under
   `overrides/.config/<program>/`, for example `overrides/.config/zsh/personal.zsh`.
@@ -87,8 +89,8 @@ See the [full example](templates/full/user.nix).
 
 - `keyring` stores a named value in the desktop Secret Service keyring.
 - `bws` reads a Bitwarden Secrets Manager UUID with the token of a BWS profile. Store each
-  token in the keyring. Workbench checks a new token against every configured UUID before
-  storing it. Internal reads ignore an ambient `BWS_ACCESS_TOKEN`.
+  token in the keyring. Provisioning checks the UUIDs needed by the requesting profiles.
+  Internal reads ignore an ambient `BWS_ACCESS_TOKEN`.
 
 ```nix
 { config, ... }:
@@ -149,6 +151,43 @@ Uninstall leaves system packages, repositories, groups and security settings in 
   `CAP_SYS_PTRACE` to a private hotkey copy when needed. Sign out and back in for GNOME to
   discover the extension.
 
+## Compose configurations
+
+Run Workbench from one checkout per machine. Export personal settings as a module alongside
+the standalone flake outputs. Include the personal override directory only in the exported
+module. The active checkout already supplies its own editable `overrides/`.
+
+```nix
+workbench.lib.mkWorkbench { inherit modules; } // {
+  workbenchModule = {
+    imports = modules;
+    overrides = [ ./overrides ];
+  };
+}
+```
+
+In the work flake, set `inputs.workbench.follows = "personal/workbench";` to share one version.
+Pass dependencies under their own module argument to keep Workbench inputs separate.
+
+```nix
+workbench.lib.mkWorkbench {
+  dependencies = { inherit tools; };
+  modules = [
+    personal.workbenchModule
+    (workbench.lib.discoverPackages ./packages)
+    ./user.nix
+  ];
+}
+```
+
+Discovery imports each `module.nix` and declares `programs.<parent-directory>.enable`.
+Use unique directory names and wrap package settings in `lib.mkIf config.programs.<name>.enable`.
+Use `lib.mkDefault` for settings that another module may replace.
+
+Imported override directories enter the Nix store. Later directories win per file, followed
+by the active checkout. Commit personal changes and refresh the personal input to pick them up.
+Keep secrets out of imported files.
+
 ## Custom modules
 
 Add `imports = [ ./modules/client ];` to `user.nix`. In `modules/client/default.nix`, declare
@@ -187,8 +226,10 @@ entry gives the reference type and `resolve`, which returns a `name`, an absolut
 an optional `store` command and any `requires` checks. `get` exits 3 only for a missing entry.
 
 Define a repeatable Bash `install()` and optional `update()` and `clean()` functions.
-Hooks run after packages and links are active, in dependency order. Only install and update receive
-secrets. Update runs install for new or unfinished hooks.
+Hooks run after packages and links are active, in dependency order. Call `load_secrets` in
+`install` or `update` after any early returns. It provisions missing entries and exports the
+hook's secrets. Wrapper credentials are provisioned separately at the start of the hook phase.
+Update runs install for new or unfinished hooks.
 Cleanup runs in reverse order using the previous generation.
 
 Use `profiles.default.environment` for nonsecret strings, `WORKBENCH` for the profile path,
@@ -219,6 +260,30 @@ For user services, add packages containing `lib/systemd/user/` to `systemd.user.
 Map unit names to their target in `systemd.user.units`. Use `null` for units started on demand.
 [Recall](packages/recall/module.nix) shows both forms. Workbench links the selected units,
 restarts changed services and stops departing units before unlinking them.
+
+### Managed system files
+
+Use `systemFiles` for root-owned files under `/etc`. Paths are relative to that directory.
+
+```nix
+systemFiles."systemd/system/example.service" = {
+  source = "${package}/lib/systemd/system/example.service";
+  activation = "enable";
+};
+
+systemFiles."NetworkManager/dispatcher.d/90-example" = {
+  source = "${package}/lib/NetworkManager/dispatcher.d/90-example";
+  mode = "0755";
+  after = [ "systemd/system/example.service" ];
+};
+```
+
+- Files default to `0644`. Workbench rejects symlinks, existing unmanaged files and local edits.
+  Nix GC roots retain the installed contents and their store references.
+- For systemd units, choose `enable` to enable and start, `start` to run at each activation,
+  or `manual` to load the unit without starting it.
+- Removal reverses `after` ordering. Use `onRemove` for repeatable cleanup after stopping
+  a unit and before removing its file. It runs as the desktop user and may invoke sudo.
 
 ### Testing
 

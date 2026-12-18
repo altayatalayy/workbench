@@ -47,6 +47,15 @@ let
           hook_names = hooks.order;
           inherit (config) directories;
           sources = lib.attrValues dotfiles;
+          layers = lib.unique (
+            map (
+              path:
+              builtins.path {
+                inherit path;
+                name = "overrides";
+              }
+            ) config.overrides
+          );
         }}
 
         ${builtins.readFile ./generation.sh}

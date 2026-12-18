@@ -1,45 +1,21 @@
 { config, pkgs }:
 let
   inherit (pkgs) lib;
-  inherit (config.secretScripts) provision;
+  inherit (config.secretScripts) automatic provision;
   common = builtins.readFile ./common.sh;
 
-  # Hooks that read secrets run after the hook that provisions them.
-  consumers = lib.mapAttrs (
-    _: hook:
-    hook
-    // {
-      after = hook.after ++ lib.optional (hook.profiles.default.secrets != { }) "secrets";
-    }
-  ) config.hooks;
-  provisioning = lib.optionalAttrs (provision != "") {
+  provisioning = lib.optionalAttrs (automatic != "") {
     secrets = {
       script = ''
-        ${provision}
+        ${automatic}
         install() { ensure_secrets; }
         update() { ensure_secrets; }
       '';
       runtimeInputs = [ ];
-      after = [ ];
     };
   };
-  hooks = consumers // provisioning;
-
-  hookNames = builtins.attrNames hooks;
-  validName = name: builtins.match "[a-zA-Z][a-zA-Z0-9_-]*" name != null;
-  dependencies = lib.concatMap (name: hooks.${name}.after) hookNames;
-  missing = lib.subtractLists hookNames dependencies;
-  sorted = lib.toposort (a: b: builtins.elem a hooks.${b}.after) hookNames;
-
-  order =
-    if !lib.all validName hookNames then
-      throw "Invalid Workbench hook name"
-    else if missing != [ ] then
-      throw "Missing hooks: ${lib.concatStringsSep ", " missing}"
-    else if sorted ? cycle then
-      throw "Workbench hook cycle: ${lib.concatStringsSep " -> " sorted.cycle}"
-    else
-      sorted.result;
+  hooks = config.hooks // provisioning;
+  order = builtins.attrNames provisioning ++ config.hookOrder;
 
   executable =
     name:
@@ -61,6 +37,12 @@ let
         text = ''
           ${common}
           ${profile.environment}
+          load_secrets() {
+              [[ $action != clean ]] || fail 'Cannot load secrets during cleanup.'
+              ${profile.secrets}
+          }
+
+          action=$1
           ${script}
 
           case ''${1:-} in
@@ -69,11 +51,6 @@ let
               *) fail 'Expected install, update or clean.' ;;
           esac
 
-          ${lib.optionalString (profile.secrets != "") ''
-            if [[ $1 != clean ]]; then
-                ${profile.secrets}
-            fi
-          ''}
           "$1"
         '';
       }

@@ -1,5 +1,6 @@
 # shellcheck shell=bash
-declare -a directories
+declare -a directories layers
+declare -A overrides
 : "${state:?}" "${repo:?}"
 
 stow_dir="$state/stow"
@@ -8,7 +9,8 @@ configs=()
 read_configs() {
     : "${tmp:?}"
     local path package generated
-    local -a sources=("$@")
+    local -a sources=("$@" "${layers[@]}")
+    overrides=()
     if [[ -e $repo/overrides || -L $repo/overrides ]]; then
         [[ -d $repo/overrides ]] || fail "Expected a directory at $repo/overrides."
         sources+=("$repo/overrides")
@@ -33,6 +35,9 @@ read_configs() {
             ln --symbolic --no-target-directory "$path" "$package" || fail "Cannot register $path."
         elif [[ $(readlink "$package") != "$path" ]]; then
             fail "Unexpected Stow package at $package."
+        fi
+        if ((${#configs[@]} >= $#)); then
+            overrides[$package]=1
         fi
         configs+=("$package")
     done
@@ -83,7 +88,7 @@ remove_stale_links() {
 
 stow_package() {
     local package=$1 priority='--defer=.*'
-    if [[ $package == "$stow_dir/overrides" ]]; then
+    if [[ -n ${overrides[$package]} ]]; then
         priority='--override=.*'
     fi
 

@@ -124,7 +124,8 @@ STUB
 
     WORKBENCH_RECORDS="$HOME" PATH="$HOME:$PATH" "$hooks/netbird" install \
         || fail 'NetBird enrollment failed.'
-    WORKBENCH_RECORDS="$HOME" "$hooks/netbird" install || fail 'Repeated NetBird enrollment.'
+    LOCKED=1 INVALID=1 WORKBENCH_RECORDS="$HOME" "$hooks/netbird" install \
+        || fail 'Repeated NetBird enrollment.'
     LOCKED=1 "$hooks/netbird" update || fail 'NetBird should only enroll on install.'
 
     "$hooks/client" install || fail 'The custom hook did not receive its secrets.'

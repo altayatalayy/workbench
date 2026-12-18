@@ -7,7 +7,7 @@
 }:
 let
   inherit (lib) mkOption types;
-  unit = types.strMatching "[a-zA-Z0-9_@-]+[.](service|timer|socket|target)";
+  unit = types.strMatching "[a-zA-Z0-9_@-]+[.](service|timer|socket|target|path)";
   inherit (config.systemd.user) packages units;
   sources = pkgs.buildEnv {
     name = "workbench-unit-sources";

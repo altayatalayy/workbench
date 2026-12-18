@@ -1,0 +1,126 @@
+{
+  config,
+  lib,
+  pkgs,
+  options,
+  ...
+}:
+let
+  inherit (lib) mkOption types;
+  unit = options.systemd.system.units.type.nestedTypes.elemType;
+  directory = "systemd/system/";
+  target = types.strMatching "[a-zA-Z0-9_@-][a-zA-Z0-9_.@-]*(/[a-zA-Z0-9_@-][a-zA-Z0-9_.@-]*)*";
+  key = path: builtins.hashString "sha256" path;
+  files = config.systemFiles;
+  root = path: "/nix/var/nix/gcroots/workbench-$UID-${key path}";
+  check = builtins.readFile ./check-file.sh;
+
+  # Activation changes must clean up the old enablement before applying the new policy.
+  hookName =
+    path:
+    let
+      name = lib.replaceStrings [ "." "@" ] [ "-" "-" ] (baseNameOf path);
+      activation = files.${path}.activation or null;
+      kind = if activation == null then "file" else activation;
+    in
+    "${kind}-${name}-${builtins.substring 0 12 (key path)}";
+
+  errors =
+    path: file:
+    let
+      name = lib.removePrefix directory path;
+      isUnit = lib.hasPrefix directory path && unit.check name;
+    in
+    lib.optional (!target.check path) "Invalid /etc path: ${path}"
+    ++ lib.optional (
+      isUnit != (file.activation != null)
+    ) "System units require activation and ordinary files must omit it: ${path}"
+    ++ lib.optional (
+      isUnit && builtins.elem name config.systemd.system.units
+    ) "Conflicting system unit: ${name}"
+    ++ lib.optional (lib.any (other: lib.hasPrefix "${path}/" other) (
+      builtins.attrNames files
+    )) "A system file cannot also be a directory: ${path}"
+    ++ map (other: "Missing system file ${other} required by ${path}.") (
+      lib.subtractLists (builtins.attrNames files) file.after
+    );
+
+  # Each file has its own lifecycle so removing one runs its previous cleanup.
+  resource =
+    path: file:
+    let
+      source = pkgs.runCommand "workbench-${baseNameOf path}" { } ''
+        cp --dereference ${lib.escapeShellArg file.source} "$out"
+      '';
+    in
+    lib.nameValuePair (hookName path) {
+      after = map hookName file.after;
+      runtimeInputs = [ pkgs.diffutils ];
+      script = ''
+        ${lib.toShellVars {
+          target = "/etc/${path}";
+          inherit source;
+          inherit (file) mode;
+          activation = if file.activation == null then "" else file.activation;
+        }}
+        root="${root path}"
+        ${check}
+        on_remove() {
+            :
+            ${file.onRemove}
+        }
+        ${builtins.readFile ./files.sh}
+      '';
+    };
+in
+{
+  options.systemFiles = mkOption {
+    default = { };
+    description = "Root-owned regular files relative to /etc.";
+    type = types.attrsOf (
+      types.submodule {
+        options = {
+          source = mkOption { type = types.either types.path types.package; };
+          mode = mkOption {
+            type = types.enum [
+              "0644"
+              "0755"
+            ];
+            default = "0644";
+          };
+          activation = mkOption {
+            type = types.nullOr (
+              types.enum [
+                "enable"
+                "start"
+                "manual"
+              ]
+            );
+            default = null;
+          };
+          after = mkOption {
+            type = types.listOf target;
+            default = [ ];
+          };
+          onRemove = mkOption {
+            type = types.lines;
+            default = "";
+          };
+        };
+      }
+    );
+  };
+
+  config = {
+    preflight = lib.mkIf (files != { }) ''
+      ${check}
+      file_conflicts=0
+      ${lib.concatMapStringsSep "\n" (path: ''
+        check_system_file "/etc/${path}" "${root path}" || file_conflicts=1
+      '') (builtins.attrNames files)}
+      ((file_conflicts == 0)) || fail 'Resolve the system file conflicts above and retry.'
+    '';
+    errors = lib.concatLists (lib.mapAttrsToList errors files);
+    hooks = lib.mapAttrs' resource files;
+  };
+}

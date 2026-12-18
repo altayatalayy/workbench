@@ -30,6 +30,7 @@ in
   imports = [
     ./apt.nix
     ./systemd.nix
+    ./files.nix
   ];
 
   options = {

@@ -5,19 +5,33 @@ let
   platforms = import ./platforms.nix { inherit lib; };
   eachSystem = lib.genAttrs (builtins.attrNames platforms.systems);
 
-  packages = lib.filter (file: baseNameOf file == "module.nix") (
-    lib.filesystem.listFilesRecursive ../packages
-  );
-  names = map (file: baseNameOf (dirOf file)) packages;
+  discoverPackages =
+    directory:
+    let
+      files = lib.filesystem.listFilesRecursive directory;
+      imports = lib.filter (file: baseNameOf file == "module.nix") files;
+      names = map (file: baseNameOf (dirOf file)) imports;
+    in
+    {
+      inherit imports;
+      options.programs = lib.genAttrs names (name: {
+        enable = lib.mkEnableOption name;
+      });
+    };
 
-  modules = lib.genAttrs names (name: {
+  core = discoverPackages ../packages;
+
+  modules = lib.mapAttrs (name: _: {
     _file = "workbench/${name}";
     programs.${name}.enable = lib.mkDefault true;
-  });
+  }) core.options.programs;
 
   evaluate =
     system:
-    { modules }:
+    {
+      modules,
+      dependencies ? { },
+    }:
     let
       pkgs = inputs.nixpkgs.legacyPackages.${system};
       evaluated = lib.evalModules {
@@ -26,18 +40,18 @@ let
             inputs
             pkgs
             platforms
-            names
+            dependencies
             ;
           platform = platforms.releases.${evaluated.config.platform};
           fragments = import ./fragments.nix { inherit lib pkgs; };
         };
         modules = [
+          core
           ./options.nix
           ../lifecycle/system
           ../lifecycle/secrets
           { programs.security-updates.enable = lib.mkDefault true; }
         ]
-        ++ packages
         ++ modules;
       };
       inherit (evaluated) config;
@@ -61,10 +75,11 @@ in
 {
   inherit modules;
   profiles = import ../profiles { inherit modules; };
+  lib.discoverPackages = discoverPackages;
   lib.mkWorkbench =
-    { modules }:
+    settings:
     let
-      outputs = eachSystem (system: (evaluate system { inherit modules; }).outputs);
+      outputs = eachSystem (system: (evaluate system settings).outputs);
     in
     {
       apps = eachSystem (system: outputs.${system}.apps);

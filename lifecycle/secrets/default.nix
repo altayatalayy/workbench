@@ -177,190 +177,29 @@ let
       '';
     };
 
-  # Wrappers
-
-  overrideVariable =
-    name: "WORKBENCH_${lib.toUpper (builtins.replaceStrings [ "-" ] [ "_" ] name)}_PROFILE";
+  inherit
+    (import ./wrappers.nix {
+      inherit
+        lib
+        config
+        command
+        load
+        ;
+    })
+    claims
+    overrideVariable
+    wrapper
+    ;
 
   active = lib.filterAttrs (name: _: config.programs.${name}.profiles != { }) config.wrappers;
 
-  matches =
-    rules:
-    lib.concatMapStringsSep " || " (
-      rule:
-      "[[ $# -ge ${toString (builtins.length rule)}${
-        lib.concatImapStrings (
-          index: argument: " && \${${toString index}} == ${lib.escapeShellArg argument}"
-        ) rule
-      } ]]"
-    ) rules;
-
-  claims =
-    selectable:
-    lib.concatLists (
-      lib.mapAttrsToList (
-        profile: settings:
-        map (path: { inherit path profile; }) (lib.unique (settings.activation.directories or [ ]))
-      ) selectable
-    );
-
-  depth = path: builtins.length (lib.splitString "/" path);
-
-  wrapper =
-    name:
-    { package, passthrough }:
-    let
-      selectable = config.programs.${name}.profiles;
-      names = builtins.attrNames selectable;
-      override = overrideVariable name;
-      directories = lib.sort (a: b: depth a.path > depth b.path) (claims selectable);
-      fallback = if selectable ? default then "profile=default" else ''exec "$program" "$@"'';
-      unset = variable: "-z \${${variable}:-}";
-      ambient = lib.concatMapStringsSep " && " unset passthrough.variables;
-      excluded = lib.optionalString (
-        passthrough.except != [ ]
-      ) "! { ${matches passthrough.except}; } && ";
-      choices = "${override}. Use: ${lib.concatStringsSep ", " names}.";
-    in
-    command {
-      name = package.meta.mainProgram or name;
-      text = ''
-        program=${lib.getExe package}
-        ${lib.optionalString (passthrough.arguments != [ ]) ''
-          if ${excluded}{ ${matches passthrough.arguments}; }; then
-              exec "$program" "$@"
-          fi
-        ''}
-        profile=''${${override}:-}
-        case $profile in
-            "" | ${lib.concatMapStringsSep " | " lib.escapeShellArg names}) ;;
-            *) fail "Unknown profile $profile in "${lib.escapeShellArg choices} ;;
-        esac
-
-        if [[ -z $profile ]]; then
-            ${lib.optionalString (ambient != "") ''[[ ${ambient} ]] || exec "$program" "$@"''}
-            ${
-              if directories == [ ] then
-                fallback
-              else
-                ''
-                  home=$(cd -P -- "$HOME" && pwd -P) || fail 'Cannot resolve HOME.'
-                  directory=$(pwd -P) || fail 'Cannot resolve the current directory.'
-                  case $directory/ in
-                      ${lib.concatMapStrings (claim: ''
-                        "$home"/${lib.escapeShellArg claim.path}/*)
-                            profile=${lib.escapeShellArg claim.profile}
-                            ;;
-                      '') directories}
-                      *) ${fallback} ;;
-                  esac
-                ''
-            }
-        fi
-
-        case $profile in
-            ${lib.concatMapAttrsStringSep "" (profile: settings: ''
-              ${lib.escapeShellArg profile})
-                  ${load { inherit (settings) secrets environment; }}
-                  ;;
-            '') selectable}
-        esac
-        exec "$program" "$@"
-      '';
-    };
-
   # Provisioning
 
-  consumers =
-    lib.concatMap (name: builtins.attrValues config.programs.${name}.profiles) (
-      builtins.attrNames active
-    )
-    ++ map (hook: hook.profiles.default) (builtins.attrValues config.hooks);
-
-  entry =
-    ref:
-    let
-      secret = resolve ref;
-    in
-    {
-      key = secret.name;
-      inherit secret;
-    };
-
-  closure = builtins.genericClosure {
-    startSet = map entry (lib.concatMap (profile: builtins.attrValues profile.secrets) consumers);
-    operator = item: map (requirement: entry requirement.secret) item.secret.requires;
-  };
-
-  requirements = lib.concatMap (
-    item:
-    map (requirement: {
-      inherit (requirement) check;
-      name = (resolve requirement.secret).name;
-    }) item.secret.requires
-  ) closure;
-
-  storable = lib.filter (secret: secret.store != null) (map (item: item.secret) closure);
-  storableNames = map (secret: secret.name) storable;
-  secretChoices = "${lib.concatStringsSep ", " storableNames}.";
-  checks =
-    name:
-    lib.unique (
-      map (requirement: requirement.check) (
-        lib.filter (requirement: requirement.name == name) requirements
-      )
-    );
-
-  provision = lib.optionalString (storable != [ ]) ''
-    set +x
-    secret_names=(${lib.escapeShellArgs storableNames})
-
-    get_secret() {
-        case $1 in
-            ${lib.concatMapStrings (secret: ''
-              ${lib.escapeShellArg secret.name}) ${lib.escapeShellArgs secret.get} ;;
-            '') storable}
-        esac
-    }
-
-    provision_secret() {
-        local name=$1 value
-        export -n value
-
-        case $name in
-            ${lib.concatMapStringsSep " | " lib.escapeShellArg storableNames}) ;;
-            *) fail "Unknown secret $name. Use: "${lib.escapeShellArg secretChoices} ;;
-        esac
-        [[ -t 0 ]] || fail "Run nix run .#secret -- provision $name in an interactive terminal."
-        IFS= read -r -s -p "Workbench secret $name: " value || fail 'Cannot read the secret.'
-        printf '\n' >&2
-        [[ -n $value ]] || fail 'The secret cannot be empty.'
-
-        case $name in
-            ${lib.concatMapStrings (secret: ''
-              ${lib.escapeShellArg secret.name})
-                  ${lib.concatMapStrings (check: ''
-                    printf '%s' "$value" | ${lib.escapeShellArgs check} \
-                        || fail "Cannot validate $name. Kept the previous value."
-                  '') (checks secret.name)}
-                  printf '%s' "$value" | ${lib.escapeShellArgs secret.store} \
-                      || fail "Cannot store $name."
-                  ;;
-            '') storable}
-        esac
-    }
-
-    # Prompt only for confirmed missing entries.
-    ensure_secrets() {
-        local name status
-        for name in "''${secret_names[@]}"; do
-            get_secret "$name" >/dev/null </dev/null && continue
-            status=$?
-            ((status == 3)) || fail "Cannot check $name. Fix the error above and retry."
-            provision_secret "$name"
-        done
-    }
-  '';
+  provision = import ./provision.nix { inherit lib resolve; };
+  consumers = lib.concatMap (name: builtins.attrValues config.programs.${name}.profiles) (
+    builtins.attrNames active
+  );
+  hookProfiles = map (hook: hook.profiles.default) (builtins.attrValues config.hooks);
 
   # Validation
 
@@ -481,6 +320,11 @@ in
         internal = true;
         readOnly = true;
       };
+      automatic = mkOption {
+        type = types.lines;
+        internal = true;
+        readOnly = true;
+      };
       provision = mkOption {
         type = types.lines;
         internal = true;
@@ -501,12 +345,12 @@ in
         ;
     };
 
-    errors =
-      lib.optional (config.hooks ? secrets) "The hook name secrets is reserved for provisioning."
-      ++ nameErrors
-      ++ lib.concatMap profileErrors allProfiles
-      ++ directoryErrors
-      ++ overrideErrors;
+    errors = lib.flatten [
+      nameErrors
+      (lib.concatMap profileErrors allProfiles)
+      directoryErrors
+      overrideErrors
+    ];
 
     packages = lib.mapAttrsToList (name: settings: lib.hiPrio (wrapper name settings)) active;
     directories = lib.concatMap (
@@ -518,17 +362,21 @@ in
         _: hook:
         let
           inherit (hook.profiles.default) secrets environment;
+          prepare = provision [ hook.profiles.default ];
         in
         {
           environment = exports environment;
           secrets = lib.optionalString (secrets != { }) ''
             set +x
+            ${prepare}
+            ${lib.optionalString (prepare != "") "ensure_secrets"}
             ${builtins.readFile ./secrets.sh}
             ${load { inherit secrets; }}
           '';
         }
       ) config.hooks;
-      inherit provision;
+      automatic = provision consumers;
+      provision = provision (consumers ++ hookProfiles);
     };
   };
 }

@@ -9,6 +9,8 @@ check_platform() {
 }
 
 declare -a directories configs
+declare -A overrides
+
 check_directories() {
     local -n targets=$1
     local directory path failed=0
@@ -30,13 +32,14 @@ check_directories() {
 }
 
 check_targets() {
-    local list=$1 overrides=$2 source relative conflicts=0
+    local list=$1 source package relative conflicts=0
     local -A owners=()
 
     # Separate Stow simulations cannot see collisions between selected groups.
     while IFS= read -r -d '' source; do
         IFS= read -r -d '' relative || fail 'Incomplete dotfile list.'
-        if [[ -n ${owners[$relative]} && $source != "$overrides/"* ]]; then
+        package=${source%/"$relative"}
+        if [[ -n ${owners[$relative]} && -z ${overrides[$package]} ]]; then
             printf 'Duplicate target %s from %s and %s\n' "$relative" "${owners[$relative]}" \
                 "$source" >&2
             conflicts=1
@@ -73,7 +76,7 @@ check_configs() {
             -printf '%p\0%P\0' >"$tmp/links" || fail 'Cannot list dotfiles.'
     fi
 
-    check_targets "$tmp/links" "$stow_dir/overrides" || conflicts=1
+    check_targets "$tmp/links" || conflicts=1
     for package in "${configs[@]}"; do
         if ! report=$(stow_package "$package" --simulate 2>&1); then
             printf '%s\n' "$report" >&2
