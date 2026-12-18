@@ -55,10 +55,9 @@ that directory or its subdirectories run without approval, including changes fro
 
 ## Coding agents
 
-Enabling a coding agent installs the pinned
-[engineering standards](https://github.com/altayatalayy/engineering-standards)
-at `~/.config/engineering-standards/coding-guidelines.md`. Each enabled agent receives the
-same text at its default global path.
+Agents use the pinned [engineering standards](https://github.com/altayatalayy/engineering-standards)
+by default. Workbench installs the guides under `share/engineering-standards` in its Nix profile
+and rewrites links in the shared `AGENTS.md` to absolute store paths.
 
 | Agent | Instructions |
 | --- | --- |
@@ -66,12 +65,20 @@ same text at its default global path.
 | Claude Code | `~/.claude/CLAUDE.md` |
 | GitHub Copilot CLI | `~/.copilot/copilot-instructions.md` |
 
-Set `programs.engineering-standards.text = builtins.readFile ./guidelines.md;` in `user.nix`
-to replace the text for all agents. To keep your own instruction files, set
-`programs.engineering-standards.enable = false;` or skip one file with `dotfiles.codex = null;`.
+Use Nix paths relative to `user.nix` for agent instructions. Workbench appends the files in order.
+Disable `AGENTS.md` to replace the defaults or leave the agent's file unmanaged.
 
-The active Nix profile retains the generated files across garbage collection.
-Run `nix run .#update` to take the revision pinned by the latest Workbench.
+```nix
+{
+  programs.codex.extraConfig = [ ./instructions/personal.md ];
+  programs.claude.disabledConfig = [ "AGENTS.md" ];
+  programs.claude.extraConfig = [ ./instructions/team.md ];
+}
+```
+
+Set `programs.engineering-standards.enable = false;` to skip shared standards for all agents.
+Personal instructions still apply. Keep secrets out of these files because they appear
+in the world-readable Nix store.
 
 ## Authentication
 

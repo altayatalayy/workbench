@@ -2,7 +2,7 @@
 
 source tests/common.sh || exit 1
 : "${groups:?}" "${bundle:?}"
-require_tools chmod cmp cp find ln mkdir mktemp mv readlink realpath rm stow touch unlink
+require_tools cat chmod cmp cp find grep ln mkdir mktemp mv readlink realpath rm stow touch unlink
 
 root=$(mktemp --directory) || fail 'Cannot create the test directory.'
 trap 'rm --recursive --force -- "$root"' EXIT
@@ -222,9 +222,10 @@ EOF
 }
 
 test_agent_instructions() {
-    local guidelines="$config/engineering-standards/coding-guidelines.md"
+    local standards="$bundle/share/engineering-standards"
+    local codex="$HOME/.codex/AGENTS.md"
     local file files=(
-        "$HOME/.codex/AGENTS.md"
+        "$codex"
         "$HOME/.claude/CLAUDE.md"
         "$HOME/.copilot/copilot-instructions.md"
     )
@@ -233,17 +234,32 @@ test_agent_instructions() {
     check_configs
     link_configs
 
-    [[ -L $guidelines && -s $guidelines ]] || fail 'Missing engineering standards.'
+    [[ -s $standards/AGENTS.md ]] || fail 'Missing engineering standards.'
     for file in "${files[@]}"; do
         [[ -L $file ]] || fail "Missing instructions at $file."
-        cmp "$guidelines" "$file" || fail "Wrong instructions at $file."
     done
+
+    local guide
+    for guide in "$standards"/{general,languages/bash}.md; do
+        [[ -s $guide ]] || fail "Missing guide at $guide."
+        grep --fixed-strings --quiet "($(realpath "$guide"))" "$codex" \
+            || fail "Missing absolute link to $guide."
+    done
+
+    cmp tests/fixtures/personal.md "$HOME/.claude/CLAUDE.md" || fail 'Cannot replace standards.'
+    {
+        cat "$codex"
+        echo
+        cat tests/fixtures/personal.md
+        echo
+        cat tests/fixtures/team.md
+    } | cmp - "$HOME/.copilot/copilot-instructions.md" || fail 'Wrong instruction order.'
 
     read_modules
     check_configs
     link_configs
 
-    for file in "$guidelines" "${files[@]}"; do
+    for file in "${files[@]}"; do
         [[ ! -L $file ]] || fail "Left instructions at $file after removing the agents."
     done
 }

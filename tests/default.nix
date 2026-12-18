@@ -19,6 +19,13 @@
           framework.profiles.developer
           framework.profiles.desktop
           {
+            programs.claude.disabledConfig = [ "AGENTS.md" ];
+            programs.claude.extraConfig = [ ./fixtures/personal.md ];
+            programs.copilot.extraConfig = [
+              ./fixtures/personal.md
+              ./fixtures/team.md
+            ];
+
             programs.git.extraConfig = [ "user.config" ];
             programs.zsh.disabledConfig = [ "prompt.zsh" ];
             programs.zsh.extraConfig = [ "personal.zsh" ];

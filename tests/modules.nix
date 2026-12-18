@@ -71,11 +71,13 @@ let
   };
 in
 assert codex.order == [ "codex" ];
+assert builtins.attrNames codex.dotfiles == [ "codex" ];
+assert codex.config.programs.engineering-standards.enable;
 assert
-  builtins.attrNames codex.dotfiles == [
-    "codex"
-    "engineering-standards"
-  ];
+  (profile {
+    imports = [ framework.modules.codex ];
+    programs.codex.disabledConfig = [ "AGENTS.md" ];
+  }).dotfiles == { };
 assert
   (profile {
     imports = [ framework.modules.codex ];

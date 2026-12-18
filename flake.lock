@@ -3,11 +3,11 @@
     "engineering-standards": {
       "flake": false,
       "locked": {
-        "lastModified": 1797588955,
-        "narHash": "sha256-QgRTmfFrFeamTIHYNPh4H2XhGTgAr1YD4kpgAR3t2hM=",
+        "lastModified": 1797589903,
+        "narHash": "sha256-LBhUvTv8Wt+LnbLlhuVevLdGfNE24gubSVZirr+5xEE=",
         "owner": "altayatalayy",
         "repo": "engineering-standards",
-        "rev": "689ca94cfd45f80003dff9535489de9d8de9b955",
+        "rev": "0ec14d00ef5d5dea3c25b64380e9d54765f08426",
         "type": "github"
       },
       "original": {

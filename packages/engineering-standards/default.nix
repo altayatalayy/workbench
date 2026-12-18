@@ -6,18 +6,24 @@
   ...
 }:
 let
-  settings = config.programs.engineering-standards;
+  source = inputs.engineering-standards.outPath;
 in
 {
-  options.programs.engineering-standards.text = lib.mkOption {
+  # Global instruction files live outside the tree containing the linked guides.
+  options.programs.engineering-standards.instructions = lib.mkOption {
     type = lib.types.str;
-    default = builtins.readFile "${inputs.engineering-standards}/coding-guidelines.md";
-    description = "Shared instructions for enabled coding agents.";
+    internal = true;
+    readOnly = true;
+    default = builtins.replaceStrings [ "](./" ] [ "](${source}/" ] (
+      builtins.readFile "${source}/AGENTS.md"
+    );
   };
 
-  config = lib.mkIf settings.enable {
-    dotfiles.engineering-standards = lib.mkDefault (
-      pkgs.writeTextDir ".config/engineering-standards/coding-guidelines.md" settings.text
-    );
+  config = lib.mkIf config.programs.engineering-standards.enable {
+    packages = [
+      (pkgs.linkFarm "engineering-standards" {
+        "share/engineering-standards" = source;
+      })
+    ];
   };
 }
