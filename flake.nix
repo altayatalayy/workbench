@@ -37,7 +37,7 @@
       templates = {
         desktop = {
           path = ./templates/desktop;
-          description = "Development workstation with Alacritty, fonts and Recall";
+          description = "Development workstation with Alacritty, fonts, Recall and Chromium";
         };
         developer = {
           path = ./templates/developer;

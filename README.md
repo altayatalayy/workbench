@@ -11,7 +11,7 @@ Choose a template and initialize it in an empty directory. All three include Zsh
 
 | Template | Adds |
 | --- | --- |
-| `#desktop` | Everything in `#developer` plus Alacritty, Hack Nerd Font and Recall |
+| `#desktop` | Everything in `#developer` plus Alacritty, Hack Nerd Font, Recall and Chromium |
 | `#developer` | Neovim, tmux, direnv, Docker, Compose, Buildx and AI tools |
 | `#infra` | Bitwarden CLI, BWS, GitHub CLI and NetBird |
 
@@ -26,6 +26,9 @@ For `#infra`, follow the [optional credentials setup](templates/infra/user.nix) 
 ```bash
 nix run .#install
 ```
+
+The desktop profile installs Chromium via Snap and sets it as the default in a desktop session.
+Set `programs.chromium.defaultBrowser = false;` to keep your current browser.
 
 Install enables Ubuntu security updates. Docker grants root-equivalent group access and NetBird
 installs a system service when selected. Sign out and back in to apply group and desktop changes.

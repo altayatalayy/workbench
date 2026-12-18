@@ -21,6 +21,8 @@ with modules;
 
   desktop.imports = [
     alacritty
+    chromium
+    ({ lib, ... }: { programs.chromium.defaultBrowser = lib.mkDefault true; })
   ];
 
   infrastructure.imports = [

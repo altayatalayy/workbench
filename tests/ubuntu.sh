@@ -126,7 +126,7 @@ test_ubuntu_settings() {
     expect_entries "$HOME/host-log" \
         /etc/apt/keyrings/docker.asc /etc/apt/sources.list.d/docker.sources \
         docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin \
-        docker.service containerd.service usermod gjs netbird netbird.service \
+        docker.service containerd.service usermod gjs snapd netbird netbird.service \
         apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service
     if grep --quiet --extended-regexp '^(curl|xz-utils|openssh-client|gnupg|ncurses-term)$' \
         "$HOME/host-log"; then

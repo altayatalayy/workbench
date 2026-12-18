@@ -87,7 +87,17 @@ assert
   };
 assert developer.config.ubuntu.dockerKey != null;
 assert builtins.elem "docker-ce" developer.config.ubuntu.packages;
-assert desktop.config.ubuntu.packages == [ "gjs" ];
+assert builtins.elem "gjs" desktop.config.ubuntu.packages;
+assert builtins.elem "snapd" desktop.config.ubuntu.packages;
+assert desktop.config.programs.chromium.defaultBrowser;
+assert
+  !(
+    (profile {
+      imports = [ profiles.desktop ];
+      programs.chromium.enable = false;
+    }).config.hooks
+      ? chromium
+  );
 assert infrastructure.config.ubuntu.netbirdKey != null;
 assert infrastructure.config.ubuntu.packages == [ "netbird" ];
 assert minimal.config.programs.zsh.enable && !minimal.config.programs.docker.enable;

@@ -24,6 +24,7 @@ prepare_home() {
     for tool in nix nix-env sudo apt-config; do
         install "tests/fixtures/$tool.sh" "$bin/$tool" || fail "Cannot prepare $tool."
     done
+    ln --symbolic /bin/true "$bin/snap" || fail 'Cannot simulate an installed Chromium Snap.'
     ln --symbolic /bin/true "$bin/systemctl" || fail 'Cannot simulate systemd.'
     for tool in apt-get dpkg-query; do
         ln --symbolic "/usr/bin/$tool" "$bin/$tool" || fail "Cannot link $tool."

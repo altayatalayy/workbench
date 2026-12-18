@@ -236,6 +236,35 @@ HOOK
     expect_log removed
 }
 
+test_chromium() {
+    write_command "$stubs/snap" <<'SNAP'
+[[ $* == "list chromium" && -e $HOME/installed ]]
+SNAP
+    write_command "$stubs/sudo" <<'SUDO'
+[[ $* == "snap install chromium" ]] || exit 1
+echo install >>"$log"
+touch "$HOME/installed"
+SUDO
+    write_command "$stubs/xdg-settings" <<'XDG'
+case "$*" in
+    "set default-web-browser chromium_chromium.desktop") echo default >>"$log" ;;
+    "get default-web-browser") echo "${BROWSER_ID:-chromium_chromium.desktop}" ;;
+    *) exit 1 ;;
+esac
+XDG
+
+    export WAYLAND_DISPLAY=wayland-0 DEFAULT_BROWSER=true
+    run_hooks install
+    expect_log install default
+    DEFAULT_BROWSER=false run_hooks update
+    expect_log
+    BROWSER_ID=other.desktop expect_failure 'Chromium is not the default' run_hooks update
+    expect_log default
+    WAYLAND_DISPLAY='' DISPLAY='' run_hooks install
+    expect_log
+}
+
+run_test test_chromium chromium
 run_test test_remove_group
 run_test test_ai_tools ai/codex ai/claude ai/copilot
 run_test test_independent_ai_tools ai/codex ai/claude ai/copilot
