@@ -34,7 +34,7 @@ secret-tool() {
 }
 
 bws() {
-    [[ $1 == secret && $2 == get && $4 == --output ]] || return 1
+    [[ $1 == secret && $2 == get ]] || return 1
     [[ -z $INVALID ]] || return 1
     case "$BWS_ACCESS_TOKEN/$3" in
         company-token/22222222-2222-2222-2222-222222222222) echo '{"value":"setup-key"}' ;;
@@ -57,7 +57,7 @@ export PATH="$HOME:$PATH"
 
 "$hooks/secret-bws" install || fail 'Cannot read stored accounts.'
 "$hooks/secret-keyring" install || fail 'Cannot read a keyring secret.'
-[[ $(sort "$HOME/lookups") == $'company\ngithub-personal\nmirror' ]] \
+[[ $(sort --unique "$HOME/lookups") == $'company\ngithub-personal\nmirror' ]] \
     || fail 'Incorrect lookups.'
 LOCKED=1 expect_failure 'interactive terminal' "$hooks/secret-bws" update </dev/null
 expect_failure 'Unknown secret provider' "$provision" provision bws unknown

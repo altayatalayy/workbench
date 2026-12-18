@@ -56,7 +56,7 @@
       checks.${system} =
         workstation.checks.${system}
         // import ./tests {
-          inherit pkgs styleTools framework;
+          inherit pkgs styleTools inputs;
         };
 
       devShells.${system}.default = pkgs.mkShellNoCC {

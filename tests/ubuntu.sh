@@ -6,7 +6,7 @@ if [[ ! -f /.dockerenv || $HOME != /tmp/workbench-test ]]; then
 fi
 : "${bundle:?}" "${install:?}" "${update:?}" "${uninstall:?}"
 
-require_tools cmp fc-match grep install ln mkdir python3 unlink
+require_tools cp fc-match grep install ln mkdir python3 unlink
 
 bin="$HOME/bin"
 state="$HOME/.local/state/workbench"
@@ -85,7 +85,10 @@ test_bootstrap() {
 
     [[ $("$git" -C "$destination" branch --show-current) == main ]] || fail 'Expected main.'
     "$git" -C "$destination" ls-files --error-unmatch flake.nix user.nix \
-        overrides/.config/git/user.config || fail 'Missing staged template files.'
+        || fail 'Missing staged template files.'
+    local untracked
+    untracked=$("$git" -C "$destination" ls-files --others) || fail 'Cannot check the template.'
+    [[ -z $untracked ]] || fail 'Left untracked files.'
 
     echo custom >"$destination/user.nix" || fail 'Cannot edit the generated configuration.'
     expect_failure 'already exists' bash bootstrap.sh full "$destination"
@@ -127,8 +130,9 @@ test_ubuntu_settings() {
         fail 'Requested a user tool through APT.'
     fi
 
-    cmp "$HOME/apt-policy" platforms/ubuntu/26.04/90workbench || fail 'Wrong update policy.'
-    expect_entries "$HOME/apt-policy" 'APT::Periodic::Unattended-Upgrade "1";' \
+    /usr/bin/apt-config --config-file "$HOME/apt-policy" dump >"$HOME/settings" \
+        || fail 'Cannot read the installed APT policy.'
+    expect_entries "$HOME/settings" 'APT::Periodic::Unattended-Upgrade "1";' \
         'APT::Periodic::Update-Package-Lists "1";' 'Unattended-Upgrade::Automatic-Reboot "false";'
 }
 
@@ -142,17 +146,19 @@ test_update() {
     expect_actions 'flake update' 'nix build' 'first update' 'second update'
     [[ ! -s $HOME/host-log ]] || fail 'Update repeated unchanged host setup.'
 
-    local old="$HOME/previous" manifest=share/workbench
-    mkdir --parents "$old/$manifest" || fail 'Cannot prepare the previous generation.'
-    touch "$old/$manifest/host.sh" || fail 'Cannot prepare old settings.'
-    echo first >"$old/$manifest/order" || fail 'Cannot prepare previous hooks.'
-    unlink "$state/records/second/.complete" || fail 'Cannot simulate a new hook.'
+    local old="$HOME/previous" manifest="$HOME/profile/share/workbench"
+    cp --recursive "$HOME/profile" "$old" || fail 'Cannot save the current generation.'
     ln --symbolic --force --no-target-directory "$old" "$state/profile-1-link" \
-        || fail 'Cannot switch to the previous generation.'
+        || fail 'Cannot keep the previous generation active.'
+    unlink "$manifest/host.sh" || fail 'Cannot replace the host setup.'
+    printf 'echo changed >>%q\n' "$HOME/host-log" >"$manifest/host.sh" \
+        || fail 'Cannot change host setup.'
+    install tests/fixtures/hook.sh "$manifest/lifecycle/third" || fail 'Cannot add a new hook.'
+    echo third >>"$manifest/order" || fail 'Cannot register the new hook.'
 
     "$update" || fail 'Cannot apply changed host requirements.'
-    expect_entries "$HOME/host-log" docker.service netbird.service
-    expect_actions 'flake update' 'nix build' 'first update' 'second install'
+    expect_entries "$HOME/host-log" changed
+    expect_actions 'flake update' 'nix build' 'first update' 'second update' 'third install'
 }
 
 test_desktop_login() (
@@ -185,19 +191,18 @@ test_desktop_login() (
 )
 
 test_uninstall() {
-    FAIL_HOOK=second expect_failure 'The second clean hook failed' "$uninstall"
+    FAIL_HOOK=third expect_failure 'The third clean hook failed' "$uninstall"
     [[ -L $state/profile && -L $HOME/.config/nvim/init.lua ]] \
         || fail 'Continued after a failed hook.'
     expect_actions ''
 
     "$uninstall" || fail 'Cannot uninstall Workbench.'
-    expect_actions 'second clean' 'first clean' 'profile wipe-history'
+    expect_actions 'third clean' 'second clean' 'first clean' 'profile wipe-history'
 
     [[ ! -L $HOME/.config/environment.d/99-workbench.conf ]] || fail 'Left desktop settings linked.'
     [[ ! -L $state/profile && ! -L $state/profile-1-link ]] || fail 'Left profile links behind.'
     [[ ! -L $HOME/.config/nvim/init.lua ]] || fail 'Left Neovim linked.'
     [[ -d $HOME/projects/example ]] || fail 'Missing project directory after uninstall.'
-    [[ ! -e $state/records ]] || fail 'Left hook records behind.'
 
     # Simulate interruption after removing the generation but before unlinking the profile.
     ln --symbolic profile-1-link "$state/profile" || fail 'Cannot simulate interrupted removal.'

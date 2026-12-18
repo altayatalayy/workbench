@@ -3,23 +3,20 @@
 
 run_hooks() {
     local requested=$1 action next=${2:-} hook name records
-    local hooks=() index
-    mapfile -t hooks <"$profile/share/workbench/order" || fail 'Cannot read the hook order.'
+    local reader=cat order hooks=()
+    [[ $requested != clean ]] || reader=tac
+    order=$("$reader" "$profile/share/workbench/order") || fail 'Cannot read the hook order.'
+    [[ -n $order ]] || return 0
 
-    for index in "${!hooks[@]}"; do
+    mapfile -t hooks <<<"$order" || fail 'Cannot load hook names.'
+    for name in "${hooks[@]}"; do
         action=$requested
-        if [[ $action == clean ]]; then
-            name=${hooks[${#hooks[@]} - 1 - index]}
-            # On a profile change, only clean groups that leave the installation.
-            [[ -z $next || ! -x $next/share/workbench/lifecycle/$name ]] || continue
-        else
-            name=${hooks[index]}
-        fi
-
         hook="$profile/share/workbench/lifecycle/$name"
         [[ -x $hook ]] || fail "Missing lifecycle hook $name."
         records="$state/records/$name"
         if [[ $action == clean ]]; then
+            # On a profile change, only clean groups that leave the installation.
+            [[ -z $next || ! -x $next/share/workbench/lifecycle/$name ]] || continue
             [[ -d $records ]] || continue
         elif [[ $action == install || ! -f $records/.complete ]]; then
             action=install

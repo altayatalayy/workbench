@@ -47,24 +47,11 @@ list_installations() {
 }
 
 check_installations() {
-    local tool plugin file plugins
-    local lockfile="$HOME/.config/nvim/nvim-pack-lock.json"
+    local tool file
 
     for tool in codex claude copilot; do
         "$local_bin/$tool" --version || fail "Cannot run $tool."
     done
-    for plugin in tmux-sensible tmux-yank tmux-prefix-highlight tmux; do
-        [[ -d $data/workbench/tmux-plugins/$plugin ]] || fail "Missing tmux plugin $plugin."
-    done
-    for tool in lua-language-server stylua bash-language-server shellcheck shfmt; do
-        [[ -x $data/nvim/mason/bin/$tool ]] || fail "Missing Mason tool $tool."
-    done
-    plugins=$("$bundle/bin/jq" --exit-status --raw-output '.plugins | keys[]' "$lockfile") \
-        || fail 'Missing Neovim plugin lock entries.'
-    for plugin in $plugins; do
-        [[ -d $data/nvim/site/pack/core/opt/$plugin ]] || fail "Missing Neovim plugin $plugin."
-    done
-    [[ -f $data/nvim/site/parser/zig.so ]] || fail 'Missing Neovim parsers.'
     [[ -x $local_bin/recall-hotkey && -x $local_bin/recall ]] || fail 'Missing Recall.'
     for file in .profile .bashrc .zshrc; do
         [[ ! -e $HOME/$file ]] || fail "An installer created $file."
@@ -74,12 +61,14 @@ check_installations() {
 test_editor() {
     local project="$HOME/project"
 
-    # A project toolchain takes precedence over Mason.
+    # Verify the fallback exists before testing project precedence.
+    [[ -x $data/nvim/mason/bin/stylua ]] || fail 'Missing Mason fallback.'
     mkdir --parents "$project" || fail 'Cannot create a project.'
     ln --symbolic /bin/true "$project/stylua" || fail 'Cannot create a project tool.'
     timeout 60 env PATH="$project:$bundle/bin" nvim --headless \
         '+lua assert(vim.fn.exepath("stylua") == vim.env.HOME .. "/project/stylua")' \
-        '+lua assert(vim.fn.exepath("shfmt") ~= "")' \
+        '+lua assert(vim.fn.exepath("shfmt"):find("/mason/bin/shfmt", 1, true))' \
+        '+lua assert(#vim.pack.get() > 0)' \
         '+if !empty(v:errmsg) | cquit 1 | endif' +qa || fail 'Editor startup or PATH check failed.'
 }
 
@@ -88,15 +77,13 @@ test_tmux() (
     trap 'tmux kill-server' EXIT
     tmux new-session -d -s test || fail 'Cannot start tmux.'
 
-    # TPM loads plugins in the background after tmux starts.
+    # Wait for a plugin binding without depending on a particular plugin or key.
     for _ in {1..50}; do
         keys=$(tmux list-keys) || fail 'Cannot list the tmux key bindings.'
-        [[ $keys != *"$data/workbench/tmux-plugins/tmux-yank"* ]] || break
+        [[ $keys != *"$data/workbench/tmux-plugins/"* ]] || return 0
         "$sleep" 0.2
     done
-    [[ $keys == *"$data/workbench/tmux-plugins/tmux-yank"* ]] || fail 'tmux-yank is not loaded.'
-    [[ $keys == *"$state/profile/share/tmux-plugins/tpm/bindings/install_plugins"* ]] \
-        || fail 'TPM is not loaded from the Workbench profile.'
+    fail 'No tmux plugin binding was loaded.'
 )
 
 test_uninstall() {

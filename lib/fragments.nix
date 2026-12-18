@@ -31,7 +31,7 @@ in
       extra = file: !(builtins.elem file reserved);
 
       target = file: lib.nameValuePair ".config/${name}/${file}";
-      sources = lib.listToAttrs (map (path: lib.nameValuePair (baseNameOf path) path) selected);
+      sources = lib.genAttrs' selected (path: lib.nameValuePair (baseNameOf path) path);
       configFiles = sources // {
         ${entry} = render (map baseNameOf selected ++ settings.extraConfig);
       };

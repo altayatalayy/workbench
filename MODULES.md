@@ -128,10 +128,10 @@ only what the application needs. This example uses the tmux and BWS modules.
 ```
 
 Module dotfiles mirror `$HOME` and enter the Nix store. Two modules cannot claim the same file.
-For settings that require `$HOME`, a [renderer](packages/direnv/default.nix) can write a Stow
+For settings that require `$HOME`, a [renderer](packages/direnv/module.nix) can write a Stow
 group to its first argument. Keep credentials out of both forms.
 Use `ubuntu.packages` for system packages. For runtime credentials, see
-[GitHub CLI](packages/github/default.nix) for an example of `secrets.withSecrets`.
+[GitHub CLI](packages/github/module.nix) for an example of `secrets.withSecrets`.
 
 To register a provider, follow [keyring](packages/keyring/provider.nix). Its entry under
 `secretProviders` defines the reference type, runtime inputs, scripts, lookup command and

@@ -2,20 +2,10 @@
 let
   inherit (inputs.nixpkgs) lib;
 
-  # Stop at a package boundary so dotfiles never become modules.
-  discover =
-    dir:
-    if builtins.pathExists (dir + "/default.nix") then
-      [ dir ]
-    else
-      lib.concatMap discover (
-        lib.mapAttrsToList (name: _: dir + "/${name}") (
-          lib.filterAttrs (_: type: type == "directory") (builtins.readDir dir)
-        )
-      );
-
-  packages = discover ../packages;
-  names = map baseNameOf packages;
+  packages = lib.filter (file: baseNameOf file == "module.nix") (
+    lib.filesystem.listFilesRecursive ../packages
+  );
+  names = map (file: baseNameOf (dirOf file)) packages;
 
   modules = lib.genAttrs names (name: {
     _file = "workbench/${name}";

@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+
+source tests/common.sh || exit 1
+: "${bundle:?}"
+export WORKBENCH="$bundle" PATH="$bundle/bin:$PATH"
+require_tools cmp direnv git grep ln mkdir mktemp realpath rm stow taplo tmux touch zsh
+
+tmp=$(mktemp --directory) || fail 'Cannot create a test directory.'
+trap 'rm --recursive --force -- "$tmp"' EXIT
+export HOME="$tmp/home"
+repo="$tmp/repo"
+state="$HOME/.local/state/workbench"
+config="$HOME/.config"
+source lifecycle/directories.sh || exit 1
+source lifecycle/dotfiles.sh || exit 1
+source lifecycle/conflicts.sh || exit 1
+
+prepare_configuration() {
+    local extras="$repo/overrides/.config"
+
+    mkdir --parents "$state" "$extras"/{git,zsh,shell,alacritty,tmux} || fail 'Setup failed.'
+    ln --symbolic "$bundle" "$state/profile" || fail 'Cannot set the active profile.'
+    printf '[user]\n    name = Example\n' >"$extras/git/user.config" || exit 1
+    echo 'export FROM_SHELL=ready' >"$extras/shell/personal.sh" || exit 1
+    echo "export FROM_ZSH=\$FROM_SHELL" >"$extras/zsh/personal.zsh" || exit 1
+    echo 'set -g @example ready' >"$extras/tmux/personal.conf" || exit 1
+    touch "$extras/alacritty/personal.toml" || exit 1
+
+    read_configs "$bundle/share/workbench"
+    check_configs
+    link_configs
+}
+
+test_agent_instructions() {
+    local standards="$bundle/share/engineering-standards" guide
+    local codex="$HOME/.codex/AGENTS.md" copilot="$HOME/.copilot/copilot-instructions.md"
+
+    guide=$(realpath --canonicalize-existing "$standards/guide.md") || fail 'Missing shared guide.'
+    [[ $(<"$codex") == *"($guide)"* ]] || fail 'Missing absolute link to the shared guide.'
+    cmp tests/fixtures/personal.md "$HOME/.claude/CLAUDE.md" || fail 'Cannot replace defaults.'
+
+    local content personal team
+    content=$(<"$copilot") || fail 'Missing Copilot instructions.'
+    personal=$(<tests/fixtures/personal.md) || exit 1
+    team=$(<tests/fixtures/team.md) || exit 1
+    [[ $content == *"$(<"$codex")"*"$personal"*"$team"* ]] || fail 'Wrong instruction order.'
+}
+
+test_entry_files() {
+    [[ $(git config --global --includes user.name) == Example ]] || fail 'Missing Git include.'
+    [[ ! -e $config/zsh/prompt.zsh ]] || fail 'Disabled prompt is still present.'
+    zsh -ic '[[ $FROM_ZSH == ready ]]' || fail 'Zsh did not load shell and Zsh settings.'
+
+    local imports
+    imports=$(taplo get general.import <"$config/alacritty/alacritty.toml") \
+        || fail 'Invalid Alacritty imports.'
+    grep --fixed-strings --line-regexp --quiet "$config/alacritty/personal.toml" \
+        <<<"${imports//\~/$HOME}" \
+        || fail 'Missing Alacritty import.'
+}
+
+test_tmux() (
+    export TMUX_TMPDIR="$tmp"
+    unset TMUX
+    tmux new-session -d -s test 'sleep infinity' || fail 'Cannot start tmux.'
+    trap 'tmux kill-server' EXIT
+    [[ $(tmux show-options -gv @example) == ready ]] || fail 'Missing tmux setting.'
+)
+
+test_direnv_trust() {
+    local trusted="$HOME/client projects/team" other="$HOME/client projects-old" path
+    mkdir "$other" || exit 1
+    for path in "$trusted" "$other"; do
+        echo 'export TRUST_TEST=yes' >"$path/.envrc" || exit 1
+    done
+
+    direnv exec "$trusted" bash -c "[[ \$TRUST_TEST == yes ]]" || fail 'Trusted project blocked.'
+    if direnv exec "$other" true; then
+        fail 'Trusted a sibling with a similar name.'
+    fi
+
+    configs=()
+    remove_stale_links
+    if direnv exec "$trusted" true; then
+        fail 'Trust persisted after uninstall.'
+    fi
+}
+
+prepare_configuration
+test_agent_instructions
+test_entry_files
+test_tmux || exit 1
+test_direnv_trust

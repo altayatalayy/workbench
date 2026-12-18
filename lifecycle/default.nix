@@ -22,6 +22,7 @@ let
         ${builtins.readFile ./workbench.sh}
         ${builtins.readFile ./directories.sh}
         ${builtins.readFile ./dotfiles.sh}
+        ${builtins.readFile ./conflicts.sh}
         ${builtins.readFile ./hooks.sh}
 
         check_checkout

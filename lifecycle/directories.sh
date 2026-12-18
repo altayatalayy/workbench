@@ -6,11 +6,12 @@ read_directories() {
 }
 
 check_directories() {
+    local -n targets=$1
     local directory path failed=0
     for directory in "${directories[@]}"; do
         path=$directory
         while [[ -n $path ]]; do
-            if [[ -n ${owners[$path]} || -L $HOME/$path ||
+            if [[ -n ${targets[$path]} || -L $HOME/$path ||
                 (-e $HOME/$path && ! -d $HOME/$path) ]]; then
                 printf 'Directory %s conflicts with %s.\n' "$directory" "$HOME/$path" >&2
                 failed=1

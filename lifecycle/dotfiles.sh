@@ -99,8 +99,7 @@ stow_package() {
 
 check_configs() {
     : "${tmp:?}"
-    local package report source relative conflicts=0
-    local -A owners=()
+    local package report conflicts=0
 
     : >"$tmp/links" || fail 'Cannot create the dotfile list.'
     if ((${#configs[@]})); then
@@ -108,33 +107,7 @@ check_configs() {
             -printf '%p\0%P\0' >"$tmp/links" || fail 'Cannot list dotfiles.'
     fi
 
-    # Separate Stow simulations cannot see collisions between selected groups.
-    while IFS= read -r -d '' source; do
-        IFS= read -r -d '' relative || fail 'Incomplete dotfile list.'
-        if [[ -n ${owners[$relative]} && $source != "$stow_dir/overrides/"* ]]; then
-            printf 'Duplicate target %s from %s and %s\n' "$relative" "${owners[$relative]}" \
-                "$source" >&2
-            conflicts=1
-        fi
-        owners[$relative]=$source
-    done <"$tmp/links" || fail 'Cannot check dotfile targets.'
-
-    # A file cannot override a directory, even when both are new.
-    local path
-    for relative in "${!owners[@]}"; do
-        path=$relative
-        while [[ $path == */* ]]; do
-            path=${path%/*}
-            if [[ -n ${owners[$path]} ]]; then
-                printf 'Cannot link %s beneath file %s.\n' "$relative" "$path" >&2
-                conflicts=1
-                break
-            fi
-        done
-    done
-
-    check_directories || conflicts=1
-
+    check_targets "$tmp/links" "$stow_dir/overrides" || conflicts=1
     for package in "${configs[@]}"; do
         if ! report=$(stow_package "$package" --simulate 2>&1); then
             printf '%s\n' "$report" >&2

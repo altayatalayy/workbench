@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 source tests/common.sh || exit 1
-require_tools cat chmod env find grep ln mkdir mktemp rm sort timeout
+require_tools cat chmod env find ln mkdir mktemp rm sort timeout
 
 root=$(mktemp --directory) || fail 'Cannot create the test directory.'
 trap 'rm --recursive --force -- "$root"' EXIT
@@ -9,34 +9,18 @@ trap 'rm --recursive --force -- "$root"' EXIT
 # Run these tests with nix flake check. AI tools on the host PATH change their results.
 # Each test runs a real lifecycle.sh and dispatcher with stand-ins for external commands.
 run_test() {
-    local group hooks
+    local profile=${2:?Missing test profile}
     tmp="$root/$1"
 
     export HOME="$tmp/home" log="$tmp/log"
     export XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache"
     export XDG_DATA_HOME="$HOME/.local/share" XDG_STATE_HOME="$HOME/.local/state"
     state="$XDG_STATE_HOME/workbench"
-    profile="$state/profile"
     bin="$HOME/.local/bin"
     stubs="$tmp/stubs"
-    hooks="$profile/share/workbench/lifecycle"
-    mkdir --parents "$hooks" "$bin" "$stubs" || fail 'Cannot create the test profile.'
+    mkdir --parents "$state" "$bin" "$stubs" || fail 'Cannot create the test home.'
     : >"$log" || fail 'Cannot create the action log.'
 
-    local path
-    : >"$hooks/../order" || fail 'Cannot reset hook order.'
-    for path in "${@:2}"; do
-        group=${path##*/}
-        write_command "$hooks/$group" <<HOOK
-source "$PWD/lifecycle/common.sh"
-if [[ $path == ai/* ]]; then
-    source "$PWD/packages/ai/common.sh"
-fi
-source "$PWD/packages/$path/lifecycle.sh"
-"\$1"
-HOOK
-        echo "$group" >>"$hooks/../order" || fail 'Cannot set hook order.'
-    done
     source lifecycle/hooks.sh || exit 1
     exec 9<"$state" || fail 'Cannot open the test state.'
 
@@ -96,6 +80,9 @@ test_ai_tools() {
     expect_log 'codex update' 'claude update' 'copilot update'
 
     mkdir --parents "$XDG_CACHE_HOME/copilot/pkg" || fail 'Cannot create a Copilot update.'
+    run_hooks clean "${codex:?}"
+    [[ -x $bin/codex && ! -e $bin/claude && ! -e $bin/copilot ]] \
+        || fail 'Profile change did not keep only Codex.'
     run_hooks clean
     run_hooks clean
     [[ -z $(find "$bin" -mindepth 1) ]] || fail 'Left an AI command behind.'
@@ -148,29 +135,37 @@ test_neovim() {
     local data="$XDG_DATA_HOME/nvim" path
     local plugins="$data/site/pack/core/opt"
     local kept=("$plugins/user" "$data/site/parser/user.so" "$data/mason/packages/shfmt"
-        "$data/harpoon" "$XDG_STATE_HOME/nvim/undo" "$data/mason/packages/on-demand")
+        "$data/harpoon" "$XDG_STATE_HOME/nvim/undo")
     local managed=("$plugins/managed" "$data/site/parser/managed.so" "$data/mason/packages/stylua"
         "$data/mason/bin/stylua")
 
-    for path in "${kept[@]:0:5}"; do
+    for path in "${kept[@]}"; do
         mkdir --parents "$path" || fail "Cannot create $path."
         touch "$path/data" || fail "Cannot write to $path."
     done
     write_command "$stubs/nvim" <<NVIM
 [[ -z \$FAIL_EDITOR ]] || exit 1
-echo "\$WORKBENCH_SYNC \$*" | grep --only-matching '^[a-z]*\|vim.pack.update\|Mason.*Sync' >>"$log"
-mkdir --parents "$data/mason/bin" "${managed[0]}" "${managed[1]}" "${managed[2]}"
-ln --symbolic --force "${managed[2]}/stylua" "${managed[3]}"
-touch "${managed[2]}/stylua"
-[[ -z \$MASON_TOOLS ]] || printf 'stylua\nshfmt\n' >>"\$MASON_TOOLS"
+mkdir --parents "$plugins/managed" "$data/site/parser" || exit 1
+touch "$data/site/parser/managed.so" || exit 1
+if [[ -n \$MASON_TOOLS ]]; then
+    mkdir --parents "$data/mason/bin" "$data/mason/packages/stylua" || exit 1
+    touch "$data/mason/packages/stylua/stylua" || exit 1
+    ln --symbolic --force ../packages/stylua/stylua "$data/mason/bin/stylua" || exit 1
+    printf 'stylua\nshfmt\n' >>"\$MASON_TOOLS"
+fi
 NVIM
 
     FAIL_EDITOR=1 expect_failure 'Neovim setup failed' run_hooks update
     run_hooks update
-    expect_log install MasonToolsInstallSync
+    for path in "${managed[@]}"; do
+        [[ -e $path ]] || fail "Setup did not create $path."
+    done
+
+    kept+=("$data/mason/packages/on-demand")
     mkdir "$data/mason/packages/on-demand" || fail 'Cannot install an on-demand tool.'
+    rm "$data/mason/bin/stylua" || fail 'Cannot simulate a missing tool.'
     run_hooks update
-    expect_log update vim.pack.update update MasonToolsUpdateSync
+    [[ -f $data/mason/bin/stylua ]] || fail 'Update skipped Mason.'
 
     run_hooks clean
     run_hooks clean
@@ -204,36 +199,19 @@ test_tmux() {
 TMUX
     write_command "$TPM/bin/install_plugins" <<INSTALL
 mkdir --parents "$plugins/one"
-echo install >>"$log"
 INSTALL
     write_command "$TPM/bin/update_plugins" <<<"echo \"\$REPORT\"; echo update >>'$log'"
 
     TMUX=user run_hooks install
+    [[ -d $plugins/one ]] || fail 'No tmux plugins installed.'
     REPORT='"one" update success' run_hooks update
-    expect_log install install update
+    expect_log update
     REPORT='"one" update fail' expect_failure 'could not update tmux plugins' run_hooks update
 
     run_hooks clean
     run_hooks clean
     [[ ! -e $XDG_DATA_HOME/workbench ]] || fail 'Left tmux plugins behind.'
     [[ -d $XDG_DATA_HOME/tmux/plugins ]] || fail 'Removed independent tmux plugins.'
-}
-
-test_remove_group() {
-    local next="$tmp/next" directory="$profile/share/workbench/lifecycle"
-    mkdir --parents "$next/share/workbench/lifecycle" || fail 'Cannot create the new generation.'
-    write_command "$directory/keep" <<<"exit 1"
-    write_command "$directory/remove" <<'HOOK'
-[[ $1 == clean ]] || exit 1
-echo removed >>"$log"
-HOOK
-    ln --symbolic "$directory/keep" "$next/share/workbench/lifecycle/keep" \
-        || fail 'Cannot retain hook.'
-    printf 'keep\nremove\n' >"$directory/../order" || fail 'Cannot write hook order.'
-
-    mkdir --parents "$state/records/"{keep,remove} || fail 'Cannot prepare hook state.'
-    run_hooks clean "$next"
-    expect_log removed
 }
 
 test_chromium() {
@@ -253,10 +231,10 @@ case "$*" in
 esac
 XDG
 
-    export WAYLAND_DISPLAY=wayland-0 DEFAULT_BROWSER=true
+    export WAYLAND_DISPLAY=wayland-0
     run_hooks install
     expect_log install default
-    DEFAULT_BROWSER=false run_hooks update
+    profile="${browserOff:?}" run_hooks update
     expect_log
     BROWSER_ID=other.desktop expect_failure 'Chromium is not the default' run_hooks update
     expect_log default
@@ -264,11 +242,10 @@ XDG
     expect_log
 }
 
-run_test test_chromium chromium
-run_test test_remove_group
-run_test test_ai_tools ai/codex ai/claude ai/copilot
-run_test test_independent_ai_tools ai/codex ai/claude ai/copilot
-run_test test_recall recall
-run_test test_neovim neovim
-run_test test_neovim_without_user_data neovim
-run_test test_tmux tmux
+run_test test_chromium "${chromium:?}"
+run_test test_ai_tools "${ai:?}"
+run_test test_independent_ai_tools "${ai:?}"
+run_test test_recall "${recall:?}"
+run_test test_neovim "${neovim:?}"
+run_test test_neovim_without_user_data "${neovim:?}"
+run_test test_tmux "${tmux:?}"
