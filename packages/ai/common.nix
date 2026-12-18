@@ -2,6 +2,7 @@
   name,
   instructions,
   script,
+  installer,
 }:
 {
   config,
@@ -37,6 +38,7 @@ in
     );
 
     hooks.${name} = {
+      profiles.default.environment.INSTALLER = "${pkgs.fetchurl installer}";
       script = builtins.readFile ./common.sh + builtins.readFile script;
 
       # The vendor installers and updaters call these tools.

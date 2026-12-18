@@ -2,7 +2,7 @@
 setup_cli claude
 
 install() {
-    install_cli bash https://claude.ai/install.sh
+    install_cli bash
 }
 
 clean() {

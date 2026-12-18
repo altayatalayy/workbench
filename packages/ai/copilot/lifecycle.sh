@@ -3,7 +3,7 @@ setup_cli copilot
 
 install() {
     export PREFIX="$HOME/.local"
-    install_cli bash https://gh.io/copilot-install
+    install_cli bash
 }
 
 clean() {

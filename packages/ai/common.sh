@@ -10,7 +10,7 @@ setup_cli() {
 }
 
 install_cli() {
-    local interpreter=$1 url=$2 existing installer
+    local interpreter=$1 existing
 
     mkdir --parents "$bin" || fail "Cannot create $bin."
     local command="$bin/$name" record="$WORKBENCH_RECORDS/managed"
@@ -22,12 +22,9 @@ install_cli() {
         return 0
     fi
 
-    installer=$(curl --fail --silent --show-error --location "$url") \
-        || fail "Cannot download the $name installer from $url."
-
     # Record ownership first so that clean() covers an interrupted installer.
     touch "$record" || fail "Cannot write $record."
-    "$interpreter" <<<"$installer" || fail "The $name installer failed."
+    "$interpreter" "${INSTALLER:?}" || fail "The $name installer failed."
     [[ -x $command ]] || fail "The $name installer did not create $command."
 }
 

@@ -46,29 +46,9 @@ expect_log() {
     : >"$log" || fail 'Cannot reset the action log.'
 }
 
-prepare_vendors() {
-    # Each stand-in installer reproduces the layout of its vendor's installer.
-    write_command "$stubs/curl" <<'CURL'
-case ${!#} in
-    *codex*) name=codex target="$HOME/.codex/packages/standalone/current/bin/codex" ;;
-    *claude*) name=claude target="$HOME/.local/share/claude/versions/1" ;;
-    *copilot*) name=copilot target="$HOME/.local/bin/copilot" ;;
-esac
-cat <<INSTALLER
-echo "$name install" >>"$log"
-[ "\$FAIL_INSTALLER" != $name ] || exit 1
-mkdir --parents "${target%/*}"
-printf '#!%s\necho "$name \$1" >>"$log"\n' "$BASH" >"$target"
-chmod +x "$target"
-[ $name = copilot ] || ln --symbolic --force "$target" "$HOME/.local/bin/$name"
-INSTALLER
-CURL
-}
-
 test_ai_tools() {
     local file kept=("$HOME/.codex/auth.json" "$HOME/.claude/settings.json" "$HOME/.copilot/config")
 
-    prepare_vendors
     for file in "${kept[@]}"; do
         mkdir --parents "${file%/*}" || fail 'Cannot create user data.'
         echo private >"$file" || fail 'Cannot create user data.'
@@ -100,7 +80,6 @@ test_ai_tools() {
 }
 
 test_independent_ai_tools() {
-    prepare_vendors
     mkdir --parents "$XDG_DATA_HOME/claude/versions" || fail 'Cannot create a Claude install.'
     write_command "$XDG_DATA_HOME/claude/versions/1" </dev/null
     ln --symbolic "$XDG_DATA_HOME/claude/versions/1" "$bin/claude" || fail 'Cannot link Claude.'
