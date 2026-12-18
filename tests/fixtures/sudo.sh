@@ -10,7 +10,14 @@ case $1 in
                 grep --quiet 'BEGIN PGP PUBLIC KEY BLOCK' "$1"
                 ;;
             /etc/apt/sources.list.d/netbird.sources) grep --quiet '^Suites: stable$' "$1" ;;
-            /etc/apt/sources.list.d/docker.sources) grep --quiet '^Suites: resolute$' "$1" ;;
+            /etc/apt/sources.list.d/docker.sources)
+                # shellcheck disable=SC1091
+                source /etc/os-release || exit 1
+                grep --quiet --line-regexp "Suites: $VERSION_CODENAME" "$1" || exit 1
+                arch=$(/usr/bin/dpkg --print-architecture) || exit 1
+                grep --quiet --line-regexp "Architectures: $arch" "$1" || exit 1
+                install --mode=0644 "$1" "$2"
+                ;;
             *) exit 1 ;;
         esac
         ;;

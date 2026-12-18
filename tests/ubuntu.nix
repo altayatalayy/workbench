@@ -1,4 +1,8 @@
-{ framework, pkgs }:
+{
+  framework,
+  pkgs,
+  platform,
+}:
 let
   inherit (pkgs) lib;
   hook = name: after: {
@@ -11,7 +15,10 @@ let
     settings:
     (framework.lib.mkWorkbench {
       modules = builtins.attrValues framework.profiles ++ [
-        { directories = [ "projects/example" ]; }
+        {
+          inherit platform;
+          directories = [ "projects/example" ];
+        }
         settings
       ];
     }).packages.${pkgs.stdenv.hostPlatform.system}.default;

@@ -4,14 +4,16 @@
   inputs,
 }:
 let
-  framework = import ../lib {
+  base = import ../lib {
     inputs = inputs // {
       engineering-standards.outPath = ./fixtures/standards;
     };
   };
 
   inherit (pkgs) lib;
-  inherit (pkgs.stdenv.hostPlatform) system;
+  framework = base // {
+    evaluate = base.evaluate pkgs.stdenv.hostPlatform.system;
+  };
   secrets = import ./secrets.nix { inherit framework; };
 
   run =
@@ -59,7 +61,11 @@ let
   };
 in
 {
-  ubuntu = import ./ubuntu.nix { inherit framework pkgs; };
+  ubuntu = pkgs.linkFarm "workbench-ubuntu-tests" (
+    lib.genAttrs framework.platforms.ubuntu (
+      platform: import ./ubuntu.nix { inherit framework pkgs platform; }
+    )
+  );
   modules = import ./modules.nix { inherit pkgs framework secrets; };
 
   style = run "style" ../. { nativeBuildInputs = styleTools; };
@@ -73,14 +79,14 @@ in
     ];
     required = lib.concatStringsSep "\n" consumer.config.directories;
     groups = lib.concatMapStringsSep "\n" (path: "${path}") (lib.attrValues consumer.dotfiles);
-    bundle = consumer.outputs.packages.${system}.default;
+    bundle = consumer.outputs.packages.default;
   };
 
   secrets = run "secrets" lib.fileset.empty {
     nativeBuildInputs = [ pkgs.util-linux ];
     githubId = secrets.id;
-    bundle = secrets.custom.outputs.packages.${system}.default;
-    fallback = secrets.fallback.outputs.packages.${system}.default;
-    provision = secrets.custom.outputs.apps.${system}.secret.program;
+    bundle = secrets.custom.outputs.packages.default;
+    fallback = secrets.fallback.outputs.packages.default;
+    provision = secrets.custom.outputs.apps.secret.program;
   };
 }

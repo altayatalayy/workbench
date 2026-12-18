@@ -2,6 +2,7 @@
   lib,
   config,
   pkgs,
+  platforms,
   inputs,
   ...
 }:
@@ -25,8 +26,9 @@ let
 in
 {
   config = lib.mkIf config.programs.recall.enable {
-    supportedPlatforms.recall = [ "ubuntu-26.04" ];
-    apt.packages = [ "gjs" ];
+    supportedPlatforms.recall = platforms.ubuntu;
+    supportedSystems.recall = builtins.attrNames inputs.recall.packages;
+    systemPackages = [ "gjs" ];
 
     preflight = ''
       [[ ! -L $XDG_STATE_HOME/recall/profile ]] \

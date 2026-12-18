@@ -4,8 +4,8 @@ check_platform() {
     source /etc/os-release || fail 'Cannot read /etc/os-release.'
     local architecture
     architecture=$(uname --machine) || fail 'Cannot determine the host architecture.'
-    [[ $ID-$VERSION_ID == "$1" && $architecture == x86_64 ]] \
-        || fail "Expected $1 on x86_64. Found $PRETTY_NAME on $architecture."
+    [[ $ID-$VERSION_ID == "$1" && $architecture == "$2" ]] \
+        || fail "Expected $1 on $2. Found $PRETTY_NAME on $architecture."
 }
 
 declare -a directories configs

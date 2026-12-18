@@ -2,7 +2,6 @@
   config,
   lib,
   pkgs,
-  system,
   secrets,
 }:
 let
@@ -31,24 +30,18 @@ let
   };
 
   commands = lifecycle.commands // hooks.commands;
-  validate = [
-    config.platform
-    config.directories
-    config.systemd.user.units
-    (builtins.attrNames config.apt.repositories)
-  ];
 in
-builtins.deepSeq validate {
+builtins.deepSeq config.directories {
   inherit config dotfiles;
   inherit (lifecycle) generation;
   inherit (hooks) order;
   outputs = {
-    packages.${system}.default = bundle;
-    apps.${system} = lib.mapAttrs (action: program: {
+    packages.default = bundle;
+    apps = lib.mapAttrs (action: program: {
       type = "app";
       meta.description = "Workbench " + action;
       program = lib.getExe program;
     }) commands;
-    checks.${system} = commands;
+    checks = commands;
   };
 }

@@ -6,9 +6,6 @@
 }:
 let
   inherit (pkgs) lib;
-  inherit (config) apt systemd;
-  units = builtins.attrNames systemd.user.units;
-  enabled = builtins.attrNames (lib.filterAttrs (_: target: target != null) systemd.user.units);
 
   command =
     name: runtimeInputs: text:
@@ -33,8 +30,6 @@ let
     run_hooks "$@"
   '';
 
-  checkRepo = name: repo: "check_repo ${name} ${repo.key} ${lib.escapeShellArg repo.source}";
-
   generation =
     command "generation"
       (with pkgs; [
@@ -46,30 +41,13 @@ let
       ''
         ${builtins.readFile ./dotfiles.sh}
         ${builtins.readFile ./preflight.sh}
-        ${builtins.readFile ./system/apt.sh}
-        ${builtins.readFile ./system/systemd.sh}
+        ${config.systemScript}
 
         ${lib.toShellVars {
-          inherit units;
           hook_names = hooks.order;
-          inherit (config) directories groups platform;
-          inherit (apt) packages conflicts;
+          inherit (config) directories;
           sources = lib.attrValues dotfiles;
-          snaps = config.snap.packages;
-          system_units = systemd.system.units;
-          enabled_units = enabled;
         }}
-
-        preflight() {
-            :
-            ${lib.concatMapAttrsStringSep "\n" checkRepo apt.repositories}
-            ${config.preflight}
-        }
-
-        post_apt() {
-            :
-            ${config.postApt}
-        }
 
         ${builtins.readFile ./generation.sh}
       '';

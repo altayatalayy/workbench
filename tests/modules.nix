@@ -5,7 +5,6 @@
 }:
 let
   inherit (pkgs) lib;
-  inherit (pkgs.stdenv.hostPlatform) system;
   inherit (secrets) work custom;
   inherit (framework) profiles evaluate;
 
@@ -65,7 +64,8 @@ let
     };
 
   cases = {
-    testUnsupportedPlatform = rejected { platform = "ubuntu-24.04"; };
+    testUnsupportedPlatform = rejected { platform = "ubuntu-22.04"; };
+    testIncompatibleSystem = rejected { supportedSystems.example = [ "aarch64-linux" ]; };
     testIncompatiblePackage = rejected { supportedPlatforms.example = [ "fedora" ]; };
     testInvalidRepository = rejected { apt.repositories."../unsafe" = { }; };
     testInvalidUnit = rejected { systemd.user.units."../unsafe.service" = null; };
@@ -98,8 +98,7 @@ let
       programs.chromium.enable = false;
     };
 
-    testNoSecrets =
-      !(integrations.outputs.apps.${system} ? secret) && !(integrations.config.hooks ? netbird);
+    testNoSecrets = !(integrations.outputs.apps ? secret) && !(integrations.config.hooks ? netbird);
     testDefaultSecret = builtins.elem "secret-bws" secrets.fallback.order;
     testProfileDirectory = builtins.elem "client projects" custom.config.directories;
     testProviderOrder =

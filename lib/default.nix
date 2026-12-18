@@ -2,6 +2,9 @@
 let
   inherit (inputs.nixpkgs) lib;
 
+  platforms = import ./platforms.nix { inherit lib; };
+  eachSystem = lib.genAttrs (builtins.attrNames platforms.systems);
+
   packages = lib.filter (file: baseNameOf file == "module.nix") (
     lib.filesystem.listFilesRecursive ../packages
   );
@@ -13,10 +16,8 @@ let
   });
 
   evaluate =
-    {
-      modules,
-      system ? "x86_64-linux",
-    }:
+    system:
+    { modules }:
     let
       pkgs = inputs.nixpkgs.legacyPackages.${system};
       secrets = import ./secrets.nix {
@@ -28,36 +29,42 @@ let
           inherit
             inputs
             pkgs
+            platforms
             names
             secrets
             ;
+          platform = platforms.releases.${evaluated.config.platform};
           fragments = import ./fragments.nix { inherit lib pkgs; };
         };
         modules = [
           ./options.nix
-          ../lifecycle/system/systemd.nix
+          ../lifecycle/system
           { programs.security-updates.enable = lib.mkDefault true; }
         ]
         ++ packages
         ++ modules;
       };
       inherit (evaluated) config;
-      unsupported = lib.filterAttrs (
-        _: platforms: !(builtins.elem config.platform platforms)
-      ) config.supportedPlatforms;
-      incompatible = lib.concatStringsSep ", " (builtins.attrNames unsupported);
+      incompatible =
+        target: rules:
+        builtins.attrNames (lib.filterAttrs (_: allowed: !(builtins.elem target allowed)) rules);
+      unsupported = lib.unique (
+        incompatible config.platform config.supportedPlatforms
+        ++ incompatible system config.supportedSystems
+      );
     in
-    if system != "x86_64-linux" then
+    if !(builtins.hasAttr system platforms.systems) then
       throw "Unsupported Workbench system: ${system}"
-    else if unsupported != { } then
-      throw "Unsupported on ${config.platform}: ${incompatible}"
+    else if config.errors != [ ] then
+      throw (lib.concatLines config.errors)
+    else if unsupported != [ ] then
+      throw "${config.platform} (${system}) excludes: ${lib.concatStringsSep ", " unsupported}"
     else
       import ./build.nix {
         inherit
           config
           lib
           pkgs
-          system
           secrets
           ;
       };
@@ -65,6 +72,15 @@ in
 {
   inherit modules;
   profiles = import ../profiles { inherit modules; };
-  lib.mkWorkbench = args: (evaluate args).outputs;
-  inherit evaluate;
+  lib.mkWorkbench =
+    { modules }:
+    let
+      outputs = eachSystem (system: (evaluate system { inherit modules; }).outputs);
+    in
+    {
+      apps = eachSystem (system: outputs.${system}.apps);
+      packages = eachSystem (system: outputs.${system}.packages);
+      checks = eachSystem (system: outputs.${system}.checks);
+    };
+  inherit eachSystem evaluate platforms;
 }

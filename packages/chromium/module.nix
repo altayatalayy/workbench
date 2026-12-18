@@ -2,6 +2,7 @@
   config,
   lib,
   pkgs,
+  platforms,
   ...
 }:
 let
@@ -11,7 +12,7 @@ in
   options.programs.chromium.defaultBrowser = lib.mkEnableOption "Chromium as the default browser";
 
   config = lib.mkIf enable {
-    supportedPlatforms.chromium = [ "ubuntu-26.04" ];
+    supportedPlatforms.chromium = platforms.ubuntu;
     snap.packages = [ "chromium" ];
     hooks.chromium = lib.mkIf defaultBrowser {
       script = ./lifecycle.sh;

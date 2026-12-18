@@ -13,23 +13,22 @@
   outputs =
     { nixpkgs, ... }@inputs:
     let
-      system = "x86_64-linux";
-      pkgs = nixpkgs.legacyPackages.${system};
-
-      styleTools = with pkgs; [
-        deadnix
-        markdownlint-cli2
-        nixfmt
-        pre-commit
-        shellcheck
-        shfmt
-        stylua
-        taplo
-        yamllint
-        zsh
-      ];
+      styleTools =
+        pkgs: with pkgs; [
+          deadnix
+          markdownlint-cli2
+          nixfmt
+          pre-commit
+          shellcheck
+          shfmt
+          stylua
+          taplo
+          yamllint
+          zsh
+        ];
 
       framework = import ./lib { inherit inputs; };
+      forPkgs = f: framework.eachSystem (system: f nixpkgs.legacyPackages.${system});
       workstation = framework.lib.mkWorkbench {
         modules = builtins.attrValues framework.profiles;
       };
@@ -53,23 +52,28 @@
         };
       };
 
-      checks.${system} =
-        workstation.checks.${system}
+      checks = forPkgs (
+        pkgs:
+        workstation.checks.${pkgs.stdenv.hostPlatform.system}
         // import ./tests {
-          inherit pkgs styleTools inputs;
-        };
+          inherit pkgs inputs;
+          styleTools = styleTools pkgs;
+        }
+      );
 
-      devShells.${system}.default = pkgs.mkShellNoCC {
-        packages =
-          with pkgs;
-          styleTools
-          ++ [
-            bash-language-server
-            lua-language-server
-            nixd
-            stow
-            yaml-language-server
-          ];
-      };
+      devShells = forPkgs (pkgs: {
+        default = pkgs.mkShellNoCC {
+          packages =
+            with pkgs;
+            styleTools pkgs
+            ++ [
+              bash-language-server
+              lua-language-server
+              nixd
+              stow
+              yaml-language-server
+            ];
+        };
+      });
     };
 }

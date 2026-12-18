@@ -6,7 +6,7 @@ if [[ ! -f /.dockerenv || $HOME != /tmp/workbench-test ]]; then
 fi
 : "${bundle:?}" "${install:?}" "${update:?}" "${uninstall:?}"
 
-require_tools cp fc-match grep install ln mkdir python3 unlink
+require_tools cmp cp fc-match grep install ln mkdir python3 sed unlink
 
 bin="$HOME/bin"
 state="$HOME/.local/state/workbench"
@@ -70,6 +70,9 @@ test_bootstrap() {
     untracked=$("$git" -C "$destination" ls-files --others) || fail 'Cannot check the template.'
     [[ -z $untracked ]] || fail 'Left untracked files.'
 
+    grep --quiet --fixed-strings "platform = \"${platform:?}\"" "$destination/user.nix" \
+        || fail 'Bootstrap selected the wrong release.'
+
     echo custom >"$destination/user.nix" || fail 'Cannot edit the generated configuration.'
     expect_failure 'already exists' bash bootstrap.sh full "$destination"
     [[ $(<"$destination/user.nix") == custom ]] || fail 'Overwrote user settings.'
@@ -129,6 +132,21 @@ test_ubuntu_settings() {
         || fail 'Cannot read the installed APT policy.'
     expect_entries "$HOME/settings" 'APT::Periodic::Unattended-Upgrade "1";' \
         'APT::Periodic::Update-Package-Lists "1";' 'Unattended-Upgrade::Automatic-Reboot "false";'
+}
+
+test_release_upgrade() {
+    [[ $platform == ubuntu-26.04 ]] || return 0
+    local source=/etc/apt/sources.list.d/docker.sources
+    cp "$source" "$HOME/current.sources" || exit 1
+
+    echo '# local changes' >>"$source" || exit 1
+    expect_failure "Review $source" "$install"
+
+    sed 's/^Suites: resolute$/Suites: noble/' "$HOME/current.sources" >"$source" || exit 1
+    grep --quiet '^Suites: noble$' "$source" || fail 'Cannot prepare the previous release.'
+    "$install" || fail 'Cannot update the Docker repository after a release upgrade.'
+    cmp "$source" "$HOME/current.sources" || fail 'Docker still uses the previous release.'
+    expect_actions 'nix build' 'first install' 'second install'
 }
 
 test_update() {
@@ -226,6 +244,7 @@ expect_failure 'before updating' "$update"
 test_host_conflicts
 test_install_recovery
 test_ubuntu_settings
+test_release_upgrade
 test_update
 test_desktop_login || exit 1
 test_uninstall

@@ -38,36 +38,45 @@ check_conflicts() {
 }
 
 # Check all repository files before installing any of them.
-declare -a missing_files=()
+declare -a pending_files=()
 check_file() {
-    local source=$1 target=$2
-    if [[ -L $target ]] || { [[ -e $target ]] && ! cmp --silent "$source" "$target"; }; then
+    local target=$1 source=$2 previous
+    if [[ -L $target || (-e $target && ! -f $target) ]]; then
         fail "Review $target before installing."
     fi
     if [[ ! -e $target ]]; then
-        missing_files+=("$source" "$target")
+        pending_files+=("$source" "$target")
+        return 0
     fi
+    cmp --silent "$source" "$target" && return 0
+
+    for previous in "${@:3}"; do
+        if cmp --silent "$previous" "$target"; then
+            pending_files+=("$source" "$target")
+            return 0
+        fi
+    done
+    fail "Review $target before installing."
 }
 
 check_repo() {
-    local name=$1 key=$2 source=$3
+    local name=$1 key=$2
     local legacy="/etc/apt/sources.list.d/$name.list"
 
     [[ ! -e $legacy && ! -L $legacy ]] || fail "Migrate $legacy to $name.sources first."
-    check_file "$key" "/etc/apt/keyrings/$name.asc"
-    check_file "$source" "/etc/apt/sources.list.d/$name.sources"
+    check_file "/etc/apt/keyrings/$name.asc" "$key"
+    check_file "/etc/apt/sources.list.d/$name.sources" "${@:3}"
 }
 
-install_packages() {
+install_repositories() {
     local index source target
 
     # APT needs the system trust store before contacting HTTPS repositories.
     install_missing ca-certificates
-    for ((index = 0; index < ${#missing_files[@]}; index += 2)); do
-        source=${missing_files[index]}
-        target=${missing_files[index + 1]}
+    for ((index = 0; index < ${#pending_files[@]}; index += 2)); do
+        source=${pending_files[index]}
+        target=${pending_files[index + 1]}
         sudo install -D --mode=0644 "$source" "$target" \
             || fail "Cannot install $target."
     done
-    install_missing "$@"
 }

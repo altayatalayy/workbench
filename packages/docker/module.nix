@@ -1,12 +1,12 @@
 {
   lib,
   config,
-  pkgs,
+  platforms,
   ...
 }:
 {
   config = lib.mkIf config.programs.docker.enable {
-    supportedPlatforms.docker = [ "ubuntu-26.04" ];
+    supportedPlatforms.docker = platforms.ubuntu;
     groups = [ "docker" ];
     systemd.system.units = [
       "containerd.service"
@@ -23,7 +23,7 @@
       "containerd"
       "runc"
     ];
-    apt.packages = [
+    systemPackages = [
       "docker-ce"
       "docker-ce-cli"
       "containerd.io"
@@ -32,9 +32,9 @@
     ];
 
     apt.repositories.docker.source = ./docker.sources;
-    apt.repositories.docker.key = pkgs.fetchurl {
+    apt.repositories.docker.key = {
       url = "https://download.docker.com/linux/ubuntu/gpg";
-      sha256 = "1500c1f56fa9e26b9b8f42452a553675796ade0807cdce11975eb98170b3a570";
+      hash = "sha256-FQDB9W+p4mubj0JFKlU2dXlq3ggHzc4Rl165gXCzpXA=";
     };
   };
 }

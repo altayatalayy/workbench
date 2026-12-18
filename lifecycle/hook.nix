@@ -24,9 +24,7 @@ let
   sorted = lib.toposort (a: b: builtins.elem a hooks.${b}.after) hookNames;
 
   order =
-    if config.errors != [ ] then
-      throw (lib.concatLines config.errors)
-    else if lib.intersectAttrs consumers provision.hooks != { } then
+    if lib.intersectAttrs consumers provision.hooks != { } then
       throw "A hook name conflicts with a secret provider"
     else if !lib.all validName hookNames then
       throw "Invalid Workbench hook name"

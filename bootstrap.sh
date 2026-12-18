@@ -77,6 +77,8 @@ init_repository() (
     git init --initial-branch=main || fail 'Cannot initialize Git.'
     nix flake init --template "github:altayatalayy/workbench#$template" \
         || fail "Cannot initialize the $template template."
+    sed --in-place "s/^  platform = .*/  platform = \"$ID-$VERSION_ID\";/" user.nix \
+        || fail 'Cannot select the host platform.'
     git add --force --all || fail 'Cannot stage the template files.'
 )
 
@@ -92,12 +94,12 @@ main() {
 
     ((EUID != 0)) || fail 'Run bootstrap as a regular user.'
     [[ $HOME == /* && -w $HOME ]] || fail 'HOME must be a writable absolute directory.'
-    require_tools dirname grep mkdir mktemp mv rm uname
+    require_tools dirname grep mkdir mktemp mv rm sed uname
 
     # shellcheck disable=SC1091
     source /etc/os-release || fail 'Cannot read /etc/os-release.'
-    [[ $ID:$VERSION_ID:$(uname --machine) == ubuntu:26.04:x86_64 ]] \
-        || fail 'Workbench requires Ubuntu 26.04 on x86-64.'
+    [[ $ID:$VERSION_ID:$(uname --machine) == ubuntu:@(24|26).04:x86_64 ]] \
+        || fail 'Workbench requires Ubuntu 24.04 or 26.04 on x86-64.'
 
     destination=${2%/}
     [[ -n $destination && ! -e $destination && ! -L $destination ]] \
@@ -118,8 +120,11 @@ main() {
     nix store ping || fail 'Check the Nix daemon and your access to the Nix store.'
 
     init_repository "$1" || exit 1
-    mv --no-target-directory --update=none-fail -- "$workspace/repo" "$destination" \
-        || fail "Cannot move the repository to $destination."
+    # Some versions of mv succeed when --no-clobber skips an existing destination.
+    if ! mv --no-target-directory --no-clobber -- "$workspace/repo" "$destination" \
+        || [[ -e $workspace/repo ]]; then
+        fail "Cannot move the repository to $destination."
+    fi
 
     echo 'Open a new login shell if Nix was just installed.'
     printf 'cd -- %q\n' "$destination"

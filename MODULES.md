@@ -106,8 +106,12 @@ nix run .#secret -- provision keyring github-personal
 
 ## Host settings
 
-`platform = "ubuntu-26.04";` is the default. Nix rejects incompatible modules.
-Activation checks the running OS and architecture before applying system changes.
+Bootstrap sets `platform` in `user.nix` to `"ubuntu-24.04"` or `"ubuntu-26.04"` (the default).
+After a distribution upgrade, change this setting and rerun `nix run .#install`.
+Nix selects the CPU architecture and rejects incompatible modules. Activation verifies the host.
+Workbench can switch an unchanged Docker source between supported releases. Review any local
+edits or conflicting repository keys before retrying.
+
 Install and update repair missing packages, group membership and inactive services.
 Uninstall leaves system packages, repositories, groups and security settings in place.
 
@@ -162,17 +166,21 @@ ownership records and `fail 'message'` to stop on errors.
 
 ### System dependencies
 
-Declare requirements inside the enabled module. Use `supportedPlatforms.client` to limit
-the module to tested releases. See [Docker](packages/docker/module.nix) for a signed repository
-and package conflicts.
+Declare host packages and services inside the enabled module. Restrict releases with
+`supportedPlatforms` and architectures with `supportedSystems` when needed.
 
 ```nix
+{ platforms, ... }:
 {
-  supportedPlatforms.client = [ "ubuntu-26.04" ];
-  apt.packages = [ "openssh-server" ];
+  supportedPlatforms.client = platforms.ubuntu;
+  systemPackages = [ "openssh-server" ];
   systemd.system.units = [ "ssh.socket" ];
 }
 ```
+
+[Docker](packages/docker/module.nix) shows how to declare conflicts and a signed APT repository.
+Workbench fetches the key using its URL and hash. Source files can use `@codename@` and
+`@architecture@` for the release and Debian architecture.
 
 Declare snaps with `snap.packages = [ "chromium" ];`. Workbench installs snapd and missing
 snaps. Snapd handles refreshes. Uninstall leaves snaps installed.
@@ -185,5 +193,5 @@ restarts changed services and stops departing units before unlinking them.
 ### Testing
 
 Run `nix flake check` and `bash tests/container.sh` from the Workbench checkout.
-The offline container uses two generated configurations and simulates privileged operations.
+The offline suite tests each supported Ubuntu release and simulates privileged operations.
 The optional `bash tests/container.sh online` downloads vendor tools, including Claude Code.

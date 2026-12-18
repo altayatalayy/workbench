@@ -1,0 +1,73 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  inherit (lib) mkOption types;
+  inherit (config) groups;
+  package = types.strMatching "[a-z0-9][a-z0-9+.-]+";
+  snaps = config.snap.packages;
+  call = name: args: lib.optionalString (args != [ ]) "${name} ${lib.escapeShellArgs args}";
+
+  list =
+    type:
+    mkOption {
+      type = types.listOf type;
+      default = [ ];
+      apply = lib.unique;
+    };
+
+  validateNames =
+    label: type: values:
+    let
+      invalid = lib.filter (key: !type.check key) (builtins.attrNames values);
+    in
+    lib.optional (invalid != [ ]) "Invalid ${label}: ${lib.concatStringsSep ", " invalid}";
+in
+{
+  imports = [
+    ./apt.nix
+    ./systemd.nix
+  ];
+
+  options = {
+    systemPackages = list package;
+    snap.packages = list (types.strMatching "[a-z0-9]+(-[a-z0-9]+)*");
+    groups = list (types.strMatching "[a-z_][a-z0-9_-]*");
+    systemScript = mkOption {
+      type = types.lines;
+      internal = true;
+    };
+  };
+
+  config = {
+    _module.args.systemOptions = {
+      inherit
+        list
+        validateNames
+        call
+        package
+        ;
+    };
+    systemPackages = lib.mkIf (snaps != [ ]) [ "snapd" ];
+
+    systemScript = ''
+      ${lib.optionalString (snaps != [ ]) (builtins.readFile ./snap.sh)}
+
+      preflight() {
+          check_platform ${config.platform} ${pkgs.stdenv.hostPlatform.uname.processor}
+          require_tools systemctl sudo
+          ${config.preflight}
+      }
+
+      install_system() {
+          install_system_packages
+          ${call "enable_units" config.systemd.system.units}
+          ${call "join_groups" groups}
+          ${call "install_snaps" snaps}
+      }
+    '';
+  };
+}

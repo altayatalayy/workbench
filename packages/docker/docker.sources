@@ -1,6 +1,7 @@
+# Managed by Workbench
 Types: deb
 URIs: https://download.docker.com/linux/ubuntu
-Suites: resolute
+Suites: @codename@
 Components: stable
-Architectures: amd64
+Architectures: @architecture@
 Signed-By: /etc/apt/keyrings/docker.asc

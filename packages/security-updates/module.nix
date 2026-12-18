@@ -1,8 +1,13 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  platforms,
+  ...
+}:
 {
   config = lib.mkIf config.programs.security-updates.enable {
-    supportedPlatforms.security-updates = [ "ubuntu-26.04" ];
-    apt.packages = [ "unattended-upgrades" ];
+    supportedPlatforms.security-updates = platforms.ubuntu;
+    systemPackages = [ "unattended-upgrades" ];
     systemd.system.units = [
       "apt-daily.timer"
       "apt-daily-upgrade.timer"
@@ -18,7 +23,7 @@
       fi
     '';
 
-    postApt = ''
+    apt.afterInstall = ''
       settings=$(apt-config dump) || fail 'Cannot read the APT settings.'
       origins='Unattended-Upgrade::(Allowed-Origins|Origins-Pattern).*security'
       grep --quiet --extended-regexp "$origins" <<<"$settings" \
