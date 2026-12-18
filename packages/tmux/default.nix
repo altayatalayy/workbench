@@ -48,7 +48,7 @@ let
 
   dotfiles = fragments.compose {
     name = "tmux";
-    settings = config.tmux;
+    settings = config.programs.tmux;
     entry = "tmux.conf";
     defaults = [
       ./dotfiles/.config/tmux/general.conf
@@ -69,10 +69,10 @@ let
   };
 in
 {
-  options.tmux = dotfiles.options;
+  options.programs.tmux = dotfiles.options;
 
-  config = lib.mkIf config.programs.tmux {
-    programs.zsh = true;
+  config = lib.mkIf config.programs.tmux.enable {
+    programs.zsh.enable = true;
 
     packages = [
       tmux

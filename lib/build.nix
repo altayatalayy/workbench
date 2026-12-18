@@ -38,7 +38,7 @@ let
     else if sorted ? cycle then
       throw "Workbench hook cycle: ${lib.concatStringsSep " -> " sorted.cycle}"
     else
-      builtins.deepSeq [ config.projects references ] sorted.result;
+      builtins.deepSeq [ config.directories references ] sorted.result;
 
   dotfiles = lib.filterAttrs (_: path: path != null) config.dotfiles;
   writeList = name: entries: pkgs.writeText name (lib.concatLines (map (item: "${item}") entries));
@@ -50,7 +50,7 @@ let
       }
     );
     "share/workbench/order" = writeList "order" order;
-    "share/workbench/directories" = writeList "directories" (builtins.attrNames config.projects);
+    "share/workbench/directories" = writeList "directories" config.directories;
     "share/workbench/dotfiles" = writeList "dotfiles" (lib.attrValues dotfiles);
   };
 

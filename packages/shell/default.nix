@@ -8,7 +8,7 @@
 let
   dotfiles = fragments.compose {
     name = "shell";
-    settings = config.shell;
+    settings = config.programs.shell;
     entry = "env.sh";
     defaults = [
       ./dotfiles/.config/shell/defaults.sh
@@ -25,9 +25,9 @@ let
   };
 in
 {
-  options.shell = dotfiles.options;
+  options.programs.shell = dotfiles.options;
 
-  config = lib.mkIf config.programs.shell {
+  config = lib.mkIf config.programs.shell.enable {
     packages = with pkgs; [
       curl
       xz

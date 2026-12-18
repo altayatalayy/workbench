@@ -40,7 +40,7 @@ let
   };
 in
 {
-  config = lib.mkIf config.programs.neovim {
+  config = lib.mkIf config.programs.neovim.enable {
     packages = [
       neovim
     ];

@@ -19,19 +19,18 @@
           framework.profiles.developer
           framework.profiles.desktop
           {
-            git.extraConfig = [ "user.config" ];
-            zsh.disabledConfig = [ "prompt.zsh" ];
-            zsh.extraConfig = [ "personal.zsh" ];
-            shell.extraConfig = [ "personal.sh" ];
-            tmux.extraConfig = [ "personal.conf" ];
-            alacritty.extraConfig = [ "personal.toml" ];
+            programs.git.extraConfig = [ "user.config" ];
+            programs.zsh.disabledConfig = [ "prompt.zsh" ];
+            programs.zsh.extraConfig = [ "personal.zsh" ];
+            programs.shell.extraConfig = [ "personal.sh" ];
+            programs.tmux.extraConfig = [ "personal.conf" ];
+            programs.alacritty.extraConfig = [ "personal.toml" ];
 
-            projects = {
-              "client projects".direnv.trust = true;
-              "client projects".git.config = "company.config";
-              "client projects/team".git.config = "team.config";
-              sandbox = { };
-            };
+            programs.direnv.trustedDirectories = [ "client projects" ];
+            directories = [
+              "client projects/team"
+              "sandbox"
+            ];
           }
         ];
       };

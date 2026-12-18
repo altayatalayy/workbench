@@ -18,21 +18,21 @@ let
       profiles.infrastructure
       profiles.minimal
       {
-        programs.utilities = false;
+        programs.utilities.enable = false;
         dotfiles.git = ./fixtures;
         dotfiles.zsh = null;
-        projects = {
-          "client projects".git.profile = "work";
-          "client projects/home".git.profile = "personal";
+        programs.github.profiles = {
+          "client projects" = "work";
+          "client projects/home" = "personal";
         };
-        git.github.secrets = {
+        programs.github.secrets = {
           inherit work;
           personal = {
             account = "private";
             id = "11111111-1111-1111-1111-111111111111";
           };
         };
-        netbird.secrets.default = work // {
+        programs.netbird.secrets.default = work // {
           id = "22222222-2222-2222-2222-222222222222";
         };
         hooks.client = {
@@ -48,15 +48,14 @@ let
   invalidZsh =
     settings:
     let
-      evaluated = profile { zsh = settings; };
+      evaluated = profile { programs.zsh = settings; };
     in
-    !(builtins.tryEval (builtins.deepSeq evaluated.config.zsh true)).success;
+    !(builtins.tryEval (builtins.deepSeq evaluated.config.programs.zsh true)).success;
 
   invalidPath =
     path:
     rejected {
-      programs.git = true;
-      projects.${path} = { };
+      directories = [ path ];
     };
   hook = after: {
     script = ./fixtures/client.sh;
@@ -65,18 +64,18 @@ let
   inherit (pkgs.stdenv.hostPlatform) system;
   fallback = profile {
     imports = [ profiles.infrastructure ];
-    git.github.secrets.default = work;
+    programs.github.secrets.default = work;
   };
 in
 assert (profile framework.modules.codex).order == [ "codex" ];
 assert
   (profile {
-    programs.tmux = true;
+    programs.tmux.enable = true;
     dotfiles.tmux = null;
   }).order == [ ];
-assert desktop.config.programs.recall;
-assert rejected { projects.work.direnv.trust = true; };
-assert rejected { projects.work.git.profile = "unknown"; };
+assert desktop.config.programs.recall.enable;
+assert builtins.elem "client projects" custom.config.directories;
+assert rejected { programs.github.profiles.work = "unknown"; };
 assert minimal.order == [ ];
 assert
   minimal.config.ubuntu == {
@@ -89,15 +88,15 @@ assert builtins.elem "docker-ce" developer.config.ubuntu.packages;
 assert desktop.config.ubuntu.packages == [ "gjs" ];
 assert infrastructure.config.ubuntu.netbirdKey != null;
 assert infrastructure.config.ubuntu.packages == [ "netbird" ];
-assert minimal.config.programs.zsh && !minimal.config.programs.docker;
-assert developer.config.programs.docker && developer.dotfiles ? neovim;
-assert !developer.config.programs.netbird;
-assert desktop.dotfiles ? alacritty && !desktop.config.programs.docker;
-assert infrastructure.config.programs.bws && infrastructure.order == [ ];
+assert minimal.config.programs.zsh.enable && !minimal.config.programs.docker.enable;
+assert developer.config.programs.docker.enable && developer.dotfiles ? neovim;
+assert !developer.config.programs.netbird.enable;
+assert desktop.dotfiles ? alacritty && !desktop.config.programs.docker.enable;
+assert infrastructure.config.programs.bws.enable && infrastructure.order == [ ];
 assert !(infrastructure.outputs.apps.${system} ? secret);
 assert fallback.order == [ "bws" ];
 assert custom.dotfiles.git == ./fixtures && !(custom.dotfiles ? zsh);
-assert !custom.config.programs.utilities;
+assert !custom.config.programs.utilities.enable;
 assert
   custom.order == [
     "bws"
@@ -110,16 +109,16 @@ assert rejected {
   hooks.b = hook [ "a" ];
 };
 assert rejected {
-  programs.github = true;
-  git.github.secrets.default = work;
+  programs.github.enable = true;
+  programs.github.secrets.default = work;
 };
 assert rejected {
   imports = [ profiles.infrastructure ];
-  git.github.secrets.default.id = id;
+  programs.github.secrets.default.id = id;
 };
 assert rejected {
   imports = [ profiles.infrastructure ];
-  git.github.secrets.default = work // {
+  programs.github.secrets.default = work // {
     id = "plain-text";
   };
 };
@@ -130,13 +129,8 @@ assert invalidPath "/absolute";
 assert invalidPath "../escape";
 assert invalidPath "work/*";
 assert rejected {
-  programs.git = true;
-  projects.work.git.config = "../outside";
-};
-assert rejected { projects.work.git.config = "work.config"; };
-assert rejected {
-  programs.netbird = true;
-  netbird.secrets.default = work;
+  programs.netbird.enable = true;
+  programs.netbird.secrets.default = work;
 };
 pkgs.runCommand "workbench-module-test"
   {

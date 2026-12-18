@@ -1,7 +1,7 @@
 { pkgs, ... }:
 {
   packages = [ pkgs.fd ];
-  git.extraConfig = [ "user.config" ];
+  programs.git.extraConfig = [ "user.config" ];
 
   # Optional Bitwarden Secrets Manager setup
   # Give each machine account read access to its secrets. Use the secret UUIDs below.
@@ -9,11 +9,11 @@
   # To replace a token, run nix run .#secret -- provision work
   # Keep all token values out of Nix and Git.
 
-  # projects = {
-  #   "projects/work".git.profile = "work";
-  #   "projects/personal".git.profile = "personal";
+  # programs.github.profiles = {
+  #   "projects/work" = "work";
+  #   "projects/personal" = "personal";
   # };
-  # git.github.secrets = {
+  # programs.github.secrets = {
   #   work = {
   #     account = "work";
   #     id = "11111111-1111-1111-1111-111111111111";
@@ -24,7 +24,7 @@
   #   };
   # };
 
-  # netbird.secrets.default = {
+  # programs.netbird.secrets.default = {
   #   account = "work";
   #   id = "33333333-3333-3333-3333-333333333333";
   # };

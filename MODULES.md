@@ -20,16 +20,14 @@ In `user.nix`, set individual programs, project directories and configuration fi
 { pkgs, ... }:
 {
   packages = [ pkgs.fd ];
-  programs.copilot = false;
+  programs.copilot.enable = false;
 
-  zsh.disabledConfig = [ "prompt.zsh" ];
-  zsh.extraConfig = [ "personal.zsh" ];
-  git.extraConfig = [ "user.config" ];
+  programs.zsh.disabledConfig = [ "prompt.zsh" ];
+  programs.zsh.extraConfig = [ "personal.zsh" ];
+  programs.git.extraConfig = [ "user.config" ];
 
-  projects."projects/work" = {
-    git.config = "work.config";
-    direnv.trust = true;
-  };
+  directories = [ "documents" ];
+  programs.direnv.trustedDirectories = [ "projects/work" ];
 }
 ```
 
@@ -39,11 +37,19 @@ In `user.nix`, set individual programs, project directories and configuration fi
   `overrides/.config/<program>/`, for example `overrides/.config/zsh/personal.zsh`.
 - Replace any file by mirroring its path under `overrides/`. Set `dotfiles.tmux = null;`
   to skip the whole tmux group and TPM setup.
-- Project paths are relative to home. Install and update create them. Uninstall keeps them.
-  Git loads `work.config` after `user.config` through the generated `projects.config`.
-  See the [infra template](templates/infra/user.nix) for `git.profile` and BWS.
+- Directory paths are relative to home. GitHub profiles and direnv trust also create their
+  directories on install and update. Uninstall keeps them.
 
-**Trust is off by default.** Enabling `direnv.trust` lets any current or future `.envrc` in
+For per-directory Git settings, add native includes to `overrides/.config/git/user.config`
+and place `work.config` beside it. GitHub CLI selects credentials independently through
+`programs.github.profiles` in the [infra template](templates/infra/user.nix).
+
+```gitconfig
+[includeIf "gitdir:~/projects/work/"]
+    path = work.config
+```
+
+**Trust is off by default.** Adding a trusted directory lets any current or future `.envrc` in
 that directory or its subdirectories run without approval, including changes from collaborators.
 
 ## Authentication
@@ -55,9 +61,9 @@ Workbench checks access to every configured secret for that account before savin
 It ignores `BWS_ACCESS_TOKEN` because the variable does not identify an account.
 
 - GitHub CLI prefers `GH_TOKEN` or `GITHUB_TOKEN`, then the most specific directory profile in
-  `git.github.secrets`, then `default`, then native login. A failed lookup stops the command.
+  `programs.github.secrets`, then `default`, then native login. A failed lookup stops the command.
   Use `gh auth login` to manage native credentials.
-- NetBird uses `netbird.secrets.default` only during install. Otherwise run `sudo netbird up`.
+- NetBird uses `programs.netbird.secrets.default` at install. Otherwise run `sudo netbird up`.
 - Without secrets, Workbench skips provisioning and installs the original tools.
 
 ## Custom modules

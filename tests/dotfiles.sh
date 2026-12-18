@@ -25,6 +25,7 @@ run_test() {
         cp --recursive --dereference "$group" "$packages/" || fail "Cannot copy $group."
     done
     chmod --recursive u+w "$packages" || fail 'Cannot make the test packages writable.'
+    source lifecycle/directories.sh || exit 1
     source lifecycle/dotfiles.sh || exit 1
 
     read_modules
@@ -41,7 +42,7 @@ read_modules() {
 test_all_conflicts_are_reported() {
     local report conflict
     directories=(blocked/sub .zshenv/child)
-    touch "$HOME/blocked" "$config/git/projects.config" || fail 'Cannot create project conflicts.'
+    touch "$HOME/blocked" || fail 'Cannot create project conflicts.'
     echo original >"$config/git/config" || fail 'Cannot create the original Git config.'
     echo local >"$HOME/.zshenv" || fail 'Cannot create the original Zsh config.'
     mkdir "$config/nvim" || fail 'Cannot create the Neovim directory.'
@@ -52,8 +53,7 @@ test_all_conflicts_are_reported() {
         fail 'Validation accepted existing configurations.'
     fi
 
-    for conflict in .config/git/config .config/nvim/init.lua .zshenv blocked/sub .zshenv/child \
-        projects.config; do
+    for conflict in .config/git/config .config/nvim/init.lua .zshenv blocked/sub .zshenv/child; do
         [[ $report == *"$conflict"* ]] || fail "Missing conflict for $conflict in $report"
     done
     [[ $(<"$config/git/config") == original ]] || fail 'Validation changed the Git config.'
@@ -184,7 +184,7 @@ test_duplicate_modules() {
     expect_failure 'Duplicate target .zshenv' check_configs
 }
 
-test_project_mappings() {
+test_user_git_config() {
     local git_dir="$repo/overrides/.config/git" clients="$HOME/client projects" directory name
     ln --symbolic "$bundle" "$state/profile" || fail 'Cannot set the active profile.'
     mkdir --parents "$git_dir" || fail 'Cannot prepare user dotfiles.'
@@ -192,6 +192,13 @@ test_project_mappings() {
         printf '[user]\n    name = %s\n' "$name" >"$git_dir/$name.config" \
             || fail "Cannot set $name."
     done
+
+    cat >>"$git_dir/user.config" <<'EOF' || exit 1
+[includeIf "gitdir:~/client projects/"]
+    path = company.config
+[includeIf "gitdir:~/client projects/team/"]
+    path = team.config
+EOF
 
     read_configs "$bundle/share/workbench"
     check_configs
@@ -211,7 +218,7 @@ test_project_mappings() {
 
     configs=()
     remove_stale_links
-    [[ ! -L $config/git/projects.config && -d $clients/.git ]] || fail 'Incorrect project cleanup.'
+    [[ ! -L $config/git/user.config && -d $clients/.git ]] || fail 'Incorrect project cleanup.'
 }
 
 test_entry_files() {
@@ -263,7 +270,7 @@ test_direnv_trust() (
 
 run_test test_direnv_trust
 run_test test_entry_files
-run_test test_project_mappings
+run_test test_user_git_config
 run_test test_overrides
 run_test test_override_conflicts
 run_test test_duplicate_modules

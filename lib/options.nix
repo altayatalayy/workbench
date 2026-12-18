@@ -39,7 +39,9 @@ let
 in
 {
   options = {
-    programs = lib.genAttrs names (name: lib.mkEnableOption name);
+    programs = lib.genAttrs names (name: {
+      enable = lib.mkEnableOption name;
+    });
     packages = mkOption {
       type = types.listOf types.package;
       default = [ ];
@@ -51,16 +53,13 @@ in
       description = "Stow directory or executable renderer. Set a group to null to omit it.";
     };
 
-    projects = mkOption {
-      type = types.attrsOf (types.submodule { });
-      default = { };
-      apply = lib.mapAttrs (
-        directory: entry:
-        if lib.all validPart (lib.splitString "/" directory) then
-          entry
-        else
-          throw "Invalid home-relative project directory: ${directory}"
+    directories = mkOption {
+      type = types.listOf (
+        types.addCheck types.str (directory: lib.all validPart (lib.splitString "/" directory))
       );
+      default = [ ];
+      apply = lib.unique;
+      description = "Home-relative directories to create and preserve on uninstall.";
     };
 
     errors = mkOption {

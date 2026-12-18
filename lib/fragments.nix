@@ -14,8 +14,6 @@ let
   filename = types.strMatching "[a-zA-Z0-9_][-a-zA-Z0-9_.]*";
 in
 {
-  inherit filename;
-
   compose =
     {
       name,

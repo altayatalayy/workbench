@@ -13,10 +13,10 @@ in
   config = lib.mkMerge [
     {
       errors = lib.optional (
-        needsToken && !config.programs.bws
-      ) "Enable programs.bws for BWS authentication.";
+        needsToken && !config.programs.bws.enable
+      ) "Enable programs.bws.enable for BWS authentication.";
     }
-    (lib.mkIf config.programs.bws {
+    (lib.mkIf config.programs.bws.enable {
       packages = [
         pkgs.bitwarden-cli
         pkgs.libsecret

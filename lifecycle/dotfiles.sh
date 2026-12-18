@@ -3,7 +3,6 @@
 
 stow_dir="$state/stow"
 configs=()
-directories=()
 
 check_checkout() {
     local checkout
@@ -15,7 +14,7 @@ check_checkout() {
 read_configs() {
     : "${tmp:?}"
     local manifest=$1 path package generated
-    mapfile -t directories <"$manifest/directories" || fail 'Cannot read project directories.'
+    read_directories "$manifest"
 
     local -a sources
     mapfile -t sources <"$manifest/dotfiles" || fail 'Cannot read the dotfile groups.'
@@ -121,7 +120,7 @@ check_configs() {
     done <"$tmp/links" || fail 'Cannot check dotfile targets.'
 
     # A file cannot override a directory, even when both are new.
-    local directory path
+    local path
     for relative in "${!owners[@]}"; do
         path=$relative
         while [[ $path == */* ]]; do
@@ -134,19 +133,7 @@ check_configs() {
         done
     done
 
-    for directory in "${directories[@]}"; do
-        path=$directory
-        while [[ -n $path ]]; do
-            if [[ -n ${owners[$path]} || -L $HOME/$path ||
-                (-e $HOME/$path && ! -d $HOME/$path) ]]; then
-                printf 'Project %s conflicts with %s.\n' "$directory" "$HOME/$path" >&2
-                conflicts=1
-                break
-            fi
-            [[ $path == */* ]] || break
-            path=${path%/*}
-        done
-    done
+    check_directories || conflicts=1
 
     for package in "${configs[@]}"; do
         if ! report=$(stow_package "$package" --simulate 2>&1); then
@@ -162,10 +149,7 @@ link_configs() {
     mkdir --parents "$HOME/.config" || fail 'Cannot create the configuration directory.'
     remove_stale_links
 
-    local directory
-    for directory in "${directories[@]}"; do
-        mkdir --parents "$HOME/$directory" || fail "Cannot create $HOME/$directory."
-    done
+    create_directories
 
     mv "$tmp/links" "$state/links.pending" || fail 'Cannot record pending dotfiles.'
 

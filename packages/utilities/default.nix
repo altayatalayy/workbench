@@ -5,7 +5,7 @@
   ...
 }:
 {
-  config = lib.mkIf config.programs.utilities {
+  config = lib.mkIf config.programs.utilities.enable {
     packages = with pkgs; [
       wget
       unzip

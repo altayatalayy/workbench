@@ -19,7 +19,7 @@ let
 
   modules = lib.genAttrs names (name: {
     _file = "workbench/${name}";
-    programs.${name} = lib.mkDefault true;
+    programs.${name}.enable = lib.mkDefault true;
   });
 
   evaluate =

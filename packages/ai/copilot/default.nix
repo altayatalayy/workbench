@@ -5,7 +5,7 @@
   ...
 }:
 {
-  config.hooks.copilot = lib.mkIf config.programs.copilot (
+  config.hooks.copilot = lib.mkIf config.programs.copilot.enable (
     import ../common.nix {
       inherit pkgs;
       script = ./lifecycle.sh;

@@ -20,6 +20,7 @@ let
         action=${action}
         ${builtins.readFile ./common.sh}
         ${builtins.readFile ./workbench.sh}
+        ${builtins.readFile ./directories.sh}
         ${builtins.readFile ./dotfiles.sh}
         ${builtins.readFile ./hooks.sh}
 

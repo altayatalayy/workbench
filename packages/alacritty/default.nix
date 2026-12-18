@@ -8,7 +8,7 @@
 let
   dotfiles = fragments.compose {
     name = "alacritty";
-    settings = config.alacritty;
+    settings = config.programs.alacritty;
     entry = "alacritty.toml";
     defaults = [
       ./dotfiles/.config/alacritty/rose-pine.toml
@@ -22,12 +22,12 @@ let
   };
 in
 {
-  options.alacritty = dotfiles.options;
+  options.programs.alacritty = dotfiles.options;
 
-  config = lib.mkIf config.programs.alacritty {
-    programs.zsh = true;
-    programs.recall = true;
-    programs.fonts = true;
+  config = lib.mkIf config.programs.alacritty.enable {
+    programs.zsh.enable = true;
+    programs.recall.enable = true;
+    programs.fonts.enable = true;
 
     packages = with pkgs; [
       alacritty

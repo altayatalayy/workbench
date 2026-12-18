@@ -6,42 +6,34 @@
   ...
 }:
 let
-  profiles = config.git.github.secrets;
-  checkProfile =
-    project:
-    let
-      name = project.git.profile;
-    in
-    lib.optional (name != null && !(profiles ? ${name})) "Unknown GitHub profile ${name}.";
+  inherit (config.programs.github) enable profiles;
+  tokens = config.programs.github.secrets;
 in
 {
-  options.git.github.secrets = secrets.option;
-  options.projects = lib.mkOption {
-    type = lib.types.attrsOf (
-      lib.types.submodule {
-        options.git.profile = lib.mkOption {
-          type = lib.types.nullOr (lib.types.strMatching "[a-zA-Z][a-zA-Z0-9_-]*");
-          default = null;
-        };
-      }
-    );
+  options.programs.github = {
+    secrets = secrets.option;
+    profiles = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = { };
+    };
   };
 
   config = lib.mkMerge [
     {
       errors =
-        lib.optional (
-          profiles != { } && !config.programs.github
-        ) "Enable programs.github for GitHub authentication."
-        ++ lib.concatMap checkProfile (lib.attrValues config.projects);
+        lib.optional (tokens != { } && !enable) "Enable GitHub for authentication."
+        ++ lib.concatMap (name: lib.optional (!(tokens ? ${name})) "Unknown profile ${name}.") (
+          lib.attrValues profiles
+        );
     }
-    (lib.mkIf config.programs.github (
+    (lib.mkIf enable (
       {
-        programs.git = true;
+        directories = builtins.attrNames profiles;
+        programs.git.enable = true;
       }
       // secrets.withSecrets {
         package = pkgs.gh;
-        inherit profiles;
+        profiles = tokens;
         variable = "GH_TOKEN";
         skip = ''
           [[ -n $GH_TOKEN || -n $GITHUB_TOKEN ]] && exec "$program" "$@"
@@ -50,9 +42,8 @@ in
               auth) [[ $2 == git-credential ]] || exec "$program" "$@" ;;
           esac
         '';
-        select = import ../git/profile.nix {
-          inherit lib;
-          inherit (config) projects;
+        select = import ./profile.nix {
+          inherit lib profiles;
         };
       }
     ))

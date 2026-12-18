@@ -5,7 +5,7 @@
   ...
 }:
 {
-  config = lib.mkIf config.programs.docker {
+  config = lib.mkIf config.programs.docker.enable {
     ubuntu.packages = [
       "docker-ce"
       "docker-ce-cli"

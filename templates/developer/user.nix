@@ -1,5 +1,5 @@
 { pkgs, ... }:
 {
   packages = [ pkgs.fd ];
-  git.extraConfig = [ "user.config" ];
+  programs.git.extraConfig = [ "user.config" ];
 }

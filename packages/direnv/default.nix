@@ -5,8 +5,7 @@
   ...
 }:
 let
-  trusted = lib.filterAttrs (_: project: project.direnv.trust) config.projects;
-  directories = builtins.toJSON (builtins.attrNames trusted);
+  trusted = lib.unique config.programs.direnv.trustedDirectories;
 
   # direnv cleans ~/ paths and loses the trailing slash that excludes sibling prefixes.
   render = pkgs.writeShellScript "direnv-dotfiles" ''
@@ -15,30 +14,22 @@ let
     cp ${./dotfiles/.config/direnv/direnvrc} "$target/direnvrc" || exit 1
     ${lib.getExe pkgs.jq} --raw-output '
       map(env.HOME + "/" + . + "/") | "[whitelist]\nprefix = \(.)"
-    ' <<<${lib.escapeShellArg directories} >"$target/direnv.toml"
+    ' <<<${lib.escapeShellArg (builtins.toJSON trusted)} >"$target/direnv.toml"
   '';
 in
 {
-  options.projects = lib.mkOption {
-    type = lib.types.attrsOf (
-      lib.types.submodule {
-        options.direnv.trust = lib.mkEnableOption "automatic .envrc execution under this directory";
-      }
-    );
+  options.programs.direnv.trustedDirectories = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    default = [ ];
   };
 
-  config = {
-    errors = lib.optional (
-      trusted != { } && !config.programs.direnv
-    ) "Enable programs.direnv to trust project directories.";
-
-    programs.shell = lib.mkIf config.programs.direnv true;
-    packages = lib.mkIf config.programs.direnv [
+  config = lib.mkIf config.programs.direnv.enable {
+    directories = trusted;
+    programs.shell.enable = true;
+    packages = [
       pkgs.direnv
       pkgs.nix-direnv
     ];
-    dotfiles.direnv = lib.mkIf config.programs.direnv (
-      lib.mkDefault (if trusted == { } then ./dotfiles else render)
-    );
+    dotfiles.direnv = lib.mkDefault (if trusted == [ ] then ./dotfiles else render);
   };
 }

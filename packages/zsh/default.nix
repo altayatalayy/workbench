@@ -8,7 +8,7 @@
 let
   dotfiles = fragments.compose {
     name = "zsh";
-    settings = config.zsh;
+    settings = config.programs.zsh;
     entry = ".zshrc";
     defaults = [
       ./dotfiles/.config/zsh/history.zsh
@@ -30,10 +30,10 @@ let
   };
 in
 {
-  options.zsh = dotfiles.options;
+  options.programs.zsh = dotfiles.options;
 
-  config = lib.mkIf config.programs.zsh {
-    programs.shell = true;
+  config = lib.mkIf config.programs.zsh.enable {
+    programs.shell.enable = true;
 
     packages = with pkgs; [
       zsh
