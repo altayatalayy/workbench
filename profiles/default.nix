@@ -25,7 +25,7 @@ with modules;
     ({ lib, ... }: { programs.chromium.defaultBrowser = lib.mkDefault true; })
   ];
 
-  infrastructure.imports = [
+  integrations.imports = [
     shell
     git
     bws

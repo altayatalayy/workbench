@@ -5,7 +5,7 @@ let
   minimal = profile profiles.minimal;
   developer = profile profiles.developer;
   desktop = profile profiles.desktop;
-  infrastructure = profile profiles.infrastructure;
+  integrations = profile profiles.integrations;
   id = "12345678-1234-1234-1234-123456789abc";
 
   work.bws = {
@@ -15,7 +15,7 @@ let
 
   custom = evaluate {
     modules = [
-      profiles.infrastructure
+      profiles.integrations
       profiles.minimal
       {
         programs.utilities.enable = false;
@@ -65,7 +65,7 @@ let
   };
   inherit (pkgs.stdenv.hostPlatform) system;
   fallback = profile {
-    imports = [ profiles.infrastructure ];
+    imports = [ profiles.integrations ];
     programs.github.secrets.default = work;
   };
 in
@@ -98,14 +98,14 @@ assert
     }).config.hooks
       ? chromium
   );
-assert infrastructure.config.ubuntu.netbirdKey != null;
-assert infrastructure.config.ubuntu.packages == [ "netbird" ];
+assert integrations.config.ubuntu.netbirdKey != null;
+assert integrations.config.ubuntu.packages == [ "netbird" ];
 assert minimal.config.programs.zsh.enable && !minimal.config.programs.docker.enable;
 assert developer.config.programs.docker.enable && developer.dotfiles ? neovim;
 assert !developer.config.programs.netbird.enable;
 assert desktop.dotfiles ? alacritty && !desktop.config.programs.docker.enable;
-assert infrastructure.config.programs.bws.enable && infrastructure.order == [ ];
-assert !(infrastructure.outputs.apps.${system} ? secret);
+assert integrations.config.programs.bws.enable && integrations.order == [ ];
+assert !(integrations.outputs.apps.${system} ? secret);
 assert fallback.order == [ "secret-bws" ];
 assert custom.dotfiles.git == ./fixtures && !(custom.dotfiles ? zsh);
 assert !custom.config.programs.utilities.enable;
@@ -127,17 +127,17 @@ assert rejected {
   programs.github.secrets.default = work;
 };
 assert rejected {
-  imports = [ profiles.infrastructure ];
+  imports = [ profiles.integrations ];
   programs.github.secrets.default.id = id;
 };
 assert rejected {
-  imports = [ profiles.infrastructure ];
+  imports = [ profiles.integrations ];
   programs.github.secrets.default.bws = work.bws // {
     id = "plain-text";
   };
 };
 assert rejected {
-  imports = [ profiles.infrastructure ];
+  imports = [ profiles.integrations ];
   programs.github.secrets.default = work // {
     keyring = "ambiguous";
   };

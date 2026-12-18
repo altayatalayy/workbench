@@ -81,12 +81,12 @@ init_repository() (
 )
 
 main() {
-    local usage='Usage: bootstrap.sh {desktop|developer|infra} DESTINATION'
+    local usage='Usage: bootstrap.sh {desktop|developer|integrations} DESTINATION'
     local destination parent
 
     [[ $# == 2 && -n $2 ]] || fail "$usage"
     case $1 in
-        desktop | developer | infra) ;;
+        desktop | developer | integrations) ;;
         *) fail "$usage" ;;
     esac
 

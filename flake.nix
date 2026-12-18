@@ -43,9 +43,9 @@
           path = ./templates/developer;
           description = "Development tools with Neovim, tmux and Docker";
         };
-        infra = {
-          path = ./templates/infra;
-          description = "Infrastructure tools with BWS, GitHub CLI and NetBird";
+        integrations = {
+          path = ./templates/integrations;
+          description = "Secrets, GitHub and private network access";
         };
       };
 

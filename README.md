@@ -15,7 +15,7 @@ Run as a regular user with sudo and curl.
 | --- | --- |
 | `developer` | Terminal-based development and containers |
 | `desktop` | The developer setup plus desktop apps and integrations |
-| `infra` | Managing infrastructure, secrets and network access |
+| `integrations` | Managing secrets, GitHub and private network access |
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/altayatalayy/workbench/main/bootstrap.sh \

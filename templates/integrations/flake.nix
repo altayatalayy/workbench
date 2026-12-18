@@ -6,7 +6,7 @@
     workbench.lib.mkWorkbench {
       modules = [
         workbench.profiles.minimal
-        workbench.profiles.infrastructure
+        workbench.profiles.integrations
         ./user.nix
       ];
     };

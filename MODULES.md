@@ -42,7 +42,7 @@ In `user.nix`, set individual programs, project directories and configuration fi
 
 For per-directory Git settings, add native includes to `overrides/.config/git/user.config`
 and place `work.config` beside it. GitHub CLI selects credentials independently through
-`programs.github.profiles` in the [infra template](templates/infra/user.nix).
+`programs.github.profiles` in the [integrations template](templates/integrations/user.nix).
 
 ```gitconfig
 [includeIf "gitdir:~/projects/work/"]
@@ -54,11 +54,11 @@ that directory or its subdirectories run without approval, including changes fro
 
 ## Authentication
 
-Use one provider per secret. See the [infra example](templates/infra/user.nix).
+Use one provider per secret. See the [integrations example](templates/integrations/user.nix).
 
 - `keyring` stores a named value in the desktop Secret Service keyring.
 - `bws` reads a UUID at runtime using a named account. Enable `programs.bws.enable` or use
-  the infrastructure profile. Workbench validates each account token against its configured
+  the integrations profile. Workbench validates each account token against its configured
   secrets before storing it in the keyring. It ignores ambient `BWS_ACCESS_TOKEN`.
 
 Unlock the keyring before install or update. Enter missing values at the hidden prompts.
