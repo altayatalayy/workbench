@@ -26,15 +26,6 @@ install_missing() {
     fi
 }
 
-prepare_bootstrap() {
-    local packages=(ca-certificates)
-    command -v curl >/dev/null || packages+=(curl)
-    command -v xz >/dev/null || packages+=(xz-utils)
-
-    install_missing "${packages[@]}"
-    require_tools curl xz
-}
-
 check_repo() {
     local name=$1 signing_key=$2
     local key="/etc/apt/keyrings/$name.asc" repo="${release:?}/$name.sources"

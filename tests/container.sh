@@ -26,6 +26,7 @@ docker run --rm --network="$network" --user=1000:1000 --cap-drop=ALL \
     --volume /nix/store:/nix/store:ro \
     --volume "$PWD/flake.nix:/repo/flake.nix:ro" \
     --volume "$PWD/bootstrap.sh:/repo/bootstrap.sh:ro" \
+    --volume "$PWD/templates:/repo/templates:ro" \
     --volume "$PWD/platforms:/repo/platforms:ro" \
     --volume "$PWD/lifecycle:/repo/lifecycle:ro" \
     --volume "$PWD/tests:/repo/tests:ro" \

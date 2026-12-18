@@ -66,37 +66,31 @@ expect_entries() {
 
 test_bootstrap() {
     local config="$HOME/.config/nix/nix.conf" first
+    local destination="$HOME/personal/my dotfiles"
+    local git="$bundle/bin/git"
 
-    XDG_CONFIG_HOME="$HOME/ignored" expect_failure 'Check that Nix reads' bash bootstrap.sh
-    bash bootstrap.sh || fail 'Cannot enable flakes for an existing Nix installation.'
+    expect_failure 'Usage:' bash bootstrap.sh desktop
+    expect_failure 'Usage:' bash bootstrap.sh invalid "$destination"
+    XDG_CONFIG_HOME="$HOME/ignored" expect_failure 'Check that Nix reads' \
+        bash bootstrap.sh desktop "$destination"
+
+    FAIL_INIT=1 expect_failure 'Cannot initialize the desktop template' \
+        bash bootstrap.sh desktop "$destination"
+    [[ ! -e $destination ]] || fail 'Published an incomplete template.'
     first=$(<"$config") || fail 'Missing Nix configuration.'
-    bash bootstrap.sh || fail 'Cannot repeat bootstrap.'
 
+    bash -s -- desktop "$destination" <bootstrap.sh || fail 'Cannot retry bootstrap from stdin.'
     [[ ! -e $HOME/host-log ]] || fail 'Bootstrap used sudo with Nix already installed.'
     [[ $(<"$config") == "$first" ]] || fail 'Repeated bootstrap changed the Nix configuration.'
+
+    [[ $("$git" -C "$destination" branch --show-current) == main ]] || fail 'Expected main.'
+    "$git" -C "$destination" ls-files --error-unmatch flake.nix user.nix \
+        overrides/.config/git/user.config || fail 'Missing staged template files.'
+
+    echo custom >"$destination/user.nix" || fail 'Cannot edit the generated configuration.'
+    expect_failure 'already exists' bash bootstrap.sh infra "$destination"
+    [[ $(<"$destination/user.nix") == custom ]] || fail 'Overwrote user settings.'
 }
-
-test_bootstrap_dependencies() (
-    source platforms/ubuntu/apt.sh || exit 1
-    local tools="$HOME/bootstrap" requested
-    mkdir "$tools" || fail 'Cannot prepare a bootstrap PATH.'
-
-    install_missing() {
-        requested="$*"
-        /usr/bin/ln --symbolic --force /bin/true "$tools/curl" || exit 1
-        /usr/bin/ln --symbolic --force /bin/true "$tools/xz" || exit 1
-    }
-
-    PATH="$tools" prepare_bootstrap
-    [[ $requested == 'ca-certificates curl xz-utils' ]] || fail 'Missing bootstrap dependencies.'
-
-    unlink "$tools/xz" || exit 1
-    PATH="$tools" prepare_bootstrap
-    [[ $requested == 'ca-certificates xz-utils' ]] || fail 'Requested an existing curl.'
-
-    PATH="$tools" prepare_bootstrap
-    [[ $requested == ca-certificates ]] || fail 'Requested existing bootstrap tools.'
-)
 
 test_docker_conflicts() {
     install tests/fixtures/dpkg-query.sh "$bin/dpkg-query" || fail 'Cannot simulate conflicts.'
@@ -216,7 +210,6 @@ test_uninstall() {
 
 prepare_home
 test_bootstrap
-test_bootstrap_dependencies || exit 1
 expect_failure 'before updating' "$update"
 test_docker_conflicts
 test_install_recovery

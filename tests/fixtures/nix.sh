@@ -11,6 +11,10 @@ case $1 in
         ;;
     store) [[ $2 == ping ]] ;;
     build)
+        if [[ $* == 'build --no-link --print-out-paths nixpkgs#gitMinimal' ]]; then
+            echo "${bundle:?}"
+            exit 0
+        fi
         if [[ $2 == .#default && $3 == --out-link && $5 == --print-out-paths ]]; then
             echo "$HOME/profile"
             exit 0
@@ -27,6 +31,11 @@ case $1 in
         echo 'profile wipe-history' >>"$HOME/actions"
         ;;
     flake)
+        if [[ $* == 'flake init --template github:altayatalayy/workbench#desktop' ]]; then
+            cp --recursive /repo/templates/desktop/. . || exit 1
+            [[ $FAIL_INIT != 1 ]] || exit 1
+            exit 0
+        fi
         [[ $2 == update ]] || exit 1
         echo 'flake update' >>"$HOME/actions"
         ;;
