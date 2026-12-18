@@ -2,7 +2,7 @@
   lib,
   names,
   platforms,
-  secrets,
+  secretOptions,
   ...
 }:
 let
@@ -17,18 +17,11 @@ let
         type = types.listOf types.package;
         default = [ ];
       };
-      runtimeEnv = mkOption {
-        type = types.attrsOf types.str;
-        default = { };
-      };
       after = mkOption {
         type = types.listOf identifier;
         default = [ ];
       };
-      secrets = mkOption {
-        type = types.attrsOf secrets.reference;
-        default = { };
-      };
+      profiles = secretOptions.defaultProfile;
     };
   };
 in
@@ -51,6 +44,9 @@ in
     directories = mkOption {
       type = types.listOf (
         types.addCheck types.str (directory: lib.all validPart (lib.splitString "/" directory))
+        // {
+          description = "home-relative directory";
+        }
       );
       default = [ ];
       apply = lib.unique;
@@ -59,18 +55,6 @@ in
 
     errors = mkOption {
       type = types.listOf types.str;
-      default = [ ];
-      internal = true;
-    };
-
-    secretProviders = mkOption {
-      type = types.attrsOf types.raw;
-      default = { };
-      internal = true;
-    };
-
-    runtimeSecrets = mkOption {
-      type = types.listOf secrets.reference;
       default = [ ];
       internal = true;
     };

@@ -66,7 +66,7 @@ in
         pkgs.diffutils
         pkgs.libcap
       ];
-      runtimeEnv = {
+      profiles.default.environment = {
         RECALL_HOTKEY = "${recall}/bin/recall-hotkey";
         RECALL_SETTINGS = "${./extension.js}";
       };

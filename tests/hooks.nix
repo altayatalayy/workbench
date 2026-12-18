@@ -25,5 +25,5 @@ in
   chromium = profile [ "chromium" ] { programs.chromium.defaultBrowser = true; };
   recall = profile [ "recall" ] { };
   neovim = profile [ "neovim" ] { };
-  tmux = profile [ "tmux" ] { hooks.tmux.runtimeEnv = lib.mkForce { }; };
+  tmux = profile [ "tmux" ] { hooks.tmux.profiles.default.environment = lib.mkForce { }; };
 }

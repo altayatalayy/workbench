@@ -2,13 +2,9 @@
   config,
   lib,
   pkgs,
-  secrets,
 }:
 let
-  hooks = import ../lifecycle/hook.nix {
-    inherit config pkgs;
-    auth = secrets;
-  };
+  hooks = import ../lifecycle/hook.nix { inherit config pkgs; };
   dotfiles = lib.filterAttrs (_: path: path != null) config.dotfiles;
   lifecycle = import ../lifecycle {
     inherit

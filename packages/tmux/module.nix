@@ -83,7 +83,7 @@ in
     hooks.tmux = lib.mkIf (config.dotfiles.tmux != null) {
       script = ./lifecycle.sh;
       runtimeInputs = [ tmux ] ++ tools;
-      runtimeEnv = {
+      profiles.default.environment = {
         PLUGIN_DIR = pluginDir;
         TPM = "${tpm}/share/tmux-plugins/tpm";
       };

@@ -20,10 +20,6 @@ let
     { modules }:
     let
       pkgs = inputs.nixpkgs.legacyPackages.${system};
-      secrets = import ./secrets.nix {
-        inherit pkgs lib;
-        providers = evaluated.config.secretProviders;
-      };
       evaluated = lib.evalModules {
         specialArgs = {
           inherit
@@ -31,7 +27,6 @@ let
             pkgs
             platforms
             names
-            secrets
             ;
           platform = platforms.releases.${evaluated.config.platform};
           fragments = import ./fragments.nix { inherit lib pkgs; };
@@ -39,6 +34,7 @@ let
         modules = [
           ./options.nix
           ../lifecycle/system
+          ../lifecycle/secrets
           { programs.security-updates.enable = lib.mkDefault true; }
         ]
         ++ packages
@@ -60,14 +56,7 @@ let
     else if unsupported != [ ] then
       throw "${config.platform} (${system}) excludes: ${lib.concatStringsSep ", " unsupported}"
     else
-      import ./build.nix {
-        inherit
-          config
-          lib
-          pkgs
-          secrets
-          ;
-      };
+      import ./build.nix { inherit config lib pkgs; };
 in
 {
   inherit modules;

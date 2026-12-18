@@ -14,7 +14,7 @@ let
   framework = base // {
     evaluate = base.evaluate pkgs.stdenv.hostPlatform.system;
   };
-  secrets = import ./secrets.nix { inherit framework; };
+  secrets = import ./secrets.nix { inherit framework pkgs; };
 
   run =
     name: files: attrs:
@@ -84,7 +84,8 @@ in
 
   secrets = run "secrets" lib.fileset.empty {
     nativeBuildInputs = [ pkgs.util-linux ];
-    githubId = secrets.id;
+    clientId = secrets.id;
+    inherit (secrets) setupId;
     bundle = secrets.custom.outputs.packages.default;
     fallback = secrets.fallback.outputs.packages.default;
     provision = secrets.custom.outputs.apps.secret.program;

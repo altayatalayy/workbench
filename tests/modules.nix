@@ -5,7 +5,7 @@
 }:
 let
   inherit (pkgs) lib;
-  inherit (secrets) work custom;
+  inherit (secrets) custom fromBws id;
   inherit (framework) profiles evaluate;
 
   profile = definition: evaluate { modules = [ definition ]; };
@@ -25,7 +25,8 @@ let
   position =
     name: lib.lists.findFirstIndex (hook: hook == name) (throw "Missing hook ${name}") custom.order;
 
-  rejected = module: !(builtins.tryEval (profile module).order).success;
+  # Instantiating the bundle builds every wrapper and hook, which checks each reference.
+  rejected = module: !(builtins.tryEval (profile module).outputs.packages.default.drvPath).success;
   invalidZsh =
     settings:
     let
@@ -55,13 +56,32 @@ let
     !(agent.dotfiles ? codex);
 
   noHook = name: module: !(builtins.hasAttr name (profile module).config.hooks);
+  wrapped = evaluated: lib.any (package: package.name == "gh") evaluated.config.packages;
 
-  invalidSecret =
-    secret:
-    rejected {
-      imports = [ profiles.integrations ];
-      programs.github.secrets.default = secret;
-    };
+  accounts = settings: {
+    imports = [
+      profiles.integrations
+      settings
+    ];
+    programs.bws.profiles.work.secrets.BWS_ACCESS_TOKEN.keyring.name = "bws-work";
+  };
+  githubToken = token: { programs.github.profiles.default.secrets.GH_TOKEN = token; };
+  workToken = { config, ... }: githubToken (fromBws config.programs.bws.profiles.work.ref id);
+  account = settings: (profile (accounts settings)).config.programs.github.profiles.default;
+  invalidToken = token: rejected (accounts (githubToken token));
+  invalidProfiles = settings: rejected (accounts settings);
+
+  replaced =
+    priority:
+    account (
+      { config, ... }:
+      {
+        imports = [ workToken ];
+        programs.bws.profiles.personal.secrets.BWS_ACCESS_TOKEN.keyring.name = "bws-personal";
+        programs.github.profiles.default.secrets.GH_TOKEN.bws.profile =
+          priority config.programs.bws.profiles.personal.ref;
+      }
+    );
 
   cases = {
     testUnsupportedPlatform = rejected { platform = "ubuntu-22.04"; };
@@ -99,11 +119,12 @@ let
     };
 
     testNoSecrets = !(integrations.outputs.apps ? secret) && !(integrations.config.hooks ? netbird);
-    testDefaultSecret = builtins.elem "secret-bws" secrets.fallback.order;
+    testDefaultSecret = builtins.elem "secrets" secrets.fallback.order;
     testProfileDirectory = builtins.elem "client projects" custom.config.directories;
     testProviderOrder =
-      position "secret-bws" < position "netbird" && position "secret-keyring" < position "client";
+      position "secrets" < position "netbird" && position "secrets" < position "client";
     testConsumerOrder = position "netbird" < position "client";
+    testReservedHook = rejected { hooks.secrets = hook [ ]; };
     testMissingHook = rejected {
       hooks.a = hook [ "missing" ];
     };
@@ -112,34 +133,128 @@ let
       hooks.b = hook [ "a" ];
     };
 
-    testUnknownProfile = rejected {
-      programs.github.profiles.work = "unknown";
+    testReference =
+      builtins.fromJSON (builtins.toJSON (account workToken).secrets.GH_TOKEN) == {
+        bws = {
+          profile.bws = "work";
+          inherit id;
+        };
+      };
+    testLiteralReference =
+      let
+        literal = account (githubToken (fromBws { bws = "work"; } id));
+      in
+      literal.secrets.GH_TOKEN.bws.profile.bws == "work";
+    testForcedReference = (replaced lib.mkForce).secrets.GH_TOKEN.bws.profile.bws == "personal";
+    testOverriddenReference =
+      (replaced (lib.mkOverride 80)).secrets.GH_TOKEN.bws.profile.bws == "personal";
+    testExtendedProfile =
+      (account (
+        { lib, ... }:
+        {
+          imports = [ workToken ];
+          config = lib.mkMerge [
+            { programs.github.profiles.default.environment.MODE = "base"; }
+            (lib.mkIf true {
+              programs.github.profiles.default.environment.GH_HOST = "github.example";
+            })
+          ];
+        }
+      )).environment == {
+        MODE = "base";
+        GH_HOST = "github.example";
+      };
+    testUnknownProfile = invalidToken (fromBws { bws = "absent"; } id);
+    testNakedProfile = invalidToken (fromBws "work" id);
+    testWrongOwner = invalidProfiles (
+      { config, ... }:
+      githubToken (fromBws config.programs.github.profiles.default.ref id)
+    );
+    testWholeProfile = invalidProfiles (
+      { config, ... }: githubToken (fromBws config.programs.bws.profiles.work id)
+    );
+    testExtraPayload = invalidProfiles (
+      { config, ... }:
+      githubToken (fromBws (config.programs.bws.profiles.work.ref // { github = "default"; }) id)
+    );
+    testRetargetedProfile = invalidProfiles {
+      programs.bws.profiles.personal = { };
+      programs.bws.profiles.work.ref = lib.mkForce { bws = "personal"; };
     };
-    testMissingBws = rejected {
-      programs.github.enable = true;
-      programs.github.secrets.default = work;
+    testConflictingReferences = invalidProfiles {
+      imports = [
+        (githubToken (fromBws { bws = "work"; } id))
+        (githubToken (fromBws { bws = "personal"; } id))
+      ];
+      programs.bws.profiles.personal.secrets.BWS_ACCESS_TOKEN.keyring.name = "bws-personal";
     };
-    testMissingProvider = invalidSecret {
-      inherit (secrets) id;
-    };
-    testInvalidId = invalidSecret {
-      bws = work.bws // {
-        id = "plain-text";
+    testHookProfileName = rejected {
+      hooks.a = hook [ ] // {
+        profiles.work = { };
       };
     };
-    testAmbiguousProvider = invalidSecret (work // { keyring = "ambiguous"; });
-    testUnsafeKey = invalidSecret {
-      keyring = "../unsafe";
+
+    testMissingToken = rejected {
+      imports = [ profiles.integrations ];
+      programs.bws.profiles.unused = { };
     };
+    testReadOnlyToken = invalidProfiles (
+      { config, ... }:
+      {
+        programs.bws.profiles.work.secrets.BWS_ACCESS_TOKEN = lib.mkForce (
+          fromBws config.programs.bws.profiles.work.ref id
+        );
+      }
+    );
+    testMissingProvider = invalidToken { inherit id; };
+    testInvalidId = invalidToken (fromBws { bws = "work"; } "plain-text");
+    testAmbiguousProvider = invalidToken (fromBws { bws = "work"; } id // { keyring.name = "a"; });
+    testUnsafeKey = invalidToken { keyring.name = "../unsafe"; };
     testStandaloneKeyring =
-      builtins.elem "secret-keyring"
+      builtins.elem "secrets"
         (profile {
-          programs.github.enable = true;
-          programs.github.secrets.default.keyring = "gh";
+          imports = [ framework.modules.github ];
+          programs.github.profiles.default.secrets.GH_TOKEN.keyring.name = "gh";
         }).order;
-    testNetbirdWithoutBws = rejected {
-      programs.netbird.enable = true;
-      programs.netbird.secrets.default = work;
+
+    testWrapper = wrapped custom && !(wrapped integrations);
+    testDisabledWrapper =
+      !(wrapped (
+        profile (accounts {
+          imports = [ workToken ];
+          programs.github.enable = false;
+        })
+      ));
+    testDisabledNetbird = noHook "netbird" (accounts {
+      imports = [ workToken ];
+      programs.netbird.enable = false;
+      programs.netbird.profiles.default.secrets.NETBIRD_SETUP_KEY.keyring.name = "netbird";
+    });
+    testInvalidVariable = invalidProfiles {
+      programs.github.profiles.default.secrets."gh-token".keyring.name = "gh";
+    };
+    testCredentialEnvironment = invalidProfiles {
+      programs.github.profiles.default.environment.GH_TOKEN = "plain";
+    };
+    testSecretEnvironment = rejected {
+      hooks.a = hook [ ] // {
+        profiles.default = {
+          secrets.API_TOKEN.keyring.name = "api";
+          environment.API_TOKEN = "plain";
+        };
+      };
+    };
+    testInvalidProfileName = invalidProfiles { programs.github.profiles."two words" = { }; };
+    testAmbiguousDirectory = invalidProfiles {
+      programs.github.profiles.a.activation.directories = [ "projects/work" ];
+      programs.github.profiles.b.activation.directories = [ "projects/work" ];
+    };
+    testActivationOutsideHome = invalidProfiles {
+      programs.github.profiles.work.activation.directories = [ "../escape" ];
+    };
+    testSharedOverride = rejected {
+      wrappers.a-b.package = pkgs.hello;
+      wrappers.a_b.package = pkgs.hello;
     };
 
     testOutsideConfig = invalidZsh {

@@ -7,7 +7,7 @@ let
   inherit (pkgs) lib;
   hook = name: after: {
     inherit after;
-    runtimeEnv.NAME = name;
+    profiles.default.environment.NAME = name;
     script = ./fixtures/hook.sh;
   };
 

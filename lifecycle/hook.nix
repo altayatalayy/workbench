@@ -1,21 +1,29 @@
-{
-  config,
-  pkgs,
-  auth,
-}:
+{ config, pkgs }:
 let
   inherit (pkgs) lib;
-  hookList = lib.attrValues config.hooks;
-  references = config.runtimeSecrets ++ lib.concatMap (hook: lib.attrValues hook.secrets) hookList;
-  provision = auth.provision references;
+  inherit (config.secretScripts) provision;
+  common = builtins.readFile ./common.sh;
+
+  # Hooks that read secrets run after the hook that provisions them.
   consumers = lib.mapAttrs (
     _: hook:
     hook
     // {
-      after = hook.after ++ auth.dependencies (lib.attrValues hook.secrets);
+      after = hook.after ++ lib.optional (hook.profiles.default.secrets != { }) "secrets";
     }
   ) config.hooks;
-  hooks = consumers // provision.hooks;
+  provisioning = lib.optionalAttrs (provision != "") {
+    secrets = {
+      script = ''
+        ${provision}
+        install() { ensure_secrets; }
+        update() { ensure_secrets; }
+      '';
+      runtimeInputs = [ ];
+      after = [ ];
+    };
+  };
+  hooks = consumers // provisioning;
 
   hookNames = builtins.attrNames hooks;
   validName = name: builtins.match "[a-zA-Z][a-zA-Z0-9_-]*" name != null;
@@ -24,42 +32,35 @@ let
   sorted = lib.toposort (a: b: builtins.elem a hooks.${b}.after) hookNames;
 
   order =
-    if lib.intersectAttrs consumers provision.hooks != { } then
-      throw "A hook name conflicts with a secret provider"
-    else if !lib.all validName hookNames then
+    if !lib.all validName hookNames then
       throw "Invalid Workbench hook name"
     else if missing != [ ] then
       throw "Missing hooks: ${lib.concatStringsSep ", " missing}"
     else if sorted ? cycle then
       throw "Workbench hook cycle: ${lib.concatStringsSep " -> " sorted.cycle}"
     else
-      builtins.deepSeq references sorted.result;
+      sorted.result;
 
   executable =
     name:
-    {
-      script,
-      runtimeInputs,
-      runtimeEnv,
-      secrets,
-      ...
-    }:
+    { script, runtimeInputs, ... }:
     let
-      runtime = auth.runtime (lib.attrValues secrets);
+      # Plain values reach every action. Clean never reads secrets.
+      profile =
+        config.secretScripts.hooks.${name} or {
+          environment = "";
+          secrets = "";
+        };
     in
     lib.getExe (
       pkgs.writeShellApplication {
         name = "workbench-${name}-lifecycle";
         bashOptions = [ ];
-        inherit runtimeEnv;
-        runtimeInputs = [
-          pkgs.coreutils
-        ]
-        ++ runtimeInputs
-        ++ runtime.runtimeInputs;
+        runtimeInputs = [ pkgs.coreutils ] ++ runtimeInputs;
 
         text = ''
-          ${builtins.readFile ./common.sh}
+          ${common}
+          ${profile.environment}
           ${script}
 
           case ''${1:-} in
@@ -68,10 +69,9 @@ let
               *) fail 'Expected install, update or clean.' ;;
           esac
 
-          ${lib.optionalString (secrets != { }) ''
+          ${lib.optionalString (profile.secrets != "") ''
             if [[ $1 != clean ]]; then
-                ${runtime.functions}
-                ${lib.concatMapAttrsStringSep "" auth.load secrets}
+                ${profile.secrets}
             fi
           ''}
           "$1"
@@ -84,5 +84,16 @@ in
   files = lib.genAttrs' order (
     name: lib.nameValuePair "share/workbench/lifecycle/${name}" (executable name hooks.${name})
   );
-  commands = lib.optionalAttrs (references != [ ]) { secret = provision.app; };
+  commands = lib.optionalAttrs (provision != "") {
+    secret = pkgs.writeShellApplication {
+      name = "secret";
+      bashOptions = [ ];
+      text = ''
+        ${common}
+        ${provision}
+        [[ $# == 2 && $1 == provision ]] || fail 'Usage: nix run .#secret -- provision NAME'
+        provision_secret "$2"
+      '';
+    };
+  };
 }
