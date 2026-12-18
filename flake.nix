@@ -43,9 +43,9 @@
           path = ./templates/developer;
           description = "Development tools with Neovim, tmux and Docker";
         };
-        integrations = {
-          path = ./templates/integrations;
-          description = "Credentials and GitHub access";
+        full = {
+          path = ./templates/full;
+          description = "Desktop setup with credentials and GitHub access";
         };
       };
 

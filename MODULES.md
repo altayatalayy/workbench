@@ -31,7 +31,7 @@ In `user.nix`, set individual programs, project directories and configuration fi
 }
 ```
 
-- The developer profile enables Claude Code, Codex and Copilot. The developer and desktop
+- The developer profile enables Claude Code, Codex and Copilot. All starter
   templates disable Claude Code in `user.nix`.
 - For `shell`, `zsh`, `tmux`, `alacritty` and `git`, Workbench generates the entry file.
   It omits disabled defaults and loads extras in list order. Put extra files under
@@ -43,7 +43,7 @@ In `user.nix`, set individual programs, project directories and configuration fi
 
 For per-directory Git settings, add native includes to `overrides/.config/git/user.config`
 and place `work.config` beside it. GitHub CLI selects credentials independently through
-`programs.github.profiles` in the [integrations template](templates/integrations/user.nix).
+`programs.github.profiles` in the [full template](templates/full/user.nix).
 
 ```gitconfig
 [includeIf "gitdir:~/projects/work/"]
@@ -55,7 +55,7 @@ that directory or its subdirectories run without approval, including changes fro
 
 ## Authentication
 
-Use one provider per secret. See the [integrations example](templates/integrations/user.nix).
+Use one provider per secret. See the [full example](templates/full/user.nix).
 
 - `keyring` stores a named value in the desktop Secret Service keyring.
 - `bws` reads a UUID at runtime using a named account. Enable `programs.bws.enable` or use
@@ -73,7 +73,7 @@ nix run .#secret -- provision keyring github-personal
 - GitHub CLI prefers `GH_TOKEN` or `GITHUB_TOKEN`, then the most specific directory profile in
   `programs.github.secrets`, then `default`, then native login. A failed lookup stops the command.
   Use `gh auth login` to manage native credentials.
-- The integrations template disables NetBird. To use it, set `programs.netbird.enable = true;`
+- The full template disables NetBird. To use it, set `programs.netbird.enable = true;`
   and configure `programs.netbird.secrets.default` or run `sudo netbird up` after installation.
 - Without secrets, Workbench skips provisioning and installs the original tools.
 

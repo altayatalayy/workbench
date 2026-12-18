@@ -15,7 +15,7 @@ Run as a regular user with sudo and curl.
 | --- | --- |
 | `developer` | Terminal-based development and containers |
 | `desktop` | The developer setup plus desktop apps and integrations |
-| `integrations` | Managing credentials and GitHub access |
+| `full` | The desktop setup plus credential management and GitHub access |
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/altayatalayy/workbench/main/bootstrap.sh \

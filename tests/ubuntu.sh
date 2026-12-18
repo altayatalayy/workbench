@@ -88,7 +88,7 @@ test_bootstrap() {
         overrides/.config/git/user.config || fail 'Missing staged template files.'
 
     echo custom >"$destination/user.nix" || fail 'Cannot edit the generated configuration.'
-    expect_failure 'already exists' bash bootstrap.sh integrations "$destination"
+    expect_failure 'already exists' bash bootstrap.sh full "$destination"
     [[ $(<"$destination/user.nix") == custom ]] || fail 'Overwrote user settings.'
 }
 
