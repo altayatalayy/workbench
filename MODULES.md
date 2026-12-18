@@ -31,7 +31,8 @@ In `user.nix`, set individual programs, project directories and configuration fi
 }
 ```
 
-- The developer profile enables `claude`, `codex` and `copilot` individually.
+- The developer profile enables Claude Code, Codex and Copilot. The developer and desktop
+  templates disable Claude Code in `user.nix`.
 - For `shell`, `zsh`, `tmux`, `alacritty` and `git`, Workbench generates the entry file.
   It omits disabled defaults and loads extras in list order. Put extra files under
   `overrides/.config/<program>/`, for example `overrides/.config/zsh/personal.zsh`.
@@ -72,7 +73,8 @@ nix run .#secret -- provision keyring github-personal
 - GitHub CLI prefers `GH_TOKEN` or `GITHUB_TOKEN`, then the most specific directory profile in
   `programs.github.secrets`, then `default`, then native login. A failed lookup stops the command.
   Use `gh auth login` to manage native credentials.
-- NetBird uses `programs.netbird.secrets.default` at install. Otherwise run `sudo netbird up`.
+- The integrations template disables NetBird. To use it, set `programs.netbird.enable = true;`
+  and configure `programs.netbird.secrets.default` or run `sudo netbird up` after installation.
 - Without secrets, Workbench skips provisioning and installs the original tools.
 
 ## Custom modules

@@ -45,7 +45,7 @@
         };
         integrations = {
           path = ./templates/integrations;
-          description = "Secrets, GitHub and private network access";
+          description = "Credentials and GitHub access";
         };
       };
 

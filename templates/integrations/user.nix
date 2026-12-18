@@ -1,7 +1,9 @@
 { pkgs, ... }:
 {
   packages = [ pkgs.fd ];
+
   programs.git.extraConfig = [ "user.config" ];
+  programs.netbird.enable = false;
 
   # Optional Bitwarden Secrets Manager and local keyring setup
   # Give each machine account read access to its secrets. Use the secret UUIDs below.
