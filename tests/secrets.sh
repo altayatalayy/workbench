@@ -14,7 +14,11 @@ secret-tool() {
         lookup)
             [[ $2 == service && $4 == name ]] || return 1
             echo "$5" >>"$HOME/lookups"
-            [[ -z $LOCKED ]] || return 1
+            if [[ -n $LOCKED ]]; then
+                echo 'Keyring unavailable' >&2
+                return 1
+            fi
+            [[ -z $MISSING ]] || return 1
             case "$3/$5" in
                 workbench-bws/company) echo company-token ;;
                 workbench-bws/mirror) echo mirror-token ;;
@@ -59,7 +63,8 @@ export PATH="$HOME:$PATH"
 "$hooks/secret-keyring" install || fail 'Cannot read a keyring secret.'
 [[ $(sort --unique "$HOME/lookups") == $'company\ngithub-personal\nmirror' ]] \
     || fail 'Incorrect lookups.'
-LOCKED=1 expect_failure 'interactive terminal' "$hooks/secret-bws" update </dev/null
+LOCKED=1 expect_failure 'Check your keyring session' "$hooks/secret-bws" update </dev/null
+MISSING=1 expect_failure 'interactive terminal' "$hooks/secret-bws" update </dev/null
 expect_failure 'Unknown secret provider' "$provision" provision bws unknown
 expect_failure 'interactive terminal' "$provision" provision bws company </dev/null
 
@@ -72,7 +77,7 @@ expect_failure 'Check the token' rotate <<<partial
 rotate <<<company-token >/dev/null || fail 'Cannot rotate the company token.'
 [[ -e $HOME/stored ]] || fail 'Did not store the validated token.'
 
-LOCKED=1 SHELL="$BASH" script --quiet --return --command \
+MISSING=1 SHELL="$BASH" script --quiet --return --command \
     "$hooks/secret-keyring install" /dev/null <<<personal-token >/dev/null \
     || fail 'Cannot provision a missing keyring secret.'
 [[ -e $HOME/personal ]] || fail 'Missing keyring entry after install.'

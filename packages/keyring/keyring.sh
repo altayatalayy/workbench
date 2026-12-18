@@ -3,6 +3,18 @@ lookup_keyring() {
     secret-tool lookup service "workbench-$1" name "$2"
 }
 
+has_keyring_entry() {
+    local diagnostic status
+
+    # secret-tool returns 1 for both missing entries and errors. Capture only stderr.
+    diagnostic=$(lookup_keyring "$1" "$2" 2>&1 >/dev/null)
+    status=$?
+    ((status != 0)) || return 0
+    [[ $status == 1 && -z $diagnostic ]] && return 1
+
+    fail "Cannot check $1 ($2). Check your keyring session. ${diagnostic:-Exit status $status.}"
+}
+
 read_keyring() {
     local value
     export -n value

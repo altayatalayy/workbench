@@ -12,7 +12,7 @@ let
       ids = lib.unique (map (ref: ref.id) refs);
     in
     {
-      check = "lookup_keyring bws ${name}";
+      check = "has_keyring_entry bws ${name}";
       prompt = "prompt_keyring bws ${name} validate_bws ${name} ${lib.concatStringsSep " " ids}";
     };
 in

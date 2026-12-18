@@ -7,7 +7,7 @@
   provision =
     names:
     lib.genAttrs names (name: {
-      check = "lookup_keyring keyring ${name}";
+      check = "has_keyring_entry keyring ${name}";
       prompt = "prompt_keyring keyring ${name}";
     });
 }
