@@ -68,6 +68,12 @@ in
       internal = true;
     };
 
+    secretProviders = mkOption {
+      type = types.attrsOf types.raw;
+      default = { };
+      internal = true;
+    };
+
     runtimeSecrets = mkOption {
       type = types.listOf secrets.reference;
       default = [ ];

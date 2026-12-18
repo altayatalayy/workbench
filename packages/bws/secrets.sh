@@ -1,20 +1,23 @@
 # shellcheck shell=bash
-set +x
 unset BWS_ACCESS_TOKEN
 
-lookup_token() {
-    secret-tool lookup service workbench-bws account "$1"
+validate_bws() {
+    local account=$1 token id
+    shift
+    export -n token
+    IFS= read -r token || return 1
+
+    for id in "$@"; do
+        BWS_ACCESS_TOKEN="$token" bws secret get "$id" --output none >/dev/null \
+            || fail "Check the token for $account and its access to $id."
+    done
 }
 
-get_secret() {
+read_bws() {
     local account=$1 id=$2 response token value
     export -n token response value
 
-    if ! token=$(lookup_token "$account") || [[ -z $token ]]; then
-        echo "error: Unlock the keyring or run nix run .#secret -- provision $account" >&2
-        return 1
-    fi
-
+    token=$(read_keyring bws "$account") || return 1
     if ! response=$(BWS_ACCESS_TOKEN="$token" bws secret get "$id" --output json); then
         echo "error: Cannot read BWS secret $id with account $account." >&2
         return 1

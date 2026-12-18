@@ -8,17 +8,15 @@
 let
   hookList = lib.attrValues config.hooks;
   references = config.runtimeSecrets ++ lib.concatMap (hook: lib.attrValues hook.secrets) hookList;
-  accounts = lib.groupBy (ref: ref.account) references;
-  provision = import ../packages/bws/provision.nix { inherit pkgs secrets accounts; };
-  hooks =
-    lib.mapAttrs (
-      _: hook:
-      hook
-      // {
-        after = hook.after ++ lib.optional (hook.secrets != { }) "bws";
-      }
-    ) config.hooks
-    // lib.optionalAttrs (accounts != { }) { bws = provision.hook; };
+  provision = secrets.provision references;
+  consumers = lib.mapAttrs (
+    _: hook:
+    hook
+    // {
+      after = hook.after ++ secrets.dependencies (lib.attrValues hook.secrets);
+    }
+  ) config.hooks;
+  hooks = consumers // provision.hooks;
 
   hookNames = builtins.attrNames hooks;
   validName = name: builtins.match "[a-zA-Z][a-zA-Z0-9_-]*" name != null;
@@ -29,8 +27,8 @@ let
   order =
     if config.errors != [ ] then
       throw (lib.concatLines config.errors)
-    else if config.hooks ? bws then
-      throw "The bws hook name is reserved"
+    else if lib.intersectAttrs consumers provision.hooks != { } then
+      throw "A hook name conflicts with a secret provider"
     else if !lib.all validName hookNames then
       throw "Invalid Workbench hook name"
     else if missing != [ ] then
@@ -73,7 +71,7 @@ let
 
   commands =
     import ../lifecycle { inherit pkgs; }
-    // lib.optionalAttrs (accounts != { }) { secret = provision.app; };
+    // lib.optionalAttrs (references != [ ]) { secret = provision.app; };
 in
 {
   inherit config order dotfiles;

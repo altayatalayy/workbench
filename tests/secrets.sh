@@ -9,17 +9,25 @@ hooks="$bundle/share/workbench/lifecycle"
 mkdir --parents "$HOME/client projects/home" "$HOME/client projects-old" || exit 1
 
 secret-tool() {
-    [[ -z $BWS_ACCESS_TOKEN ]] || return 1
+    [[ $3 != workbench-bws || -z $BWS_ACCESS_TOKEN ]] || return 1
     case $1 in
         lookup)
-            [[ $2 == service && $3 == workbench-bws && $4 == account ]] || return 1
+            [[ $2 == service && $4 == name ]] || return 1
             echo "$5" >>"$HOME/lookups"
             [[ -z $LOCKED ]] || return 1
-            echo "$5-token"
+            case "$3/$5" in
+                workbench-bws/company) echo company-token ;;
+                workbench-bws/mirror) echo mirror-token ;;
+                workbench-keyring/github-personal) echo private-value ;;
+                *) return 1 ;;
+            esac
             ;;
         store)
-            [[ $6 == company && $(cat) == company-token ]] || return 1
-            touch "$HOME/stored"
+            case "$4/$6/$(cat)" in
+                workbench-bws/company/company-token) touch "$HOME/stored" ;;
+                workbench-keyring/github-personal/personal-token) touch "$HOME/personal" ;;
+                *) return 1 ;;
+            esac
             ;;
         *) return 1 ;;
     esac
@@ -31,7 +39,7 @@ bws() {
     case "$BWS_ACCESS_TOKEN/$3" in
         company-token/22222222-2222-2222-2222-222222222222) echo '{"value":"setup-key"}' ;;
         "partial/$githubId" | "company-token/$githubId") echo '{"value":"client-value"}' ;;
-        private-token/11111111-1111-1111-1111-111111111111) echo '{"value":"private-value"}' ;;
+        "mirror-token/$githubId") echo '{"value":"mirror-value"}' ;;
         *) return 1 ;;
     esac
 }
@@ -47,20 +55,33 @@ chmod +x "$HOME/sudo" || exit 1
 ln -s "$HOME/sudo" "$HOME/netbird" || exit 1
 export PATH="$HOME:$PATH"
 
-"$hooks/bws" install || fail 'Cannot read stored accounts.'
-[[ $(sort "$HOME/lookups") == $'company\nprivate' ]] || fail 'Expected one lookup per account.'
-LOCKED=1 expect_failure 'interactive terminal' "$hooks/bws" update </dev/null
-expect_failure 'Unknown BWS account' "$provision" provision unknown
-expect_failure 'interactive terminal' "$provision" provision company </dev/null
+"$hooks/secret-bws" install || fail 'Cannot read stored accounts.'
+"$hooks/secret-keyring" install || fail 'Cannot read a keyring secret.'
+[[ $(sort "$HOME/lookups") == $'company\ngithub-personal\nmirror' ]] \
+    || fail 'Incorrect lookups.'
+LOCKED=1 expect_failure 'interactive terminal' "$hooks/secret-bws" update </dev/null
+expect_failure 'Unknown secret provider' "$provision" provision bws unknown
+expect_failure 'interactive terminal' "$provision" provision bws company </dev/null
 
 rotate() {
-    SHELL="$BASH" script --quiet --return --command "$provision provision company" /dev/null
+    SHELL="$BASH" script --quiet --return --command "$provision provision bws company" /dev/null
 }
 
 expect_failure 'Check the token' rotate <<<partial
 [[ ! -e $HOME/stored ]] || fail 'Stored an invalid token.'
 rotate <<<company-token >/dev/null || fail 'Cannot rotate the company token.'
 [[ -e $HOME/stored ]] || fail 'Did not store the validated token.'
+
+LOCKED=1 SHELL="$BASH" script --quiet --return --command \
+    "$hooks/secret-keyring install" /dev/null <<<personal-token >/dev/null \
+    || fail 'Cannot provision a missing keyring secret.'
+[[ -e $HOME/personal ]] || fail 'Missing keyring entry after install.'
+rm "$HOME/personal" || exit 1
+
+SHELL="$BASH" script --quiet --return --command \
+    "$provision provision keyring github-personal" /dev/null <<<personal-token >/dev/null \
+    || fail 'Cannot rotate a keyring secret.'
+[[ -e $HOME/personal ]] || fail 'Did not store the keyring secret.'
 
 "$hooks/netbird" install || fail 'NetBird enrollment failed.'
 LOCKED=1 "$hooks/netbird" update || fail 'NetBird should only enroll on install.'
@@ -76,7 +97,7 @@ cd "$HOME/client projects" || exit 1
 [[ $(credential) == *password=client-value* ]] || fail 'Wrong work token.'
 cd home || exit 1
 [[ $(credential) == *password=private-value* ]] || fail 'Wrong nested profile.'
-LOCKED=1 expect_failure 'provision private' credential
+LOCKED=1 expect_failure 'provision keyring github-personal' credential
 LOCKED=1 "$bundle/bin/gh" auth login --help >/dev/null || fail 'Native login requires BWS.'
 [[ $(GH_TOKEN=explicit credential) == *password=explicit* ]] || fail 'Ignored GH_TOKEN.'
 [[ $(GITHUB_TOKEN=other credential) == *password=other* ]] || fail 'Ignored GITHUB_TOKEN.'

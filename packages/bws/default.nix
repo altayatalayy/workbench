@@ -2,26 +2,21 @@
   lib,
   config,
   pkgs,
-  secrets,
   ...
 }:
 let
-  hooks = lib.attrValues config.hooks;
-  needsToken = config.runtimeSecrets != [ ] || lib.any (hook: hook.secrets != { }) hooks;
+  bws = import ./package.nix { inherit pkgs; };
 in
 {
-  config = lib.mkMerge [
-    {
-      errors = lib.optional (
-        needsToken && !config.programs.bws.enable
-      ) "Enable programs.bws.enable for BWS authentication.";
-    }
-    (lib.mkIf config.programs.bws.enable {
-      packages = [
-        pkgs.bitwarden-cli
-        pkgs.libsecret
-        secrets.bws
-      ];
-    })
-  ];
+  config = lib.mkIf config.programs.bws.enable {
+    programs.keyring.enable = true;
+    packages = [
+      pkgs.bitwarden-cli
+      bws
+    ];
+    secretProviders.bws = import ./provider.nix {
+      inherit lib pkgs bws;
+      inherit (config.secretProviders) keyring;
+    };
+  };
 }

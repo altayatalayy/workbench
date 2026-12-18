@@ -8,7 +8,7 @@ let
   infrastructure = profile profiles.infrastructure;
   id = "12345678-1234-1234-1234-123456789abc";
 
-  work = {
+  work.bws = {
     inherit id;
     account = "company";
   };
@@ -27,18 +27,20 @@ let
         };
         programs.github.secrets = {
           inherit work;
-          personal = {
-            account = "private";
-            id = "11111111-1111-1111-1111-111111111111";
-          };
+          personal.keyring = "github-personal";
         };
-        programs.netbird.secrets.default = work // {
+        programs.netbird.secrets.default.bws = work.bws // {
           id = "22222222-2222-2222-2222-222222222222";
         };
         hooks.client = {
           script = ./fixtures/client.sh;
           after = [ "netbird" ];
           secrets.CLIENT_TOKEN = work;
+          secrets.MIRROR_TOKEN.bws = {
+            inherit id;
+            account = "mirror";
+          };
+          secrets.LOCAL_TOKEN.keyring = "github-personal";
         };
       }
     ];
@@ -94,12 +96,14 @@ assert !developer.config.programs.netbird.enable;
 assert desktop.dotfiles ? alacritty && !desktop.config.programs.docker.enable;
 assert infrastructure.config.programs.bws.enable && infrastructure.order == [ ];
 assert !(infrastructure.outputs.apps.${system} ? secret);
-assert fallback.order == [ "bws" ];
+assert fallback.order == [ "secret-bws" ];
 assert custom.dotfiles.git == ./fixtures && !(custom.dotfiles ? zsh);
 assert !custom.config.programs.utilities.enable;
+assert builtins.elem "secret-keyring" custom.order;
+assert pkgs.lib.last custom.order == "client";
 assert
-  custom.order == [
-    "bws"
+  pkgs.lib.remove "secret-keyring" custom.order == [
+    "secret-bws"
     "netbird"
     "client"
   ];
@@ -118,10 +122,25 @@ assert rejected {
 };
 assert rejected {
   imports = [ profiles.infrastructure ];
-  programs.github.secrets.default = work // {
+  programs.github.secrets.default.bws = work.bws // {
     id = "plain-text";
   };
 };
+assert rejected {
+  imports = [ profiles.infrastructure ];
+  programs.github.secrets.default = work // {
+    keyring = "ambiguous";
+  };
+};
+assert rejected {
+  programs.github.enable = true;
+  programs.github.secrets.default.keyring = "../unsafe";
+};
+assert
+  (profile {
+    programs.github.enable = true;
+    programs.github.secrets.default.keyring = "gh";
+  }).order == [ "secret-keyring" ];
 assert invalidZsh { extraConfig = [ "../outside" ]; };
 assert invalidZsh { extraConfig = [ "history.zsh" ]; };
 assert invalidZsh { disabledConfig = [ "unknown.zsh" ]; };

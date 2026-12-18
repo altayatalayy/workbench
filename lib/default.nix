@@ -29,7 +29,10 @@ let
     }:
     let
       pkgs = inputs.nixpkgs.legacyPackages.${system};
-      secrets = import ./secrets.nix { inherit pkgs lib; };
+      secrets = import ./secrets.nix {
+        inherit pkgs lib;
+        providers = evaluated.config.secretProviders;
+      };
       evaluated = lib.evalModules {
         specialArgs = {
           inherit

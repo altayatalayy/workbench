@@ -9,6 +9,7 @@
 }:
 let
   inherit (pkgs) lib;
+  runtime = auth.runtime (lib.attrValues secrets);
   hook = pkgs.writeShellApplication {
     name = "workbench-${name}-lifecycle";
     bashOptions = [ ];
@@ -17,11 +18,10 @@ let
       pkgs.coreutils
     ]
     ++ runtimeInputs
-    ++ lib.optionals (secrets != { }) auth.runtimeInputs;
+    ++ runtime.runtimeInputs;
 
     text = ''
       ${builtins.readFile ./common.sh}
-      unset BWS_ACCESS_TOKEN
       ${script}
 
       case ''${1:-} in
@@ -32,7 +32,7 @@ let
 
       ${lib.optionalString (secrets != { }) ''
         if [[ $1 != clean ]]; then
-            ${auth.functions}
+            ${runtime.functions}
             ${lib.concatMapAttrsStringSep "" auth.load secrets}
         fi
       ''}

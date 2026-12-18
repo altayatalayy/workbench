@@ -3,10 +3,10 @@
   packages = [ pkgs.fd ];
   programs.git.extraConfig = [ "user.config" ];
 
-  # Optional Bitwarden Secrets Manager setup
+  # Optional Bitwarden Secrets Manager and local keyring setup
   # Give each machine account read access to its secrets. Use the secret UUIDs below.
   # Install and update ask for missing account tokens and save them in your unlocked keyring.
-  # To replace a token, run nix run .#secret -- provision work
+  # To replace a token, run nix run .#secret -- provision bws work
   # Keep all token values out of Nix and Git.
 
   # programs.github.profiles = {
@@ -14,17 +14,14 @@
   #   "projects/personal" = "personal";
   # };
   # programs.github.secrets = {
-  #   work = {
+  #   work.bws = {
   #     account = "work";
   #     id = "11111111-1111-1111-1111-111111111111";
   #   };
-  #   personal = {
-  #     account = "personal";
-  #     id = "22222222-2222-2222-2222-222222222222";
-  #   };
+  #   personal.keyring = "github-personal";
   # };
 
-  # programs.netbird.secrets.default = {
+  # programs.netbird.secrets.default.bws = {
   #   account = "work";
   #   id = "33333333-3333-3333-3333-333333333333";
   # };

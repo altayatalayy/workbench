@@ -1,41 +1,99 @@
-{ lib, pkgs }:
+{
+  lib,
+  pkgs,
+  providers,
+}:
 let
   inherit (lib) mkOption types;
-  bws = import ../packages/bws/package.nix { inherit pkgs; };
-  runtimeInputs = [
-    bws
-    pkgs.libsecret
-    pkgs.jq
-  ];
-  functions = builtins.readFile ../packages/bws/secrets.sh;
+  reference = types.attrTag (
+    lib.mapAttrs (_: provider: mkOption { inherit (provider) type; }) providers
+  );
+  tag = ref: builtins.head (builtins.attrNames ref);
+  hookName = name: "secret-${name}";
 
-  reference = types.submodule {
-    options = {
-      account = mkOption { type = types.strMatching "[a-zA-Z][a-zA-Z0-9_-]*"; };
-      id = mkOption {
-        type = types.strMatching "[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}";
-      };
+  runtime =
+    refs:
+    let
+      selected = map (name: providers.${name}) (lib.unique (map tag refs));
+      scripts = lib.unique (lib.concatMap (provider: provider.scripts) selected);
+    in
+    {
+      runtimeInputs = lib.unique (lib.concatMap (provider: provider.runtimeInputs) selected);
+      functions = "set +x\n" + lib.concatMapStringsSep "\n" builtins.readFile scripts;
     };
-  };
 
   load =
     variable: ref:
-    if builtins.match "[A-Z][A-Z0-9_]*" variable == null || variable == "BWS_ACCESS_TOKEN" then
+    let
+      name = tag ref;
+    in
+    if builtins.match "[A-Z][A-Z0-9_]*" variable == null then
       throw "Invalid secret variable ${variable}"
     else
       ''
-        ${variable}=$(get_secret ${ref.account} ${ref.id}) || exit 1
+        ${variable}=$(${providers.${name}.get ref.${name}}) || exit 1
         export ${variable}
       '';
 in
 {
-  inherit
-    bws
-    runtimeInputs
-    functions
-    reference
-    load
-    ;
+  inherit reference runtime load;
+  dependencies = refs: lib.unique (map (ref: hookName (tag ref)) refs);
+
+  provision =
+    refs:
+    let
+      grouped = lib.groupBy tag refs;
+      entries = lib.mapAttrs (
+        name: group: providers.${name}.provision (map (ref: ref.${name}) group)
+      ) grouped;
+      ensure = _: entry: ''
+        ${entry.check} >/dev/null || ${entry.prompt}
+      '';
+      hook =
+        name: group:
+        let
+          env = runtime group;
+        in
+        lib.nameValuePair (hookName name) {
+          inherit (env) runtimeInputs;
+          runtimeEnv = { };
+          secrets = { };
+          after = [ ];
+          script = ''
+            ${env.functions}
+
+            install() {
+                ${lib.concatMapAttrsStringSep "" ensure entries.${name}}
+            }
+
+            update() { install; }
+          '';
+        };
+      rotate =
+        name: items:
+        lib.concatMapAttrsStringSep "" (key: entry: ''
+          (${lib.escapeShellArg "${name} ${key}"}) ${entry.prompt} ;;
+        '') items;
+      env = runtime refs;
+    in
+    {
+      hooks = lib.mapAttrs' hook grouped;
+      app = pkgs.writeShellApplication {
+        name = "secret";
+        bashOptions = [ ];
+        inherit (env) runtimeInputs;
+        text = ''
+          ${builtins.readFile ../lifecycle/common.sh}
+          ${env.functions}
+
+          [[ $# == 3 && $1 == provision ]] || fail 'Usage: secret -- provision PROVIDER NAME'
+          case "$2 $3" in
+              ${lib.concatMapAttrsStringSep "" rotate entries}
+              *) fail "Unknown secret provider or name: $2 $3." ;;
+          esac
+        '';
+      };
+    };
 
   option = mkOption {
     type = types.attrsOf reference;
@@ -57,12 +115,13 @@ in
             ${load variable ref}
             ;;
       '';
+      env = runtime (lib.attrValues profiles);
       wrapper = pkgs.writeShellApplication {
         name = package.meta.mainProgram;
         bashOptions = [ ];
-        inherit runtimeInputs;
+        inherit (env) runtimeInputs;
         text = ''
-          ${functions}
+          ${env.functions}
           program=${lib.getExe package}
           ${skip}
 

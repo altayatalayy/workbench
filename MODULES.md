@@ -54,11 +54,20 @@ that directory or its subdirectories run without approval, including changes fro
 
 ## Authentication
 
-The infrastructure profile includes BWS. Each secret specifies a machine account name and a
-secret UUID. Install and update prompt for missing tokens once per account. Unlock your Secret
-Service keyring first. To rotate a token, run `nix run .#secret -- provision work`.
-Workbench checks access to every configured secret for that account before saving the token.
-It ignores `BWS_ACCESS_TOKEN` because the variable does not identify an account.
+Use one provider per secret. See the [infra example](templates/infra/user.nix).
+
+- `keyring` stores a named value in the desktop Secret Service keyring.
+- `bws` reads a UUID at runtime using a named account. Enable `programs.bws.enable` or use
+  the infrastructure profile. Workbench validates each account token against its configured
+  secrets before storing it in the keyring. It ignores ambient `BWS_ACCESS_TOKEN`.
+
+Unlock the keyring before install or update. Enter missing values at the hidden prompts.
+Uninstall leaves credentials intact. To rotate an entry, run one of these commands.
+
+```bash
+nix run .#secret -- provision bws work
+nix run .#secret -- provision keyring github-personal
+```
 
 - GitHub CLI prefers `GH_TOKEN` or `GITHUB_TOKEN`, then the most specific directory profile in
   `programs.github.secrets`, then `default`, then native login. A failed lookup stops the command.
@@ -81,7 +90,7 @@ only what the application needs. This example uses the tmux and BWS modules.
     script = ./client.sh;
     after = [ "tmux" ];
     runtimeInputs = [ pkgs.curl ];
-    secrets.CLIENT_TOKEN = {
+    secrets.CLIENT_TOKEN.bws = {
       account = "work";
       id = "33333333-3333-3333-3333-333333333333";
     };
@@ -94,6 +103,10 @@ For settings that require `$HOME`, a [renderer](packages/direnv/default.nix) can
 group to its first argument. Keep credentials out of both forms.
 Use `ubuntu.packages` for system packages. For runtime credentials, see
 [GitHub CLI](packages/github/default.nix) for an example of `secrets.withSecrets`.
+
+To register a provider, follow [keyring](packages/keyring/provider.nix). Its entry under
+`secretProviders` defines the reference type, runtime inputs, scripts, lookup command and
+provisioning commands. Only referenced providers get hooks.
 
 Define a repeatable Bash `install()` and optional `update()` and `clean()` functions.
 Hooks run after packages and links are active, in dependency order. Only install and update receive
