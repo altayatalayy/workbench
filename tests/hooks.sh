@@ -225,14 +225,6 @@ INSTALL
 }
 
 test_chromium() {
-    write_command "$stubs/snap" <<'SNAP'
-[[ $* == "list chromium" && -e $HOME/installed ]]
-SNAP
-    write_command "$stubs/sudo" <<'SUDO'
-[[ $* == "snap install chromium" ]] || exit 1
-echo install >>"$log"
-touch "$HOME/installed"
-SUDO
     write_command "$stubs/xdg-settings" <<'XDG'
 case "$*" in
     "set default-web-browser chromium_chromium.desktop")
@@ -248,9 +240,7 @@ XDG
     echo other.desktop >"$HOME/browser" || exit 1
     run_hooks install
     run_hooks update
-    expect_log install default
-    profile="${browserOff:?}" run_hooks update
-    expect_log
+    expect_log default
     BROWSER_ID=other.desktop expect_failure 'Chromium is not the default' run_hooks update
     expect_log default
     WAYLAND_DISPLAY='' DISPLAY='' run_hooks install

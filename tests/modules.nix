@@ -92,6 +92,7 @@ let
       dotfiles.tmux = null;
     };
     testTerminalRecall = desktop.config.programs.recall.enable;
+    testChromiumWithoutBrowser = noHook "chromium" framework.modules.chromium;
     testDisableChromium = noHook "chromium" {
       imports = [ profiles.desktop ];
       programs.chromium.enable = false;

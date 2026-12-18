@@ -14,6 +14,10 @@ case $1 in
             *) exit 1 ;;
         esac
         ;;
+    snap)
+        [[ $2 == install && -e $HOME/installed-snapd ]] || exit 1
+        touch "$HOME/snap-$3"
+        ;;
     systemctl)
         [[ $2 == enable && $3 == --now ]] || exit 1
         touch "$HOME/enabled-$4"

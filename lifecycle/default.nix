@@ -55,6 +55,7 @@ let
           inherit (config) directories groups platform;
           inherit (apt) packages conflicts;
           sources = lib.attrValues dotfiles;
+          snaps = config.snap.packages;
           system_units = systemd.system.units;
           enabled_units = enabled;
         }}

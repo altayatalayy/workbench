@@ -174,6 +174,9 @@ and package conflicts.
 }
 ```
 
+Declare snaps with `snap.packages = [ "chromium" ];`. Workbench installs snapd and missing
+snaps. Snapd handles refreshes. Uninstall leaves snaps installed.
+
 For user services, add packages containing `lib/systemd/user/` to `systemd.user.packages`.
 Map unit names to their target in `systemd.user.units`. Use `null` for units started on demand.
 [Recall](packages/recall/module.nix) shows both forms. Workbench links the selected units,

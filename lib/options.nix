@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   names,
   secrets,
@@ -124,6 +125,7 @@ in
       };
     };
 
+    snap.packages = list (types.strMatching "[a-z0-9]+(-[a-z0-9]+)*");
     groups = list (types.strMatching "[a-z_][a-z0-9_-]*");
     systemd.system.units = list unit;
     systemd.user = {
@@ -145,4 +147,6 @@ in
       default = "";
     };
   };
+
+  config.apt.packages = lib.mkIf (config.snap.packages != [ ]) [ "snapd" ];
 }

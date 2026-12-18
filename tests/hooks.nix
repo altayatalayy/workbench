@@ -23,7 +23,6 @@ in
     hooks.copilot.after = [ "claude" ];
   };
   chromium = profile [ "chromium" ] { programs.chromium.defaultBrowser = true; };
-  browserOff = profile [ "chromium" ] { };
   recall = profile [ "recall" ] { };
   neovim = profile [ "neovim" ] { };
   tmux = profile [ "tmux" ] { hooks.tmux.runtimeEnv = lib.mkForce { }; };

@@ -12,11 +12,10 @@ in
 
   config = lib.mkIf enable {
     supportedPlatforms.chromium = [ "ubuntu-26.04" ];
-    apt.packages = [ "snapd" ];
-    hooks.chromium = {
+    snap.packages = [ "chromium" ];
+    hooks.chromium = lib.mkIf defaultBrowser {
       script = ./lifecycle.sh;
-      runtimeInputs = lib.optional defaultBrowser pkgs.xdg-utils;
-      runtimeEnv.DEFAULT_BROWSER = lib.boolToString defaultBrowser;
+      runtimeInputs = [ pkgs.xdg-utils ];
     };
   };
 }

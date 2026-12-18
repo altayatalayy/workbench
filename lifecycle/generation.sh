@@ -1,6 +1,18 @@
 # shellcheck shell=bash
 : "${state:?}" "${profile:?}" "${repo:?}"
-declare -a sources groups packages conflicts units system_units enabled_units hook_names
+declare -a sources groups packages snaps conflicts units system_units enabled_units hook_names
+
+install_snaps() {
+    (($#)) || return 0
+    require_tools snap
+
+    local package
+    for package in "$@"; do
+        snap list "$package" >/dev/null 2>&1 && continue
+        snap list >/dev/null || fail 'Cannot query installed snaps. Check snapd.'
+        sudo snap install "$package" || fail "Cannot install the $package snap."
+    done
+}
 
 join_groups() {
     (($#)) || return 0
@@ -49,6 +61,7 @@ install_packages "${packages[@]}"
 post_apt
 enable_units "${system_units[@]}"
 join_groups "${groups[@]}"
+install_snaps "${snaps[@]}"
 
 if [[ -e $profile ]]; then
     "$profile/share/workbench/generation" clean "${hook_names[*]}" "${units[*]}" \

@@ -17,7 +17,7 @@ prepare_home() {
     mkdir --parents "$bin" "$HOME/.config/git" || fail 'Cannot create fixture directories.'
     echo before >"$user_git" || fail 'Cannot create the original Git config.'
 
-    for tool in nix sudo apt-config systemctl dpkg-query; do
+    for tool in nix sudo apt-config systemctl dpkg-query snap; do
         install "tests/fixtures/$tool.sh" "$bin/$tool" || fail "Cannot prepare $tool."
     done
 
@@ -87,11 +87,15 @@ test_host_conflicts() {
 }
 
 test_install_recovery() {
+    SNAP_DOWN=1 expect_failure 'Check snapd' "$install"
+    [[ ! -f $HOME/snap-chromium ]] || fail 'Installed a snap after a failed query.'
+
     FAIL_UNIT=recall-tickets.timer expect_failure 'Cannot restart recall-tickets.timer' "$install"
     expect_actions 'nix build'
     FAIL_HOOK=second expect_failure 'The second install hook failed' "$install"
     [[ $(grep --count --line-regexp update "$HOME/host-log") == 1 ]] \
         || fail 'Repeated APT installation on retry.'
+    [[ -f $HOME/snap-chromium ]] || fail 'Missing Chromium snap.'
     [[ -L $state/profile ]] || fail 'Missing generation after a hook failure.'
     expect_actions 'nix build' 'first install'
 
@@ -103,6 +107,7 @@ test_install_recovery() {
         || fail 'Recall services are not enabled.'
     [[ -x $state/profile/bin/recall && -x $state/profile/bin/recall-hotkey ]] \
         || fail 'Missing Recall commands.'
+    "$HOME/.local/lib/recall/tmux" -V || fail 'Recall cannot run its private tmux.'
     [[ $(wc --lines <"$HOME/services") == 2 ]] || fail 'Unexpected user service restart.'
     [[ -L $HOME/.config/nvim/init.lua ]] || fail 'Missing Neovim configuration.'
     expect_actions 'nix build' 'first install' 'second install' \
@@ -157,6 +162,7 @@ test_update() {
     expect_actions 'flake update' 'second clean' 'nix build' 'first update' 'third install'
     [[ ! -s $HOME/host-log ]] || fail 'Used sudo for satisfied requirements.'
     [[ -d $HOME/projects/changed ]] || fail 'Ignored the incoming generation.'
+    [[ ! -L $HOME/.local/lib/recall/tmux ]] || fail 'Left the Recall tmux link behind.'
     [[ ! -e $HOME/active-recall-daemon.service ]] || fail 'Left the old daemon running.'
     [[ ! -L $HOME/.config/systemd/user/recall-daemon.service ]] || fail 'Left a unit linked.'
     [[ -e $HOME/enabled-docker.service ]] || fail 'Disabled a shared system service.'
