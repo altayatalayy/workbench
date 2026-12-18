@@ -1,45 +1,90 @@
 #!/usr/bin/env bash
 
 source tests/common.sh || exit 1
-require_tools jq mktemp mkdir chmod
+: "${bundle:?}" "${fallback:?}" "${provision:?}" "${githubId:?}"
 
-root=$(mktemp --directory) || fail 'Cannot create test directory.'
-trap 'rm --recursive --force -- "$root"' EXIT
-export PATH="$root:$PATH" WORKBENCH="$root" GITHUB_SECRET_ID=sample
-unset BWS_ACCESS_TOKEN GH_TOKEN GITHUB_TOKEN
-secret=packages/secrets/secret.sh
+export HOME="$TMPDIR/home" BWS_ACCESS_TOKEN=ignored
+unset GH_TOKEN GITHUB_TOKEN
+hooks="$bundle/share/workbench/lifecycle"
+mkdir --parents "$HOME/client projects/home" "$HOME/client projects-old" || exit 1
 
-mkdir "$root/bin" || fail 'Cannot prepare test profile.'
-cat >"$root/secret-tool" <<STUB || exit 1
+secret-tool() {
+    [[ -z $BWS_ACCESS_TOKEN ]] || return 1
+    case $1 in
+        lookup)
+            [[ $2 == service && $3 == workbench-bws && $4 == account ]] || return 1
+            echo "$5" >>"$HOME/lookups"
+            [[ -z $LOCKED ]] || return 1
+            echo "$5-token"
+            ;;
+        store)
+            [[ $6 == company && $(cat) == company-token ]] || return 1
+            touch "$HOME/stored"
+            ;;
+        *) return 1 ;;
+    esac
+}
+
+bws() {
+    [[ $1 == secret && $2 == get && $4 == --output ]] || return 1
+    [[ -z $INVALID ]] || return 1
+    case "$BWS_ACCESS_TOKEN/$3" in
+        company-token/22222222-2222-2222-2222-222222222222) echo '{"value":"setup-key"}' ;;
+        "partial/$githubId" | "company-token/$githubId") echo '{"value":"client-value"}' ;;
+        private-token/11111111-1111-1111-1111-111111111111) echo '{"value":"private-value"}' ;;
+        *) return 1 ;;
+    esac
+}
+
+export -f secret-tool bws
+
+cat >"$HOME/sudo" <<STUB || exit 1
 #!$BASH
-[[ \$* == 'lookup service workbench-bws' && -z \$LOCKED ]] || exit 1
-echo keyring
+[[ -z \$BWS_ACCESS_TOKEN && -z \$NETBIRD_SETUP_KEY ]] || exit 1
+[[ \$* == 'netbird up --setup-key-file /dev/stdin' && \$(cat) == setup-key ]]
 STUB
-cat >"$root/bws" <<STUB || exit 1
-#!$BASH
-[[ \$* == 'secret get sample --output json' ]] || exit 1
-case \$BWS_ACCESS_TOKEN in
-    invalid) exit 1 ;;
-    empty) echo '{}' ;;
-    *) printf '{"value":"%s-value"}' "\$BWS_ACCESS_TOKEN" ;;
-esac
-STUB
-printf '#!%s\nexec "%s" "%s" "$@"\n' "$BASH" "$BASH" "$PWD/$secret" \
-    >"$root/bin/workbench-secret" || exit 1
-cat >"$root/gh" <<STUB || exit 1
-#!$BASH
-[[ -z \$BWS_ACCESS_TOKEN ]] && echo "\$GH_TOKEN"
-STUB
-chmod +x "$root/secret-tool" "$root/bws" "$root/gh" "$root/bin/workbench-secret" || exit 1
+chmod +x "$HOME/sudo" || exit 1
+ln -s "$HOME/sudo" "$HOME/netbird" || exit 1
+export PATH="$HOME:$PATH"
 
-expect_failure 'interactive terminal' bash "$secret" --provision </dev/null
-LOCKED=1 expect_failure 'Set BWS_ACCESS_TOKEN' bash "$secret" sample
-BWS_ACCESS_TOKEN=invalid expect_failure 'Cannot read' bash "$secret" sample
-BWS_ACCESS_TOKEN=empty expect_failure 'no secret value' bash "$secret" sample
+"$hooks/bws" install || fail 'Cannot read stored accounts.'
+[[ $(sort "$HOME/lookups") == $'company\nprivate' ]] || fail 'Expected one lookup per account.'
+LOCKED=1 expect_failure 'interactive terminal' "$hooks/bws" update </dev/null
+expect_failure 'Unknown BWS account' "$provision" provision unknown
+expect_failure 'interactive terminal' "$provision" provision company </dev/null
 
-export gh="$root/gh"
-[[ $(bash packages/github/gh.sh) == keyring-value ]] || fail 'Keyring lookup failed.'
-export LOCKED=1 BWS_ACCESS_TOKEN=environment
-[[ $(bash packages/github/gh.sh) == environment-value ]] || fail 'Environment override failed.'
-export GH_TOKEN=explicit
-[[ $(bash packages/github/gh.sh) == explicit ]] || fail 'Ignored the explicit GitHub token.'
+rotate() {
+    SHELL="$BASH" script --quiet --return --command "$provision provision company" /dev/null
+}
+
+expect_failure 'Check the token' rotate <<<partial
+[[ ! -e $HOME/stored ]] || fail 'Stored an invalid token.'
+rotate <<<company-token >/dev/null || fail 'Cannot rotate the company token.'
+[[ -e $HOME/stored ]] || fail 'Did not store the validated token.'
+
+"$hooks/netbird" install || fail 'NetBird enrollment failed.'
+LOCKED=1 "$hooks/netbird" update || fail 'NetBird should only enroll on install.'
+"$hooks/client" install || fail 'Custom hook did not receive its secret.'
+INVALID=1 expect_failure 'Cannot read BWS' "$hooks/client" update
+LOCKED=1 "$hooks/client" clean || fail 'Cleanup requires credentials.'
+
+credential() {
+    "${1:-$bundle}/bin/gh" auth git-credential get <<<$'protocol=https\nhost=github.com\n'
+}
+
+cd "$HOME/client projects" || exit 1
+[[ $(credential) == *password=client-value* ]] || fail 'Wrong work token.'
+cd home || exit 1
+[[ $(credential) == *password=private-value* ]] || fail 'Wrong nested profile.'
+LOCKED=1 expect_failure 'provision private' credential
+LOCKED=1 "$bundle/bin/gh" auth login --help >/dev/null || fail 'Native login requires BWS.'
+[[ $(GH_TOKEN=explicit credential) == *password=explicit* ]] || fail 'Ignored GH_TOKEN.'
+[[ $(GITHUB_TOKEN=other credential) == *password=other* ]] || fail 'Ignored GITHUB_TOKEN.'
+
+cd "$HOME/client projects-old" || exit 1
+before=$(cat "$HOME/lookups")
+mkdir --parents "$HOME/.config/gh" || exit 1
+printf 'github.com:\n    oauth_token: native\n' >"$HOME/.config/gh/hosts.yml" || exit 1
+[[ $(credential) == *password=native* ]] || fail 'Did not use native credentials.'
+[[ $(cat "$HOME/lookups") == "$before" ]] || fail 'Matched a partial path.'
+[[ $(credential "$fallback") == *password=client-value* ]] || fail 'Ignored the default secret.'

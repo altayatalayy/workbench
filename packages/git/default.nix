@@ -5,14 +5,14 @@
   ...
 }:
 let
-  mappings = lib.filterAttrs (_: file: file != null) config.projects;
+  mappings = lib.filterAttrs (_: entry: entry.config != null) config.git.directories;
   projects = pkgs.writeTextFile {
     name = "git-projects";
     destination = "/share/workbench/projects.config";
     text = lib.concatStrings (
-      lib.mapAttrsToList (directory: file: ''
+      lib.mapAttrsToList (directory: entry: ''
         [includeIf "gitdir:~/${directory}/"]
-            path = "~/.config/git/${file}"
+            path = "~/.config/git/${entry.config}"
       '') mappings
     );
   };

@@ -4,6 +4,7 @@ let
   names = [
     "ai"
     "alacritty"
+    "bws"
     "direnv"
     "docker"
     "fonts"
@@ -12,7 +13,6 @@ let
     "neovim"
     "netbird"
     "recall"
-    "secrets"
     "shell"
     "tmux"
     "utilities"
@@ -24,23 +24,31 @@ let
     programs.${name} = lib.mkDefault true;
   });
 
-  groups = { config, pkgs, ... }: {
-    config = lib.mkMerge (
-      map (
-        name:
-        lib.mkIf config.programs.${name} (
-          import (../packages + "/${name}") {
-            inherit
-              config
-              pkgs
-              inputs
-              lib
-              ;
-          }
-        )
-      ) names
-    );
-  };
+  groups =
+    {
+      config,
+      pkgs,
+      secrets,
+      ...
+    }:
+    {
+      config = lib.mkMerge (
+        map (
+          name:
+          lib.mkIf config.programs.${name} (
+            import (../packages + "/${name}") {
+              inherit
+                config
+                secrets
+                pkgs
+                inputs
+                lib
+                ;
+            }
+          )
+        ) names
+      );
+    };
 
   evaluate =
     {
@@ -49,8 +57,9 @@ let
     }:
     let
       pkgs = inputs.nixpkgs.legacyPackages.${system};
+      secrets = import ./secrets.nix { inherit pkgs lib; };
       evaluated = lib.evalModules {
-        specialArgs = { inherit pkgs names; };
+        specialArgs = { inherit pkgs names secrets; };
         modules = [
           ./options.nix
           groups
@@ -60,7 +69,12 @@ let
     in
     import ./build.nix {
       inherit (evaluated) config;
-      inherit lib pkgs system;
+      inherit
+        lib
+        pkgs
+        system
+        secrets
+        ;
     };
 in
 {

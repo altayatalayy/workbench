@@ -14,20 +14,4 @@ let
     };
   });
 in
-{
-  packages = [
-    pkgs.bitwarden-cli
-    pkgs.libsecret
-    bws
-    (pkgs.writeShellApplication {
-      name = "workbench-secret";
-      bashOptions = [ ];
-      runtimeInputs = [
-        bws
-        pkgs.libsecret
-        pkgs.jq
-      ];
-      text = builtins.readFile ./secret.sh;
-    })
-  ];
-}
+bws

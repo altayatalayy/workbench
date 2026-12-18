@@ -2,22 +2,25 @@
   config,
   lib,
   pkgs,
+  secrets,
   ...
 }:
-let
-  inherit (config.github) tokenId;
-  authenticated = pkgs.writeShellApplication {
-    name = "gh";
-    bashOptions = [ ];
-    runtimeEnv.GITHUB_SECRET_ID = tokenId;
-    text = ''
-      gh=${lib.getExe pkgs.gh}
-      ${builtins.readFile ./gh.sh}
-    '';
-  };
-in
 {
   programs.git = lib.mkDefault true;
-
-  packages = [ pkgs.gh ] ++ lib.optional (tokenId != null) (lib.hiPrio authenticated);
+}
+// secrets.withSecrets {
+  package = pkgs.gh;
+  profiles = config.git.github.secrets;
+  variable = "GH_TOKEN";
+  skip = ''
+    [[ -n $GH_TOKEN || -n $GITHUB_TOKEN ]] && exec "$program" "$@"
+    case $1 in
+        --version | version | help | --help) exec "$program" "$@" ;;
+        auth) [[ $2 == git-credential ]] || exec "$program" "$@" ;;
+    esac
+  '';
+  select = import ../git/profile.nix {
+    inherit lib;
+    inherit (config.git) directories;
+  };
 }

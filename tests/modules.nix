@@ -8,6 +8,11 @@ let
   infrastructure = profile profiles.infrastructure;
   id = "12345678-1234-1234-1234-123456789abc";
 
+  work = {
+    inherit id;
+    account = "company";
+  };
+
   custom = evaluate {
     modules = [
       profiles.infrastructure
@@ -16,23 +21,45 @@ let
         programs.utilities = false;
         dotfiles.git = ./fixtures;
         dotfiles.zsh = null;
-        github.tokenId = id;
-        netbird.setupKeyId = id;
+        git.directories = {
+          "client projects".profile = "work";
+          "client projects/home".profile = "personal";
+        };
+        git.github.secrets = {
+          inherit work;
+          personal = {
+            account = "private";
+            id = "11111111-1111-1111-1111-111111111111";
+          };
+        };
+        netbird.secrets.default = work // {
+          id = "22222222-2222-2222-2222-222222222222";
+        };
         hooks.client = {
           script = ./fixtures/client.sh;
           after = [ "netbird" ];
-          secrets.CLIENT_TOKEN = id;
+          secrets.CLIENT_TOKEN = work;
         };
       }
     ];
   };
 
   rejected = module: !(builtins.tryEval (profile module).order).success;
+  invalidPath =
+    path:
+    rejected {
+      programs.git = true;
+      git.directories.${path} = { };
+    };
   hook = after: {
     script = ./fixtures/client.sh;
     inherit after;
   };
-  bundle = custom.outputs.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  inherit (pkgs.stdenv.hostPlatform) system;
+  fallback = profile {
+    imports = [ profiles.infrastructure ];
+    git.github.secrets.default = work;
+  };
 in
 assert minimal.order == [ ];
 assert
@@ -50,11 +77,14 @@ assert minimal.config.programs.zsh && !minimal.config.programs.docker;
 assert developer.config.programs.docker && developer.dotfiles ? neovim;
 assert !developer.config.programs.netbird;
 assert desktop.dotfiles ? alacritty && !desktop.config.programs.docker;
-assert infrastructure.config.programs.secrets && infrastructure.order == [ ];
+assert infrastructure.config.programs.bws && infrastructure.order == [ ];
+assert !(infrastructure.outputs.apps.${system} ? secret);
+assert fallback.order == [ "bws" ];
 assert custom.dotfiles.git == ./fixtures && !(custom.dotfiles ? zsh);
 assert !custom.config.programs.utilities;
 assert
   custom.order == [
+    "bws"
     "netbird"
     "client"
   ];
@@ -65,49 +95,40 @@ assert rejected {
 };
 assert rejected {
   programs.github = true;
-  github.tokenId = id;
+  git.github.secrets.default = work;
 };
-assert rejected { projects."/absolute" = null; };
-assert rejected { projects."../escape" = null; };
-assert rejected { projects."work/*" = null; };
+assert rejected {
+  imports = [ profiles.infrastructure ];
+  git.github.secrets.default.id = id;
+};
+assert rejected {
+  imports = [ profiles.infrastructure ];
+  git.github.secrets.default = work // {
+    id = "plain-text";
+  };
+};
+assert invalidPath "/absolute";
+assert invalidPath "../escape";
+assert invalidPath "work/*";
 assert rejected {
   programs.git = true;
-  projects.work = "../outside";
+  git.directories.work.config = "../outside";
 };
-assert rejected { projects.work = "work.config"; };
+assert rejected { git.directories.work.config = "work.config"; };
 assert rejected {
   programs.netbird = true;
-  netbird.setupKeyId = id;
+  netbird.secrets.default = work;
 };
-assert rejected { github.tokenId = "plain-text"; };
-pkgs.runCommand "workbench-module-test" { } ''
-  export WORKBENCH="$TMPDIR/profile"
-  mkdir -p "$WORKBENCH/bin"
-  cat >"$WORKBENCH/bin/workbench-secret" <<'STUB'
-  #!${pkgs.runtimeShell}
-  [[ $1 == ${id} && $BWS_ACCESS_TOKEN == machine ]] || exit 1
-  echo client-value
-  STUB
-  chmod +x "$WORKBENCH/bin/workbench-secret"
-
-  export PATH="$WORKBENCH/bin:$PATH"
-  cat >"$WORKBENCH/bin/sudo" <<'STUB'
-  #!${pkgs.runtimeShell}
-  [[ -z $BWS_ACCESS_TOKEN && -z $NETBIRD_SETUP_KEY ]] || exit 1
-  [[ $* == 'netbird up --setup-key-file /dev/stdin' ]] || exit 1
-  [[ $(cat) == client-value ]]
-  STUB
-  chmod +x "$WORKBENCH/bin/sudo"
-  ln -s "$WORKBENCH/bin/sudo" "$WORKBENCH/bin/netbird"
-
-  netbird=${bundle}/share/workbench/lifecycle/netbird
-  BWS_ACCESS_TOKEN=machine "$netbird" install || exit 1
-  "$netbird" update || exit 1
-  "$netbird" clean || exit 1
-
-  client=${bundle}/share/workbench/lifecycle/client
-  BWS_ACCESS_TOKEN=machine "$client" install || exit 1
-  if "$client" update; then exit 1; fi
-  "$client" clean || exit 1
-  touch "$out"
-''
+pkgs.runCommand "workbench-module-test"
+  {
+    nativeBuildInputs = [ pkgs.util-linux ];
+    githubId = id;
+    bundle = custom.outputs.packages.${system}.default;
+    fallback = fallback.outputs.packages.${system}.default;
+    provision = custom.outputs.apps.${system}.secret.program;
+  }
+  ''
+    cd ${../.} || exit 1
+    bash tests/secrets.sh || exit 1
+    touch "$out"
+  ''

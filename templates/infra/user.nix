@@ -2,19 +2,29 @@
 {
   packages = [ pkgs.fd ];
 
-  # Optional Bitwarden Secrets Manager (BWS) setup
-  # 1. Create a separate secret for each GitHub token or NetBird setup key. Give a machine
-  #    account read access to the secrets you use.
-  # 2. Run `nix run .#secret -- --provision` and paste the machine account access token at
-  #    the hidden prompt. This requires an unlocked Secret Service keyring.
-  #    Alternatively, export BWS_ACCESS_TOKEN in your shell. It takes priority over the keyring.
-  # 3. Uncomment either or both settings and replace each UUID with the corresponding BWS
-  #    secret ID. Never put token or key values in this file. Run `nix run .#install`.
+  # Optional Bitwarden Secrets Manager setup
+  # Give each machine account read access to its secrets. Use the secret UUIDs below.
+  # Install and update ask for missing account tokens and save them in your unlocked keyring.
+  # To replace a token, run nix run .#secret -- provision work
+  # Keep all token values out of Nix and Git.
 
-  # github.tokenId = "11111111-1111-1111-1111-111111111111";
-  # netbird.setupKeyId = "22222222-2222-2222-2222-222222222222";
+  # git.directories = {
+  #   "projects/work".profile = "work";
+  #   "projects/personal".profile = "personal";
+  # };
+  # git.github.secrets = {
+  #   work = {
+  #     account = "work";
+  #     id = "11111111-1111-1111-1111-111111111111";
+  #   };
+  #   personal = {
+  #     account = "personal";
+  #     id = "22222222-2222-2222-2222-222222222222";
+  #   };
+  # };
 
-  # GitHub CLI reads the secret on demand unless GH_TOKEN or GITHUB_TOKEN is set.
-  # NetBird uses its setup key during install. Without IDs, sign in after installation
-  # with `gh auth login` and `sudo netbird up`.
+  # netbird.secrets.default = {
+  #   account = "work";
+  #   id = "33333333-3333-3333-3333-333333333333";
+  # };
 }

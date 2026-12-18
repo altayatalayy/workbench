@@ -27,7 +27,7 @@ with modules;
   infrastructure.imports = [
     shell
     git
-    secrets
+    bws
     github
     netbird
   ];

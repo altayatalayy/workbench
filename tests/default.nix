@@ -6,12 +6,6 @@
 {
   modules = import ./modules.nix { inherit pkgs framework; };
 
-  secrets = pkgs.runCommand "workbench-secret-test" { nativeBuildInputs = [ pkgs.jq ]; } ''
-    cd ${../.} || exit 1
-    bash tests/secrets.sh || exit 1
-    touch "$out"
-  '';
-
   style = pkgs.runCommand "workbench-style" { nativeBuildInputs = styleTools; } ''
     cd ${../.} || exit 1
     HOME="$TMPDIR" bash tests/style.sh || exit 1
@@ -24,10 +18,10 @@
         modules = [
           framework.modules.git
           {
-            projects = {
-              "client projects" = "company.config";
-              "client projects/team" = "team.config";
-              sandbox = null;
+            git.directories = {
+              "client projects".config = "company.config";
+              "client projects/team".config = "team.config";
+              sandbox = { };
             };
           }
         ];

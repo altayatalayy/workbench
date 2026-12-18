@@ -1,14 +1,12 @@
-{ lib, names, ... }:
+{
+  lib,
+  names,
+  secrets,
+  ...
+}:
 let
   inherit (lib) mkOption types;
   identifier = types.strMatching "[a-zA-Z][a-zA-Z0-9_-]*";
-  uuid = types.strMatching "[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}";
-  secret = mkOption {
-    type = types.nullOr uuid;
-    default = null;
-    description = "Optional Bitwarden Secrets Manager secret ID.";
-  };
-
   signingKey = mkOption {
     type = types.nullOr types.package;
     default = null;
@@ -39,7 +37,7 @@ let
         default = [ ];
       };
       secrets = mkOption {
-        type = types.attrsOf uuid;
+        type = types.attrsOf secrets.reference;
         default = { };
       };
     };
@@ -59,19 +57,46 @@ in
       description = "Module dotfile directories. Set a group to null to omit it.";
     };
 
-    projects = mkOption {
-      type = types.attrsOf (types.nullOr types.str);
+    git.directories = mkOption {
+      type = types.attrsOf (
+        types.submodule {
+          options = {
+            config = mkOption {
+              type = types.nullOr types.str;
+              default = null;
+            };
+            profile = mkOption {
+              type = types.nullOr identifier;
+              default = null;
+            };
+          };
+        }
+      );
       default = { };
-      description = "Home-relative directories mapped to Git config paths or null.";
       apply = lib.mapAttrs (
-        directory: file:
+        directory: entry:
+        let
+          file = entry.config;
+        in
         if !relativePath directory then
           throw "Invalid home-relative project directory: ${directory}"
         else if file != null && (!relativePath file || builtins.elem file reserved) then
           throw "Invalid Git config for ${directory}: ${file}"
         else
-          file
+          entry
       );
+    };
+
+    git.github.secrets = secrets.option;
+    netbird.secrets.default = mkOption {
+      type = types.nullOr secrets.reference;
+      default = null;
+    };
+
+    runtimeSecrets = mkOption {
+      type = types.listOf secrets.reference;
+      default = [ ];
+      internal = true;
     };
 
     hooks = mkOption {
@@ -88,7 +113,5 @@ in
       };
     };
 
-    github.tokenId = secret;
-    netbird.setupKeyId = secret;
   };
 }

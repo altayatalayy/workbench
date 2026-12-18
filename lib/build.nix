@@ -3,44 +3,62 @@
   lib,
   pkgs,
   system,
+  secrets,
 }:
 let
-  inherit (config) programs hooks;
+  inherit (config) programs git;
+  hookList = lib.attrValues config.hooks;
+  references = config.runtimeSecrets ++ lib.concatMap (hook: lib.attrValues hook.secrets) hookList;
+  accounts = lib.groupBy (ref: ref.account) references;
+  provision = import ../packages/bws/provision.nix { inherit pkgs secrets accounts; };
+  hooks =
+    lib.mapAttrs (
+      _: hook:
+      hook
+      // {
+        after = hook.after ++ lib.optional (hook.secrets != { }) "bws";
+      }
+    ) config.hooks
+    // lib.optionalAttrs (accounts != { }) { bws = provision.hook; };
+
   hookNames = builtins.attrNames hooks;
   validName = name: builtins.match "[a-zA-Z][a-zA-Z0-9_-]*" name != null;
   dependencies = lib.concatMap (name: hooks.${name}.after) hookNames;
   missing = lib.subtractLists hookNames dependencies;
   sorted = lib.toposort (a: b: builtins.elem a hooks.${b}.after) hookNames;
-  needsSecrets =
-    config.github.tokenId != null || lib.any (hook: hook.secrets != { }) (lib.attrValues hooks);
 
   order =
-    if lib.any (file: file != null) (lib.attrValues config.projects) && !programs.git then
-      throw "Enable programs.git for project Git configurations"
+    if git.directories != { } && !programs.git then
+      throw "Enable programs.git for git.directories"
+    else if git.github.secrets != { } && !programs.github then
+      throw "Enable programs.github for GitHub authentication"
+    else if config.netbird.secrets.default != null && !programs.netbird then
+      throw "Enable programs.netbird for NetBird authentication"
+    else if accounts != { } && !programs.bws then
+      throw "Enable programs.bws for BWS authentication"
+    else if config.hooks ? bws then
+      throw "The bws hook name is reserved"
     else if !lib.all validName hookNames then
       throw "Invalid Workbench hook name"
     else if missing != [ ] then
       throw "Missing hooks: ${lib.concatStringsSep ", " missing}"
     else if sorted ? cycle then
       throw "Workbench hook cycle: ${lib.concatStringsSep " -> " sorted.cycle}"
-    else if config.github.tokenId != null && !programs.github then
-      throw "Enable programs.github to use github.tokenId"
-    else if config.netbird.setupKeyId != null && !programs.netbird then
-      throw "Enable programs.netbird to use netbird.setupKeyId"
-    else if needsSecrets && !programs.secrets then
-      throw "Enable programs.secrets for BWS authentication"
     else
-      sorted.result;
+      builtins.deepSeq [ git.directories references ] sorted.result;
 
   dotfiles = lib.filterAttrs (_: path: path != null) config.dotfiles;
   writeList = name: entries: pkgs.writeText name (lib.concatMapStrings (item: "${item}\n") entries);
   manifest = pkgs.linkFarm "workbench-manifest" {
     "share/workbench/order" = writeList "order" order;
-    "share/workbench/projects" = writeList "projects" (builtins.attrNames config.projects);
+    "share/workbench/projects" = writeList "projects" (builtins.attrNames git.directories);
     "share/workbench/dotfiles" = writeList "dotfiles" (lib.attrValues dotfiles);
   };
 
-  lifecycleHook = import ../lifecycle/hook.nix { inherit pkgs; };
+  lifecycleHook = import ../lifecycle/hook.nix {
+    inherit pkgs;
+    auth = secrets;
+  };
   bundle = pkgs.buildEnv {
     name = "workbench";
     paths =
@@ -54,31 +72,25 @@ let
     extraOutputsToInstall = [ "man" ];
   };
 
-  commands = import ../lifecycle {
-    inherit pkgs;
-    hostSetup = import ../platforms {
-      inherit lib;
-      inherit (config) ubuntu;
-    };
-  };
+  commands =
+    import ../lifecycle {
+      inherit pkgs;
+      hostSetup = import ../platforms {
+        inherit lib;
+        inherit (config) ubuntu;
+      };
+    }
+    // lib.optionalAttrs (accounts != { }) { secret = provision.app; };
 in
 {
   inherit config order dotfiles;
   outputs = {
     packages.${system}.default = bundle;
-    apps.${system} =
-      lib.mapAttrs (action: program: {
-        type = "app";
-        meta.description = "Workbench " + action;
-        program = lib.getExe program;
-      }) commands
-      // lib.optionalAttrs programs.secrets {
-        secret = {
-          type = "app";
-          meta.description = "Read a BWS secret or provision the keyring";
-          program = "${bundle}/bin/workbench-secret";
-        };
-      };
+    apps.${system} = lib.mapAttrs (action: program: {
+      type = "app";
+      meta.description = "Workbench " + action;
+      program = lib.getExe program;
+    }) commands;
     checks.${system} = commands;
   };
 }

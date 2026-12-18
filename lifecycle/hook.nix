@@ -1,7 +1,8 @@
-{ pkgs }:
+{ pkgs, auth }:
 {
   name,
-  script,
+  script ? null,
+  text ? builtins.readFile script,
   runtimeInputs,
   runtimeEnv,
   secrets,
@@ -9,27 +10,20 @@
 }:
 let
   inherit (pkgs) lib;
-  loadSecret =
-    key: id:
-    if builtins.match "[A-Z][A-Z0-9_]*" key == null || key == "BWS_ACCESS_TOKEN" then
-      throw "Invalid secret variable ${key} in ${name}"
-    else
-      ''
-        ${key}=$(BWS_ACCESS_TOKEN="$BWS_ACCESS_TOKEN" "$WORKBENCH/bin/workbench-secret" \
-            ${id}) || exit 1
-        export ${key}
-      '';
-
   hook = pkgs.writeShellApplication {
     name = "workbench-${name}-lifecycle";
     bashOptions = [ ];
     inherit runtimeEnv;
-    runtimeInputs = [ pkgs.coreutils ] ++ runtimeInputs;
+    runtimeInputs = [
+      pkgs.coreutils
+    ]
+    ++ runtimeInputs
+    ++ lib.optionals (secrets != { }) auth.runtimeInputs;
 
     text = ''
       ${builtins.readFile ./common.sh}
-      export -n BWS_ACCESS_TOKEN
-      ${builtins.readFile script}
+      unset BWS_ACCESS_TOKEN
+      ${text}
 
       case ''${1:-} in
           install) declare -F install >/dev/null || fail 'Define install() for ${name}.' ;;
@@ -39,10 +33,10 @@ let
 
       ${lib.optionalString (secrets != { }) ''
         if [[ $1 != clean ]]; then
-            ${lib.concatStrings (lib.mapAttrsToList loadSecret secrets)}
+            ${auth.functions}
+            ${lib.concatStrings (lib.mapAttrsToList auth.load secrets)}
         fi
       ''}
-      unset BWS_ACCESS_TOKEN
       "$1"
     '';
   };
