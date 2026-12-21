@@ -141,6 +141,24 @@ GitHub CLI and BWS CLI use one profile per command. A failed lookup stops the co
   `sudo netbird up` after installation.
 - Without profiles, Workbench skips provisioning and installs the original tools.
 
+## Passwordless sudo
+
+All profiles leave this disabled. To allow **every process running as your user** to execute
+any command as root without a password, explicitly opt in from the active checkout's `user.nix`.
+
+```nix
+programs.passwordless-sudo.enable = true;
+```
+
+This includes plugins, coding agents and scripts. A shared module can enable it on every
+machine that imports it. Workbench does not require this option.
+
+Run `nix run .#install` with existing sudo access. Workbench manages only
+`/etc/sudoers.d/99-workbench` for the invoking account. It refuses conflicting files.
+Verify with `sudo -k -n /usr/bin/id -u` (expected output `0`).
+To revoke the rule, set the option to false and reinstall, or uninstall Workbench.
+Other sudo policies remain in effect.
+
 ## Host settings
 
 Bootstrap sets `platform` in `user.nix` to `"ubuntu-24.04"` or `"ubuntu-26.04"` (the default).

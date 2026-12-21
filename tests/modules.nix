@@ -96,6 +96,13 @@ let
     };
     testInvalidHook = rejected { hooks."../invalid" = hook [ ]; };
 
+    testSudoOptIn = noHook "passwordless-sudo" { imports = builtins.attrValues profiles; };
+    testSudoEnabled = !noHook "passwordless-sudo" framework.modules.passwordless-sudo;
+    testSudoConflict = rejected {
+      programs.passwordless-sudo.enable = true;
+      systemFiles."sudoers.d/99-workbench".source = ./fixtures/client.sh;
+    };
+
     testMinimal = minimal.config.programs.zsh.enable;
     testMinimalWithoutDocker = !minimal.config.programs.docker.enable;
     testDeveloper = developer.config.programs.docker.enable && developer.dotfiles ? neovim;

@@ -83,6 +83,11 @@ in
   );
   modules = import ./modules.nix { inherit pkgs framework secrets; };
 
+  passwordless-sudo = run "passwordless-sudo" ../packages/passwordless-sudo {
+    nativeBuildInputs = [ pkgs.util-linux ];
+    inherit (framework.evaluate { modules = [ framework.modules.passwordless-sudo ]; }) generation;
+  };
+
   files = run "files" ../lifecycle/system { };
   composition =
     pkgs.runCommand "workbench-composition"
