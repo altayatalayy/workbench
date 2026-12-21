@@ -52,6 +52,14 @@
         };
       };
 
+      packages = forPkgs (
+        pkgs:
+        workstation.packages.${pkgs.stdenv.hostPlatform.system}
+        // {
+          language-tools = import ./packages/language-tools/package.nix { inherit pkgs; };
+        }
+      );
+
       checks = forPkgs (
         pkgs:
         workstation.checks.${pkgs.stdenv.hostPlatform.system}

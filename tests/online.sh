@@ -31,18 +31,13 @@ prepare_home() {
 }
 
 run_workbench() {
-    local mason_log="$HOME/.local/state/nvim/mason.log"
-
     echo "Running ${1##*/}"
-    if ! PATH="$bin" "$1"; then
-        [[ ! -e $mason_log ]] || cat "$mason_log"
-        fail "${1##*/} failed."
-    fi
+    PATH="$bin" "$1" || fail "${1##*/} failed."
 }
 
 list_installations() {
     find "$data/workbench/tmux-plugins" "$data/nvim/site/pack/core/opt" "$data/nvim/site/parser" \
-        "$data/nvim/mason/packages" "$local_bin" -mindepth 1 -maxdepth 1 | sort
+        "$local_bin" -mindepth 1 -maxdepth 1 | sort
 }
 
 check_installations() {
@@ -59,13 +54,11 @@ check_installations() {
 test_editor() {
     local project="$HOME/project"
 
-    # Verify the fallback exists before testing project precedence.
-    [[ -x $data/nvim/mason/bin/stylua ]] || fail 'Missing Mason fallback.'
     mkdir --parents "$project" || fail 'Cannot create a project.'
     ln --symbolic /bin/true "$project/stylua" || fail 'Cannot create a project tool.'
     timeout 60 env PATH="$project:$bundle/bin" nvim --headless \
         '+lua assert(vim.fn.exepath("stylua") == vim.env.HOME .. "/project/stylua")' \
-        '+lua assert(vim.fn.exepath("shfmt"):find("/mason/bin/shfmt", 1, true))' \
+        "+lua assert(vim.fn.exepath('shfmt') == '$bundle/bin/shfmt')" \
         '+lua assert(#vim.pack.get() > 0)' \
         '+if !empty(v:errmsg) | cquit 1 | endif' +qa || fail 'Editor startup or PATH check failed.'
 }
@@ -87,12 +80,10 @@ test_tmux() (
 test_uninstall() {
     local path
 
-    mkdir "$data/nvim/mason/packages/on-demand" || fail 'Cannot add an on-demand tool.'
     run_workbench "$uninstall"
     run_workbench "$uninstall"
 
-    for path in "$data/workbench" "$data/nvim/site" "$data/nvim/mason/packages/stylua" \
-        "$data/nvim/mason/bin/stylua" "$HOME/.cache/nvim/luac" \
+    for path in "$data/workbench" "$data/nvim/site" "$HOME/.cache/nvim/luac" \
         "$data/claude" "$HOME/.codex/packages/standalone" \
         "$state/profile" "$HOME/.config/nvim/init.lua"; do
         [[ ! -e $path && ! -L $path ]] || fail "Left $path behind."
@@ -102,7 +93,6 @@ test_uninstall() {
     for path in "$HOME/.codex/auth.json" "$data/nvim/harpoon/marks"; do
         [[ $(<"$path") == private ]] || fail "Changed $path."
     done
-    [[ -d $data/nvim/mason/packages/on-demand ]] || fail 'Removed an on-demand Mason tool.'
 }
 
 sleep=$(command -v sleep) || fail 'Cannot find sleep.'

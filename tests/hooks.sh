@@ -125,8 +125,7 @@ test_neovim() {
     local plugins="$data/site/pack/core/opt"
     local kept=("$plugins/user" "$data/site/parser/user.so" "$data/mason/packages/shfmt"
         "$data/harpoon" "$XDG_STATE_HOME/nvim/undo")
-    local managed=("$plugins/managed" "$data/site/parser/managed.so" "$data/mason/packages/stylua"
-        "$data/mason/bin/stylua")
+    local managed=("$plugins/managed" "$data/site/parser/managed.so")
 
     for path in "${kept[@]}"; do
         mkdir --parents "$path" || fail "Cannot create $path."
@@ -135,26 +134,16 @@ test_neovim() {
     write_command "$stubs/nvim" <<NVIM
 [[ -z \$FAIL_EDITOR ]] || exit 1
 mkdir --parents "$plugins/managed" "$data/site/parser" || exit 1
-touch "$data/site/parser/managed.so" || exit 1
-if [[ -n \$MASON_TOOLS ]]; then
-    mkdir --parents "$data/mason/bin" "$data/mason/packages/stylua" || exit 1
-    touch "$data/mason/packages/stylua/stylua" || exit 1
-    ln --symbolic --force ../packages/stylua/stylua "$data/mason/bin/stylua" || exit 1
-    printf 'stylua\nshfmt\n' >>"\$MASON_TOOLS"
-fi
+touch "$data/site/parser/managed.so"
 NVIM
 
     FAIL_EDITOR=1 expect_failure 'Neovim setup failed' run_hooks update
+    # The retry completes the installation. Only the next run updates it.
+    run_hooks update
     run_hooks update
     for path in "${managed[@]}"; do
         [[ -e $path ]] || fail "Setup did not create $path."
     done
-
-    kept+=("$data/mason/packages/on-demand")
-    mkdir "$data/mason/packages/on-demand" || fail 'Cannot install an on-demand tool.'
-    rm "$data/mason/bin/stylua" || fail 'Cannot simulate a missing tool.'
-    run_hooks update
-    [[ -f $data/mason/bin/stylua ]] || fail 'Update skipped Mason.'
 
     run_hooks clean
     run_hooks clean
@@ -170,12 +159,11 @@ test_neovim_without_user_data() {
     local data="$XDG_DATA_HOME/nvim"
 
     write_command "$stubs/nvim" <<NVIM
-mkdir --parents "$data/site/queries/lua" "$data/mason/registries" "$data/mason/packages/stylua"
-echo stylua >>"\$MASON_TOOLS"
+mkdir --parents "$data/site/queries/lua"
 NVIM
     run_hooks install
     run_hooks clean
-    [[ ! -e $data/site && ! -e $data/mason ]] || fail 'Left Neovim installations behind.'
+    [[ ! -e $data/site ]] || fail 'Left Neovim installations behind.'
 }
 
 test_tmux() {

@@ -55,6 +55,15 @@ and place `work.config` beside it. GitHub CLI selects credentials independently 
 **Trust is off by default.** Adding a trusted directory lets any current or future `.envrc` in
 that directory or its subdirectories run without approval, including changes from collaborators.
 
+## Language tools
+
+Neovim enables `language-tools`, which puts language servers, formatters, linters and debug
+adapters on PATH for every editor. The [package](packages/language-tools/package.nix) lists the
+commands. To use them without Neovim, set `programs.language-tools.enable = true;`.
+
+- Tools from a project's development shell win. Add others through `packages`.
+- Outside Workbench, run `nix profile add .#language-tools` from the Workbench checkout.
+
 ## Coding agents
 
 Agents use the pinned [engineering standards](https://github.com/altayatalayy/engineering-standards)

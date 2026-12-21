@@ -5,22 +5,16 @@
   ...
 }:
 let
-  # Keep parser builds and Mason runtimes behind the project's toolchain.
+  # Keep plugin downloads and parser builds behind the project's toolchain.
   tools = with pkgs; [
     tree-sitter
     gcc
 
-    nodejs_24
-    python3
-    python3Packages.pip
-
     bash
     coreutils
-    getconf
     git
     gnugrep
     gnused
-    unzip
     curl
     gnutar
     gzip
@@ -41,6 +35,7 @@ let
 in
 {
   config = lib.mkIf config.programs.neovim.enable {
+    programs.language-tools.enable = lib.mkDefault true;
     packages = [
       neovim
     ];

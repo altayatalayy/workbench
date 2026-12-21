@@ -5,7 +5,6 @@ vim.keymap.set("n", "<leader>fm", function()
 end, { desc = "Format buffer" })
 
 vim.keymap.set("n", "<leader>cl", "<cmd>LspInfo<cr>", { desc = "LSP info" })
-vim.keymap.set("n", "<leader>cm", "<cmd>Mason<cr>", { desc = "Mason" })
 
 vim.keymap.set("n", "gd", vim.lsp.buf.definition, { desc = "Go to definition" })
 vim.keymap.set("n", "gD", vim.lsp.buf.declaration, { desc = "Go to declaration" })

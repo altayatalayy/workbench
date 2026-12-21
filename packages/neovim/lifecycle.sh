@@ -6,15 +6,13 @@ export LC_ALL=C.UTF-8
 
 data="$XDG_DATA_HOME/nvim"
 bytecode="$XDG_CACHE_HOME/nvim/luac"
-mason="$data/mason"
 existing="$WORKBENCH_RECORDS/existing"
 installed="$WORKBENCH_RECORDS/installed"
 managed="$WORKBENCH_RECORDS/managed"
-tools="$WORKBENCH_RECORDS/mason-tools"
 
 list_installed() (
     shopt -s nullglob dotglob
-    entries=("$data"/site/{pack/core/opt,parser,parser-info,queries}/* "$mason"/packages/*)
+    entries=("$data"/site/{pack/core/opt,parser,parser-info,queries}/*)
     ((${#entries[@]} == 0)) || printf '%s\0' "${entries[@]}" | sort --zero-terminated
 )
 
@@ -35,27 +33,21 @@ run_nvim() {
     return "$status"
 }
 
-sync_mason() {
-    local record='vim.fn.writefile(require("plugins.mason"), vim.env.MASON_TOOLS, "a")'
-
-    MASON_TOOLS="$tools" run_nvim "+lua $record" "+$1" \
-        || fail "Neovim setup failed. Check :MasonLog and retry :$1."
-}
-
 install() {
     record_existing
-    WORKBENCH_SYNC=install sync_mason MasonToolsInstallSync
+    WORKBENCH_SYNC=install run_nvim || fail 'Neovim setup failed. Check the messages above.'
 }
 
 update() {
     record_existing
     WORKBENCH_SYNC=update run_nvim '+lua vim.pack.update(nil, {force=true})' \
         || fail 'Neovim plugin update failed. Check the vim.pack messages.'
-    WORKBENCH_SYNC=update sync_mason MasonToolsUpdateSync
+    # Restart so that the updated nvim-treesitter chooses the parser revisions.
+    WORKBENCH_SYNC=update run_nvim || fail 'Neovim parser update failed. Check the messages above.'
 }
 
 clean() {
-    local path paths declared
+    local path paths
 
     [[ -e $existing ]] || return 0
     list_installed >"$installed" || fail 'Cannot list the installed Neovim plugins.'
@@ -63,15 +55,7 @@ clean() {
         || fail 'Cannot compare the Neovim plugins.'
     mapfile -d '' -t paths <"$managed" || fail "Cannot read $managed."
 
-    if [[ -e $tools ]]; then
-        declared=$(<"$tools") || fail "Cannot read $tools."
-    fi
-
     for path in "${paths[@]}"; do
-        # Keep tools that the user installed on demand with :Mason.
-        if [[ $path == "$mason"/* && $'\n'$declared$'\n' != *$'\n'"${path##*/}"$'\n'* ]]; then
-            continue
-        fi
         rm --recursive --force -- "$path" || fail "Cannot remove $path."
     done
 
@@ -79,12 +63,5 @@ clean() {
 
     if [[ -d $data/site ]]; then
         find "$data/site" -type d -empty -delete || fail "Cannot clean $data/site."
-    fi
-    if [[ -d $mason ]]; then
-        find "$mason" -xtype l -delete || fail "Cannot clean $mason."
-        # Without packages, only registry caches remain.
-        rmdir "$mason/packages" 2>/dev/null
-        [[ -d $mason/packages ]] || rm --recursive --force -- "$mason" \
-            || fail "Cannot remove $mason."
     fi
 }
