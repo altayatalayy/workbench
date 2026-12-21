@@ -9,6 +9,10 @@ let
   inherit (lib) mkOption types;
   unit = types.strMatching "[a-zA-Z0-9_@-]+[.](service|timer|socket|target|path)";
   inherit (config.systemd.user) packages units;
+  # Start sockets first, so that services connect to them instead of starting their own servers.
+  enabled = lib.partition (lib.hasSuffix ".socket") (
+    builtins.attrNames (lib.filterAttrs (_: target: target != null) units)
+  );
   sources = pkgs.buildEnv {
     name = "workbench-unit-sources";
     paths = packages;
@@ -47,7 +51,7 @@ in
     ${builtins.readFile ./systemd.sh}
     ${lib.toShellVars {
       units = builtins.attrNames units;
-      enabled_units = builtins.attrNames (lib.filterAttrs (_: target: target != null) units);
+      enabled_units = enabled.right ++ enabled.wrong;
     }}
   '';
 

@@ -34,6 +34,32 @@ let
     '';
   };
 
+  # The first client starts the server through systemd, so the server gets the session
+  # environment instead of the environment of whichever program connected first.
+  socket = pkgs.writeTextDir "lib/systemd/user/tmux.socket" ''
+    [Unit]
+    Description=tmux server socket
+
+    [Socket]
+    # The default socket path while TMUX_TMPDIR is unset.
+    ListenStream=/tmp/tmux-%U/default
+    # tmux rejects a socket directory that other users can access.
+    DirectoryMode=0700
+    SocketMode=0600
+
+    [Install]
+    WantedBy=sockets.target
+  '';
+
+  service = pkgs.writeTextDir "lib/systemd/user/tmux.service" ''
+    [Unit]
+    Description=tmux server
+
+    [Service]
+    # -D keeps the server in the foreground and running without sessions.
+    ExecStart=${tmux}/bin/tmux -D
+  '';
+
   tpm = pkgs.tmuxPlugins.mkTmuxPlugin rec {
     pluginName = "tpm";
     rtpFilePath = "tpm";
@@ -79,6 +105,27 @@ in
       tpm
     ];
     dotfiles.tmux = dotfiles.package;
+
+    systemd.user = {
+      packages = [
+        socket
+        service
+      ];
+      units = {
+        "tmux.socket" = "sockets.target";
+        "tmux.service" = null;
+      };
+    };
+
+    # systemd takes over the socket path and would hide the sessions of a running server.
+    preflight = ''
+      tmux_socket=/tmp/tmux-$(id --user)/default
+      if ! systemctl --user is-active --quiet tmux.socket \
+          && ${lib.getExe' pkgs.netcat-openbsd "nc"} -zU "$tmux_socket" 2>/dev/null; then
+          fail 'A tmux server runs outside systemd. Outside tmux, stop services that start' \
+              'tmux, such as recall-daemon, then run tmux kill-server and retry.'
+      fi
+    '';
 
     hooks.tmux = lib.mkIf (config.dotfiles.tmux != null) {
       script = ./lifecycle.sh;

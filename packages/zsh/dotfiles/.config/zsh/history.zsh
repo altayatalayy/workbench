@@ -1,7 +1,8 @@
 mkdir --parents "$XDG_DATA_HOME/zsh" || return 1
 session=default
 if [[ -n $TMUX ]]; then
-    session=$(tmux display-message -p '#S') || session=default
+    # TMUX holds the server PID. Its own binary still matches it after a tmux upgrade.
+    session=$("/proc/${${TMUX#*,}%%,*}/exe" display-message -p '#S') || session=default
 fi
 export HISTFILE="$XDG_DATA_HOME/zsh/history-${session//\//_}"
 unset session

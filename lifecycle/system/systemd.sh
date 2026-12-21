@@ -16,7 +16,7 @@ enable_units() {
 
 # Track each successful restart separately so a failed restart is retried.
 start_units() {
-    local unit path current record
+    local unit path current record service
     mkdir --parents "$state/units" || fail 'Cannot create the unit records.'
     systemctl --user daemon-reload || fail 'Cannot reload systemd user units.'
     for unit in "$@"; do
@@ -25,6 +25,12 @@ start_units() {
         current=$(sha256sum <"$path") || fail "Cannot read $path."
         if [[ -f $record && $(<"$record") == "$current" ]] \
             && systemctl --user is-active --quiet "$unit"; then
+            continue
+        fi
+        # systemd refuses to restart a socket while its service runs. Keep the record stale.
+        service=${unit%.socket}.service
+        if [[ $unit == *.socket ]] && systemctl --user is-active --quiet "$service"; then
+            echo "Changes to $unit apply after $service stops." >&2
             continue
         fi
 

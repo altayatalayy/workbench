@@ -8,18 +8,6 @@
 }:
 let
   recall = inputs.recall.packages.${pkgs.stdenv.hostPlatform.system}.default;
-  # Recall looks here even when systemd starts it with a minimal PATH.
-  tmux = pkgs.writeShellScript "recall-tmux" (
-    if config.programs.tmux.enable then
-      ''
-        exec "''${XDG_STATE_HOME:-$HOME/.local/state}/workbench/profile/bin/tmux" "$@"
-      ''
-    else
-      ''
-        exec ${lib.getExe pkgs.tmux} "$@"
-      ''
-  );
-
   hotkey = pkgs.writeShellScriptBin "recall-hotkey" ''
     exec "''${XDG_STATE_HOME:-$HOME/.local/state}/workbench/records/recall/recall-hotkey" "$@"
   '';
@@ -46,7 +34,6 @@ in
     ];
 
     dotfiles.recall = pkgs.runCommand "recall-dotfiles" { } ''
-      install -D --mode=0755 ${tmux} "$out/.local/lib/recall/tmux"
       mkdir --parents "$out/.local/share"
       cp --recursive ${recall}/share/gnome-shell "$out/.local/share/"
     '';

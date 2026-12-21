@@ -145,6 +145,9 @@ Uninstall leaves system packages, repositories, groups and security settings in 
 
 - [Security updates](packages/security-updates/module.nix) manages the APT policy by default.
 - The Docker group grants root-equivalent access. Review the [Docker module](packages/docker).
+- The tmux server starts through the `tmux.socket` user unit and gets your login environment.
+  Before the first install, end any tmux server started outside systemd. Install and update
+  leave a running server alone. Restart `tmux.service` to run an upgraded tmux.
 - Recall requires a systemd user session and the default `XDG_DATA_HOME`. Keep an existing
   standalone installation by setting `programs.recall.enable = false;` in `user.nix`.
   Otherwise remove it with its own uninstaller first. Workbench uses sudo to grant
@@ -259,7 +262,8 @@ snaps. Snapd handles refreshes. Uninstall leaves snaps installed.
 For user services, add packages containing `lib/systemd/user/` to `systemd.user.packages`.
 Map unit names to their target in `systemd.user.units`. Use `null` for units started on demand.
 [Recall](packages/recall/module.nix) shows both forms. Workbench links the selected units,
-restarts changed services and stops departing units before unlinking them.
+restarts changed units with sockets first and stops departing units before unlinking them.
+A changed socket waits until its service stops, because systemd cannot restart it before then.
 
 ### Managed system files
 

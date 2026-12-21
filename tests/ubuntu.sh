@@ -86,6 +86,10 @@ test_host_conflicts() {
 
     CONFLICTS=1 expect_failure 'docker.io runc' "$install"
 
+    "$bundle/bin/tmux" -f /dev/null new-session -d || fail 'Cannot start a tmux server.'
+    expect_failure 'tmux server runs outside systemd' "$install"
+    "$bundle/bin/tmux" kill-server || fail 'Cannot stop the tmux server.'
+
     [[ ! -e $HOME/host-log ]] || fail 'Modified packages before reporting conflicts.'
 }
 
@@ -110,11 +114,22 @@ test_install_recovery() {
         || fail 'Recall services are not enabled.'
     [[ -x $state/profile/bin/recall && -x $state/profile/bin/recall-hotkey ]] \
         || fail 'Missing Recall commands.'
-    "$HOME/.local/lib/recall/tmux" -V || fail 'Recall cannot run its private tmux.'
-    [[ $(wc --lines <"$HOME/services") == 2 ]] || fail 'Unexpected user service restart.'
+    [[ $(wc --lines <"$HOME/services") == 3 ]] || fail 'Unexpected user service restart.'
+    [[ $(head --lines=1 "$HOME/services") == 'restart tmux.socket' ]] \
+        || fail 'Started services before their sockets.'
     [[ -L $HOME/.config/nvim/init.lua ]] || fail 'Missing Neovim configuration.'
     expect_actions 'nix build' 'first install' 'second install' \
         'nix build' 'first install' 'second install'
+
+    local output
+    touch "$HOME/active-tmux.service" || exit 1
+    rm "$state/units/tmux.socket" || fail 'Missing the tmux socket record.'
+    output=$("$install" 2>&1) || fail "Cannot install while tmux runs: $output"
+    [[ $output == *'tmux.socket apply after tmux.service stops'* ]] \
+        || fail 'Did not defer the tmux socket restart.'
+    [[ $(wc --lines <"$HOME/services") == 3 ]] || fail 'Restarted a socket in use.'
+    rm "$HOME/active-tmux.service" || exit 1
+    expect_actions 'nix build' 'first install' 'second install'
 }
 
 test_ubuntu_settings() {
@@ -180,7 +195,6 @@ test_update() {
     expect_actions 'flake update' 'second clean' 'nix build' 'first update' 'third install'
     [[ ! -s $HOME/host-log ]] || fail 'Used sudo for satisfied requirements.'
     [[ -d $HOME/projects/changed ]] || fail 'Ignored the incoming generation.'
-    [[ ! -L $HOME/.local/lib/recall/tmux ]] || fail 'Left the Recall tmux link behind.'
     [[ ! -e $HOME/active-recall-daemon.service ]] || fail 'Left the old daemon running.'
     [[ ! -L $HOME/.config/systemd/user/recall-daemon.service ]] || fail 'Left a unit linked.'
     [[ -e $HOME/enabled-docker.service ]] || fail 'Disabled a shared system service.'
