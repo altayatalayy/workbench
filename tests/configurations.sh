@@ -3,7 +3,7 @@
 source tests/common.sh || exit 1
 : "${bundle:?}"
 export WORKBENCH="$bundle" PATH="$bundle/bin:$PATH"
-require_tools cmp direnv git grep ln mkdir mktemp realpath rm stow taplo tmux touch zsh
+require_tools cmp direnv git grep ln mkdir mktemp realpath rm script stow taplo tmux touch zsh
 
 tmp=$(mktemp --directory) || fail 'Cannot create a test directory.'
 trap 'rm --recursive --force -- "$tmp"' EXIT
@@ -20,7 +20,7 @@ prepare_configuration() {
     mkdir --parents "$state" "$extras"/{git,zsh,shell,alacritty,tmux} || fail 'Setup failed.'
     ln --symbolic "$bundle" "$state/profile" || fail 'Cannot set the active profile.'
     printf '[user]\n    name = Example\n' >"$extras/git/user.config" || exit 1
-    echo 'export FROM_SHELL=ready' >"$extras/shell/personal.sh" || exit 1
+    echo 'export FROM_SHELL=ready EDITOR=nano VISUAL=nano' >"$extras/shell/personal.sh" || exit 1
     echo "export FROM_ZSH=\$FROM_SHELL" >"$extras/zsh/personal.zsh" || exit 1
     echo 'set -g @example ready' >"$extras/tmux/personal.conf" || exit 1
     touch "$extras/alacritty/personal.toml" || exit 1
@@ -52,12 +52,29 @@ test_entry_files() {
     [[ ! -e $config/zsh/prompt.zsh ]] || fail 'Disabled prompt is still present.'
     zsh -ic '[[ $FROM_ZSH == ready ]]' || fail 'Zsh did not load shell and Zsh settings.'
 
+    # fzf only installs its widgets on an interactive terminal.
+    local completion
+    # Zsh expands the widget and completion names inside the terminal.
+    # shellcheck disable=SC2016
+    completion='[[ $(bindkey "^I") == *fzf-completion && -n ${_comps[git]} ]]'
+    TERM=xterm script --quiet --return --command "zsh -ic '$completion'" /dev/null </dev/null \
+        || fail 'Zsh completion is unavailable.'
+
     local imports
     imports=$(taplo get general.import <"$config/alacritty/alacritty.toml") \
         || fail 'Invalid Alacritty imports.'
     grep --fixed-strings --line-regexp --quiet "$config/alacritty/personal.toml" \
         <<<"${imports//\~/$HOME}" \
         || fail 'Missing Alacritty import.'
+}
+
+test_zsh_history() {
+    local output
+    # Recall the older matching command, skipping the unrelated entry.
+    output=$(printf 'echo match-one\necho unrelated\necho match-two\necho ma\033[A\033[A\nexit\n' \
+        | TERM=xterm script --quiet --return --command 'zsh -i' /dev/null) \
+        || fail 'Cannot run interactive Zsh.'
+    [[ $(grep -c $'^match-one\r$' <<<"$output") == 2 ]] || fail 'Zsh prefix search failed.'
 }
 
 test_tmux() (
@@ -90,5 +107,6 @@ test_direnv_trust() {
 prepare_configuration
 test_agent_instructions
 test_entry_files
+test_zsh_history
 test_tmux || exit 1
 test_direnv_trust

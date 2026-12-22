@@ -22,6 +22,7 @@ in
     packages = [
       pkgs.git
       pkgs.git-lfs
+      pkgs.delta
     ];
     dotfiles.git = git.package;
   };

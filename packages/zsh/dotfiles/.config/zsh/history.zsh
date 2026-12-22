@@ -4,10 +4,11 @@ if [[ -n $TMUX ]]; then
     # TMUX holds the server PID. Its own binary still matches it after a tmux upgrade.
     session=$("/proc/${${TMUX#*,}%%,*}/exe" display-message -p '#S') || session=default
 fi
-export HISTFILE="$XDG_DATA_HOME/zsh/history-${session//\//_}"
+typeset +x HISTFILE="$XDG_DATA_HOME/zsh/history-${session//\//_}"
 unset session
 
-HISTSIZE=10000
-SAVEHIST=10000
+HISTSIZE=60000
+SAVEHIST=50000
 setopt APPEND_HISTORY SHARE_HISTORY HIST_VERIFY HIST_FIND_NO_DUPS
 setopt HIST_IGNORE_DUPS HIST_SAVE_NO_DUPS HIST_IGNORE_SPACE
+setopt HIST_EXPIRE_DUPS_FIRST HIST_REDUCE_BLANKS HIST_NO_STORE

@@ -19,7 +19,7 @@ In `user.nix`, set individual programs, project directories and configuration fi
 ```nix
 { pkgs, ... }:
 {
-  packages = [ pkgs.fd ];
+  packages = [ pkgs.hello ];
   programs.copilot.enable = false;
 
   programs.zsh.disabledConfig = [ "prompt.zsh" ];
@@ -58,6 +58,15 @@ and place `work.config` beside it. GitHub CLI selects credentials independently 
 
 **Trust is off by default.** Adding a trusted directory lets any current or future `.envrc` in
 that directory or its subdirectories run without approval, including changes from collaborators.
+
+## Terminal tools
+
+Zsh uses vi mode. Tab completes commands and paths. Use Ctrl-T to insert a file, Alt-C
+to change directories and Ctrl-R to search history. With utilities enabled, Ctrl-T uses
+fd and previews files with bat. Use `ll` and `la` for detailed eza listings.
+
+Git uses delta for interactive diffs, remembers conflict resolutions and enables
+autosquash and autostash for rebases. Use `git --no-pager diff` for plain output.
 
 ## Language tools
 

@@ -13,10 +13,10 @@ let
     defaults = [
       ./dotfiles/.config/zsh/history.zsh
       ./dotfiles/.config/zsh/aliases.zsh
-      ./dotfiles/.config/zsh/integrations.zsh
-      ./dotfiles/.config/zsh/completion.zsh
-      ./dotfiles/.config/zsh/prompt.zsh
       ./dotfiles/.config/zsh/bindings.zsh
+      ./dotfiles/.config/zsh/completion.zsh
+      ./dotfiles/.config/zsh/integrations.zsh
+      ./dotfiles/.config/zsh/prompt.zsh
     ];
     files.".zshenv" = ./dotfiles/.zshenv;
     render =

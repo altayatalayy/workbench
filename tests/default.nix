@@ -107,6 +107,7 @@ in
     nativeBuildInputs = [
       pkgs.stow
       pkgs.taplo
+      pkgs.util-linux
     ];
     required = lib.concatStringsSep "\n" consumer.config.directories;
     groups = lib.concatMapStringsSep "\n" (path: "${path}") (lib.attrValues consumer.dotfiles);
