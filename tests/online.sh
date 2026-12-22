@@ -69,16 +69,13 @@ test_uninstall() {
     run_workbench "$uninstall"
     run_workbench "$uninstall"
 
-    for path in "$data/nvim/site" "$HOME/.cache/nvim/luac" \
-        "$data/claude" "$HOME/.codex/packages/standalone" \
-        "$state/profile" "$HOME/.config/nvim/init.lua"; do
+    for path in "$state/profile" "$HOME/.config/nvim/init.lua"; do
         [[ ! -e $path && ! -L $path ]] || fail "Left $path behind."
     done
-    [[ -z $(find "$local_bin" -mindepth 1) ]] || fail 'Left commands in ~/.local/bin.'
-
     for path in "$HOME/.codex/auth.json" "$data/nvim/harpoon/marks"; do
         [[ $(<"$path") == private ]] || fail "Changed $path."
     done
+    check_installations
 }
 
 prepare_home

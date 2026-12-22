@@ -27,11 +27,7 @@ local parsers = {
 }
 
 local ts = require("nvim-treesitter")
+local installation = ts.install(parsers)
 if vim.env.WORKBENCH_SYNC then
-    ts.install(parsers):wait(300000)
-    if vim.env.WORKBENCH_SYNC == "update" then
-        ts.update(parsers):wait(300000)
-    end
-else
-    ts.install(parsers)
+    assert(installation:wait(300000), "Cannot install every parser.")
 end

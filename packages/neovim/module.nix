@@ -43,10 +43,7 @@ in
 
     hooks.neovim = {
       script = ./lifecycle.sh;
-      runtimeInputs = [
-        neovim
-        pkgs.findutils
-      ];
+      runtimeInputs = [ neovim ];
     };
   };
 }

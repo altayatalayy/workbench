@@ -1,67 +1,41 @@
 # shellcheck shell=bash
-: "${XDG_CACHE_HOME:?}" "${XDG_DATA_HOME:?}" "${WORKBENCH_RECORDS:?}"
+: "${XDG_DATA_HOME:?}" "${WORKBENCH_RECORDS:?}"
 
 unset NVIM_APPNAME VIMINIT
 export LC_ALL=C.UTF-8
 
-data="$XDG_DATA_HOME/nvim"
-bytecode="$XDG_CACHE_HOME/nvim/luac"
-existing="$WORKBENCH_RECORDS/existing"
-installed="$WORKBENCH_RECORDS/installed"
-managed="$WORKBENCH_RECORDS/managed"
+site="$XDG_DATA_HOME/nvim/site"
+unfinished="$WORKBENCH_RECORDS/unfinished"
 
-list_installed() (
-    shopt -s nullglob dotglob
-    entries=("$data"/site/{pack/core/opt,parser,parser-info,queries}/*)
-    ((${#entries[@]} == 0)) || printf '%s\0' "${entries[@]}" | sort --zero-terminated
+list_downloads() (
+    shopt -s nullglob
+    printf '%s\n' "$site"/{pack/core/opt,parser,parser-info,queries}/* | sort
 )
 
-# Remember what clean() must keep before Neovim adds anything.
-record_existing() {
-    [[ ! -e $existing ]] || return 0
-    list_installed >"$existing.pending" || fail 'Cannot list the existing Neovim plugins.'
-    mv "$existing.pending" "$existing" || fail "Cannot write $existing."
-}
+# Neovim mistakes interrupted downloads for complete ones. Until a setup succeeds, keep a list
+# of what it started with and remove everything else before the next attempt.
+prepare_downloads() {
+    local -a partial=()
 
-run_nvim() {
-    local status
+    if [[ ! -f $unfinished ]]; then
+        list_downloads >"$unfinished.pending" || fail 'Cannot list the Neovim plugins.'
+        mv "$unfinished.pending" "$unfinished" || fail "Cannot write $unfinished."
+        return
+    fi
 
-    timeout 15m nvim --headless "$@" '+if !empty(v:errmsg) | cquit 1 | endif' +qa
-    status=$?
-    # Headless Neovim omits the final newline.
-    echo
-    return "$status"
+    mapfile -t partial < <(list_downloads | comm -13 "$unfinished" -)
+    ((${#partial[@]} == 0)) || rm --recursive --force -- "${partial[@]}" \
+        || fail 'Cannot remove interrupted Neovim downloads.'
 }
 
 install() {
-    record_existing
-    WORKBENCH_SYNC=install run_nvim || fail 'Neovim setup failed. Check the messages above.'
-}
+    local status
 
-update() {
-    record_existing
-    WORKBENCH_SYNC=update run_nvim '+lua vim.pack.update(nil, {force=true})' \
-        || fail 'Neovim plugin update failed. Check the vim.pack messages.'
-    # Restart so that the updated nvim-treesitter chooses the parser revisions.
-    WORKBENCH_SYNC=update run_nvim || fail 'Neovim parser update failed. Check the messages above.'
-}
-
-clean() {
-    local path paths
-
-    [[ -e $existing ]] || return 0
-    list_installed >"$installed" || fail 'Cannot list the installed Neovim plugins.'
-    comm --zero-terminated -23 "$installed" "$existing" >"$managed" \
-        || fail 'Cannot compare the Neovim plugins.'
-    mapfile -d '' -t paths <"$managed" || fail "Cannot read $managed."
-
-    for path in "${paths[@]}"; do
-        rm --recursive --force -- "$path" || fail "Cannot remove $path."
-    done
-
-    rm --recursive --force -- "$bytecode" || fail "Cannot remove $bytecode."
-
-    if [[ -d $data/site ]]; then
-        find "$data/site" -type d -empty -delete || fail "Cannot clean $data/site."
-    fi
+    prepare_downloads
+    WORKBENCH_SYNC=1 nvim --headless '+if !empty(v:errmsg) | cquit 1 | endif' +qa
+    status=$?
+    # Headless Neovim omits the final newline.
+    echo
+    ((status == 0)) || fail 'Neovim setup failed. Check the messages above.'
+    rm "$unfinished" || fail "Cannot remove $unfinished."
 }

@@ -47,54 +47,20 @@ expect_log() {
 }
 
 test_ai_tools() {
-    local file kept=("$HOME/.codex/auth.json" "$HOME/.claude/settings.json" "$HOME/.copilot/config")
-
-    for file in "${kept[@]}"; do
-        mkdir --parents "${file%/*}" || fail 'Cannot create user data.'
-        echo private >"$file" || fail 'Cannot create user data.'
-    done
+    write_command "$stubs/copilot" </dev/null
 
     FAIL_INSTALLER=claude expect_failure 'The claude installer failed' run_hooks install
     expect_log 'codex install' 'claude install'
+
+    # An interrupted download can leave a broken command behind.
+    write_command "$bin/claude" <<<'exit 1'
     run_hooks install
     run_hooks install
-    expect_log 'claude install' 'copilot install'
+    expect_log 'claude install'
+    [[ ! -e $bin/copilot ]] || fail 'Replaced an existing command.'
 
-    run_hooks update
-    expect_log 'codex update' 'claude update' 'copilot update'
-
-    mkdir --parents "$XDG_CACHE_HOME/copilot/pkg" || fail 'Cannot create a Copilot update.'
-    run_hooks clean codex
-    [[ -x $bin/codex && ! -e $bin/claude && ! -e $bin/copilot ]] \
-        || fail 'Profile change did not keep only Codex.'
     run_hooks clean
-    run_hooks clean
-    [[ -z $(find "$bin" -mindepth 1) ]] || fail 'Left an AI command behind.'
-    for file in "$HOME/.codex/packages/standalone" "$XDG_DATA_HOME/claude" \
-        "$XDG_CACHE_HOME/copilot/pkg"; do
-        [[ ! -e $file ]] || fail "Left $file behind."
-    done
-    for file in "${kept[@]}"; do
-        [[ $(<"$file") == private ]] || fail "Changed $file."
-    done
-}
-
-test_independent_ai_tools() {
-    mkdir --parents "$XDG_DATA_HOME/claude/versions" || fail 'Cannot create a Claude install.'
-    write_command "$XDG_DATA_HOME/claude/versions/1" </dev/null
-    ln --symbolic "$XDG_DATA_HOME/claude/versions/1" "$bin/claude" || fail 'Cannot link Claude.'
-    write_command "$stubs/copilot" </dev/null
-
-    run_hooks install
-    expect_log 'codex install'
-    run_hooks update
-    expect_log 'codex update'
-
-    # The user replaces the managed command.
-    ln --symbolic --force "$stubs/copilot" "$bin/codex" || fail 'Cannot replace Codex.'
-    run_hooks clean
-    [[ -x $bin/claude && -L $bin/codex ]] || fail 'Removed an independent AI tool.'
-    [[ ! -e $HOME/.codex/packages/standalone ]] || fail 'Left Codex behind.'
+    [[ -x $bin/codex && -x $bin/claude ]] || fail 'Removed a command that updates itself.'
 }
 
 test_recall() {
@@ -121,49 +87,24 @@ GJS
 }
 
 test_neovim() {
-    local data="$XDG_DATA_HOME/nvim" path
-    local plugins="$data/site/pack/core/opt"
-    local kept=("$plugins/user" "$data/site/parser/user.so" "$data/mason/packages/shfmt"
-        "$data/harpoon" "$XDG_STATE_HOME/nvim/undo")
-    local managed=("$plugins/managed" "$data/site/parser/managed.so")
+    local site="$XDG_DATA_HOME/nvim/site"
+    local plugins="$site/pack/core/opt"
 
-    for path in "${kept[@]}"; do
-        mkdir --parents "$path" || fail "Cannot create $path."
-        touch "$path/data" || fail "Cannot write to $path."
-    done
+    mkdir --parents "$plugins/user" "$site/parser" || fail 'Cannot create Neovim data.'
+    touch "$site/parser/user.so" || fail 'Cannot create a parser.'
     write_command "$stubs/nvim" <<NVIM
-[[ -z \$FAIL_EDITOR ]] || exit 1
-mkdir --parents "$plugins/managed" "$data/site/parser" || exit 1
-touch "$data/site/parser/managed.so"
+[[ \$WORKBENCH_SYNC == 1 && ! -e "$plugins/partial" ]] || exit 1
+[[ -z \$FAIL_EDITOR ]] || { mkdir "$plugins/partial"; exit 1; }
+mkdir --parents "$plugins/new"
 NVIM
 
-    FAIL_EDITOR=1 expect_failure 'Neovim setup failed' run_hooks update
-    # The retry completes the installation. Only the next run updates it.
-    run_hooks update
-    run_hooks update
-    for path in "${managed[@]}"; do
-        [[ -e $path ]] || fail "Setup did not create $path."
-    done
-
-    run_hooks clean
-    run_hooks clean
-    for path in "${managed[@]}"; do
-        [[ ! -e $path && ! -L $path ]] || fail "Left $path behind."
-    done
-    for path in "${kept[@]}"; do
-        [[ -e $path ]] || fail "Removed $path."
-    done
-}
-
-test_neovim_without_user_data() {
-    local data="$XDG_DATA_HOME/nvim"
-
-    write_command "$stubs/nvim" <<NVIM
-mkdir --parents "$data/site/queries/lua"
-NVIM
+    FAIL_EDITOR=1 expect_failure 'Neovim setup failed' run_hooks install
+    [[ -d $plugins/partial ]] || fail 'Expected an interrupted download.'
+    run_hooks install
     run_hooks install
     run_hooks clean
-    [[ ! -e $data/site ]] || fail 'Left Neovim installations behind.'
+    [[ -d $plugins/new && -d $plugins/user && -f $site/parser/user.so ]] \
+        || fail 'Removed Neovim downloads.'
 }
 
 test_chromium() {
@@ -191,7 +132,5 @@ XDG
 
 run_test test_chromium "${chromium:?}"
 run_test test_ai_tools "${ai:?}"
-run_test test_independent_ai_tools "${ai:?}"
 run_test test_recall "${recall:?}"
 run_test test_neovim "${neovim:?}"
-run_test test_neovim_without_user_data "${neovim:?}"

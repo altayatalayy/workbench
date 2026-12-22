@@ -1,7 +1,6 @@
 {
   name,
   instructions,
-  script,
   installer,
 }:
 {
@@ -38,10 +37,13 @@ in
     );
 
     hooks.${name} = {
-      profiles.default.environment.INSTALLER = "${pkgs.fetchurl installer}";
-      script = builtins.readFile ./common.sh + builtins.readFile script;
+      script = ./lifecycle.sh;
+      profiles.default.environment = {
+        COMMAND = name;
+        INSTALLER = "${pkgs.fetchurl installer}";
+      };
 
-      # The vendor installers and updaters call these tools.
+      # The vendor installers call these tools.
       runtimeInputs = with pkgs; [
         bash
         curl
