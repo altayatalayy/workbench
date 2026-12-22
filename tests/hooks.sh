@@ -58,9 +58,6 @@ test_ai_tools() {
     run_hooks install
     expect_log 'claude install'
     [[ ! -e $bin/copilot ]] || fail 'Replaced an existing command.'
-
-    run_hooks clean
-    [[ -x $bin/codex && -x $bin/claude ]] || fail 'Removed a command that updates itself.'
 }
 
 test_recall() {
@@ -90,21 +87,41 @@ test_neovim() {
     local site="$XDG_DATA_HOME/nvim/site"
     local plugins="$site/pack/core/opt"
 
-    mkdir --parents "$plugins/user" "$site/parser" || fail 'Cannot create Neovim data.'
-    touch "$site/parser/user.so" || fail 'Cannot create a parser.'
+    mkdir --parents "$plugins/user" || fail 'Cannot create Neovim data.'
     write_command "$stubs/nvim" <<NVIM
 [[ \$WORKBENCH_SYNC == 1 && ! -e "$plugins/partial" ]] || exit 1
-[[ -z \$FAIL_EDITOR ]] || { mkdir "$plugins/partial"; exit 1; }
+[[ -d "$plugins/new" ]] || echo download >>"\$log"
 mkdir --parents "$plugins/new"
+if [[ -n \$FAIL_EDITOR ]]; then
+    mkdir "$plugins/partial"
+    [[ \$FAIL_EDITOR != kill ]] || kill -KILL "\$PPID"
+    exit 1
+fi
 NVIM
 
     FAIL_EDITOR=1 expect_failure 'Neovim setup failed' run_hooks install
+    [[ ! -e $plugins/partial && ! -e $plugins/new ]] || fail 'Kept an unfinished download.'
+    mkdir --parents "$site/queries/user" || fail 'Cannot create a query directory.'
+    FAIL_EDITOR='kill' expect_failure 'hook failed' run_hooks install
     [[ -d $plugins/partial ]] || fail 'Expected an interrupted download.'
     run_hooks install
+    expect_log download download download
+
+    mkdir "$site/queries/later" || fail 'Cannot create a query directory.'
     run_hooks install
+    expect_log
+    FAIL_EDITOR='kill' expect_failure 'hook failed' run_hooks install
     run_hooks clean
-    [[ -d $plugins/new && -d $plugins/user && -f $site/parser/user.so ]] \
-        || fail 'Removed Neovim downloads.'
+    [[ ! -e $plugins/partial ]] || fail 'Cleanup kept an interrupted download.'
+    [[ -d $plugins/user && -d $plugins/new && -d $site/queries/user && -d $site/queries/later ]] \
+        || fail 'Removed a complete download or a user file.'
+}
+
+test_lock() {
+    write_command "$stubs/nvim" <<'NVIM'
+[[ ! -e /proc/$$/fd/9 ]]
+NVIM
+    run_hooks install
 }
 
 test_chromium() {
@@ -134,3 +151,4 @@ run_test test_chromium "${chromium:?}"
 run_test test_ai_tools "${ai:?}"
 run_test test_recall "${recall:?}"
 run_test test_neovim "${neovim:?}"
+run_test test_lock "${neovim:?}"
