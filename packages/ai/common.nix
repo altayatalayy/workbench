@@ -40,7 +40,7 @@ in
       script = ./lifecycle.sh;
       profiles.default.environment = {
         COMMAND = name;
-        INSTALLER = "${pkgs.fetchurl installer}";
+        INSTALLER = installer;
       };
 
       # The vendor installers call these tools.

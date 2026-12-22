@@ -2,6 +2,8 @@
 : "${COMMAND:?}" "${INSTALLER:?}"
 
 install() {
+    local script
+
     # Vendor installers edit shell startup files when their target is missing from PATH.
     export PATH="$PATH:$HOME/.local/bin"
 
@@ -10,6 +12,9 @@ install() {
         return 0
     fi
 
-    CODEX_NON_INTERACTIVE=1 bash "$INSTALLER" || fail "The $COMMAND installer failed."
+    # Download the whole script first, so a lost connection cannot run half of it.
+    script=$(curl --fail --silent --show-error --location --proto '=https' "$INSTALLER") \
+        || fail "Cannot download the $COMMAND installer from $INSTALLER."
+    CODEX_NON_INTERACTIVE=1 bash <<<"$script" || fail "The $COMMAND installer failed."
     "$COMMAND" --version || fail "The $COMMAND installer did not provide a working command."
 }

@@ -3,11 +3,6 @@
   lib,
 }:
 let
-  vendor = after: {
-    inherit after;
-    profiles.default.environment.INSTALLER = lib.mkForce "${./fixtures/vendor.sh}";
-  };
-
   # Keep the real hook generators and let the test supply external commands on PATH.
   profile =
     names: settings:
@@ -24,9 +19,8 @@ let
 in
 {
   ai = profile [ "codex" "claude" "copilot" ] {
-    hooks.codex = vendor [ ];
-    hooks.claude = vendor [ "codex" ];
-    hooks.copilot = vendor [ "claude" ];
+    hooks.claude.after = [ "codex" ];
+    hooks.copilot.after = [ "claude" ];
   };
   chromium = profile [ "chromium" ] { programs.chromium.defaultBrowser = true; };
   recall = profile [ "recall" ] { };

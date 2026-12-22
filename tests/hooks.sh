@@ -48,7 +48,13 @@ expect_log() {
 
 test_ai_tools() {
     write_command "$stubs/copilot" </dev/null
+    write_command "$stubs/curl" <<'CURL'
+[[ -z $OFFLINE && ${!#} == https://* ]] || exit 1
+cat tests/fixtures/vendor.sh
+CURL
 
+    OFFLINE=1 expect_failure 'Cannot download the codex installer' run_hooks install
+    expect_log
     FAIL_INSTALLER=claude expect_failure 'The claude installer failed' run_hooks install
     expect_log 'codex install' 'claude install'
 

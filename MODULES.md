@@ -32,9 +32,8 @@ In `user.nix`, set individual programs, project directories and configuration fi
 ```
 
 - The developer profile enables Claude Code, Codex and Copilot. All starter
-  templates disable Claude Code in `user.nix`. Nix checks installer scripts against pinned
-  hashes. Review a changed script before updating its hash in the package module.
-  Workbench installs missing agents. They manage their own releases.
+  templates disable Claude Code in `user.nix`. Workbench downloads and runs the vendor's
+  current installer when an agent is missing. Agents manage their own releases.
 - Workbench installs missing Neovim plugins and parsers. To update them, run
   `:lua vim.pack.update()`, restart Neovim and run `:TSUpdate`.
 - For `shell`, `zsh`, `tmux`, `alacritty` and `git`, Workbench generates the entry file.

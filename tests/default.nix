@@ -101,7 +101,7 @@ in
 
   style = run "style" ../. { nativeBuildInputs = styleTools; };
   dotfiles = run "dotfiles" ../lifecycle { nativeBuildInputs = [ pkgs.stow ]; };
-  hooks = run "hooks" lib.fileset.empty (import ./hooks.nix { inherit framework lib; });
+  hooks = run "hooks" ./fixtures/vendor.sh (import ./hooks.nix { inherit framework lib; });
 
   configurations = run "configurations" (lib.fileset.union ../lifecycle ./fixtures) {
     nativeBuildInputs = [
