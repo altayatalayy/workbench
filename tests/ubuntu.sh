@@ -200,6 +200,20 @@ test_update() {
     [[ -e $HOME/enabled-docker.service ]] || fail 'Disabled a shared system service.'
 }
 
+test_tmux_plugins() {
+    local keys
+    trap 'tmux kill-server' EXIT
+    tmux new-session -d -s test || fail 'Cannot start tmux.'
+
+    # Wait for a plugin binding without depending on a particular plugin or key.
+    for _ in {1..50}; do
+        keys=$(tmux list-keys) || fail 'Cannot list the tmux key bindings.'
+        [[ $keys != *"$WORKBENCH/share/tmux-plugins/"* ]] || return 0
+        sleep 0.2
+    done
+    fail 'No tmux plugin binding was loaded.'
+}
+
 test_desktop_login() (
     generator=/usr/lib/systemd/user-environment-generators/30-systemd-environment-d-generator
     settings=$(XDG_DATA_DIRS=/usr/share/gnome:/usr/share "$generator") \
@@ -208,6 +222,7 @@ test_desktop_login() (
         case $setting in
             PATH=*) export PATH="${setting#*=}" ;;
             TERMINFO_DIRS=*) export TERMINFO_DIRS="${setting#*=}" ;;
+            WORKBENCH=*) export WORKBENCH="${setting#*=}" ;;
             XDG_DATA_DIRS=*) export XDG_DATA_DIRS="${setting#*=}" ;;
         esac
     done <<<"$settings"
@@ -227,6 +242,8 @@ test_desktop_login() (
 
     font=$(fc-match --format='%{file}' 'Hack Nerd Font') || fail 'Font lookup failed.'
     [[ $font == "$state/profile/share/fonts/"* ]] || fail "Unexpected font match: $font."
+
+    test_tmux_plugins
 )
 
 test_uninstall() {

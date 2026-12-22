@@ -120,9 +120,9 @@ let
     testDisableStandards = withoutCodex {
       engineering-standards.enable = false;
     };
-    testDisableTmuxPlugins = noHook "tmux" {
+    testInvalidTmuxPlugin = rejected {
       programs.tmux.enable = true;
-      dotfiles.tmux = null;
+      programs.tmux.plugins = [ pkgs.hello ];
     };
     testTerminalRecall = desktop.config.programs.recall.enable;
     testChromiumWithoutBrowser = noHook "chromium" framework.modules.chromium;

@@ -36,8 +36,8 @@ run_workbench() {
 }
 
 list_installations() {
-    find "$data/workbench/tmux-plugins" "$data/nvim/site/pack/core/opt" "$data/nvim/site/parser" \
-        "$local_bin" -mindepth 1 -maxdepth 1 | sort
+    find "$data/nvim/site/pack/core/opt" "$data/nvim/site/parser" "$local_bin" \
+        -mindepth 1 -maxdepth 1 | sort
 }
 
 check_installations() {
@@ -63,27 +63,13 @@ test_editor() {
         '+if !empty(v:errmsg) | cquit 1 | endif' +qa || fail 'Editor startup or PATH check failed.'
 }
 
-test_tmux() (
-    export PATH="$bundle/bin" WORKBENCH="$state/profile"
-    trap 'tmux kill-server' EXIT
-    tmux new-session -d -s test || fail 'Cannot start tmux.'
-
-    # Wait for a plugin binding without depending on a particular plugin or key.
-    for _ in {1..50}; do
-        keys=$(tmux list-keys) || fail 'Cannot list the tmux key bindings.'
-        [[ $keys != *"$data/workbench/tmux-plugins/"* ]] || return 0
-        "$sleep" 0.2
-    done
-    fail 'No tmux plugin binding was loaded.'
-)
-
 test_uninstall() {
     local path
 
     run_workbench "$uninstall"
     run_workbench "$uninstall"
 
-    for path in "$data/workbench" "$data/nvim/site" "$HOME/.cache/nvim/luac" \
+    for path in "$data/nvim/site" "$HOME/.cache/nvim/luac" \
         "$data/claude" "$HOME/.codex/packages/standalone" \
         "$state/profile" "$HOME/.config/nvim/init.lua"; do
         [[ ! -e $path && ! -L $path ]] || fail "Left $path behind."
@@ -95,7 +81,6 @@ test_uninstall() {
     done
 }
 
-sleep=$(command -v sleep) || fail 'Cannot find sleep.'
 prepare_home
 
 run_workbench "$install"
@@ -106,7 +91,6 @@ after=$(list_installations) || fail 'Cannot list the installations.'
 [[ $before == "$after" ]] || fail 'Repeated installation changed the installed tools.'
 
 test_editor
-test_tmux || exit 1
 run_workbench "$update"
 check_installations
 test_uninstall

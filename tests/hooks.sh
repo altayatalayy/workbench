@@ -166,31 +166,6 @@ NVIM
     [[ ! -e $data/site ]] || fail 'Left Neovim installations behind.'
 }
 
-test_tmux() {
-    local plugins="$XDG_DATA_HOME/workbench/tmux-plugins"
-
-    export TPM="$tmp/tpm" PLUGIN_DIR=workbench/tmux-plugins
-    mkdir --parents "$TPM/bin" "$XDG_DATA_HOME/tmux/plugins" || fail 'Cannot prepare TPM.'
-    write_command "$stubs/tmux" <<'TMUX'
-[[ -z $TMUX && -d $TMUX_TMPDIR ]]
-TMUX
-    write_command "$TPM/bin/install_plugins" <<INSTALL
-mkdir --parents "$plugins/one"
-INSTALL
-    write_command "$TPM/bin/update_plugins" <<<"echo \"\$REPORT\"; echo update >>'$log'"
-
-    TMUX=user run_hooks install
-    [[ -d $plugins/one ]] || fail 'No tmux plugins installed.'
-    REPORT='"one" update success' run_hooks update
-    expect_log update
-    REPORT='"one" update fail' expect_failure 'could not update tmux plugins' run_hooks update
-
-    run_hooks clean
-    run_hooks clean
-    [[ ! -e $XDG_DATA_HOME/workbench ]] || fail 'Left tmux plugins behind.'
-    [[ -d $XDG_DATA_HOME/tmux/plugins ]] || fail 'Removed independent tmux plugins.'
-}
-
 test_chromium() {
     write_command "$stubs/xdg-settings" <<'XDG'
 case "$*" in
@@ -220,4 +195,3 @@ run_test test_independent_ai_tools "${ai:?}"
 run_test test_recall "${recall:?}"
 run_test test_neovim "${neovim:?}"
 run_test test_neovim_without_user_data "${neovim:?}"
-run_test test_tmux "${tmux:?}"

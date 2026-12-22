@@ -39,7 +39,9 @@ In `user.nix`, set individual programs, project directories and configuration fi
   It omits disabled defaults and loads extras in list order. Put extra files under
   `overrides/.config/<program>/`, for example `overrides/.config/zsh/personal.zsh`.
 - Replace any file by mirroring its path under `overrides/`. Set `dotfiles.tmux = null;`
-  to skip the whole tmux group and TPM setup.
+  to skip the whole tmux group.
+- Nix provides the tmux plugins. To change them, list every package that you want:
+  `programs.tmux.plugins = with pkgs.tmuxPlugins; [ sensible yank resurrect ];`.
 - Directory paths are relative to home. Profile activation and direnv trust also create their
   directories on install and update. Uninstall keeps them.
 
@@ -221,7 +223,7 @@ Keep secrets out of imported files.
 ## Custom modules
 
 Add `imports = [ ./modules/client ];` to `user.nix`. In `modules/client/default.nix`, declare
-only what the application needs. This example uses the tmux and BWS modules.
+only what the application needs. This example uses the BWS module.
 
 ```nix
 { config, pkgs, ... }:
@@ -231,7 +233,6 @@ only what the application needs. This example uses the tmux and BWS modules.
 
   hooks.client = {
     script = ./client.sh;
-    after = [ "tmux" ];
     runtimeInputs = [ pkgs.curl ];
     profiles.default = {
       environment.CLIENT_URL = "https://client.example";
