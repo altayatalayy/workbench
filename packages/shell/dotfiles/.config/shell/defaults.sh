@@ -16,7 +16,19 @@ for dir in /nix/var/nix/profiles/default/bin "$HOME/.local/bin" "$WORKBENCH/bin"
         *) PATH="$dir:$PATH" ;;
     esac
 done
-unset dir
+
+# Ubuntu's ~/.profile puts ~/.local/bin first. Workbench programs take precedence over it.
+rest=":$PATH:"
+before="${rest%%":$HOME/.local/bin:"*}"
+case "$before:" in
+    *":$WORKBENCH/bin:"*) ;;
+    *)
+        PATH="$before:$WORKBENCH/bin${rest#"$before"}"
+        PATH="${PATH#:}"
+        PATH="${PATH%:}"
+        ;;
+esac
+unset dir before rest
 export PATH
 
 case ":${TERMINFO_DIRS:-}:" in

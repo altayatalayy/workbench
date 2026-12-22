@@ -70,6 +70,22 @@ test_entry_files() {
         || fail 'Missing Alacritty import.'
 }
 
+test_path_order() {
+    local local_bin="$HOME/.local/bin" workbench_bin="$state/profile/bin" path order
+    # A login shell, a login shell after environment.d and a development shell.
+    for path in "$local_bin" "$local_bin:$workbench_bin:$local_bin" \
+        "/dev:$workbench_bin:$local_bin"; do
+        # Nested shells load the file again.
+        # shellcheck disable=SC2016
+        order=$(PATH="$path:$PATH" sh -c '. "$1" && . "$1" && echo "$PATH"' sh \
+            "$config/shell/defaults.sh") || fail 'Cannot load the shell defaults.'
+        [[ ${order%%"$local_bin:"*} == *"$workbench_bin:"* ]] \
+            || fail "Local programs hide Workbench: $order"
+        [[ $path != /dev:* || ${order%%"$workbench_bin:"*} == */dev:* ]] \
+            || fail "Workbench hides the development shell: $order"
+    done
+}
+
 test_zsh_history() {
     local output
     # Recall the older matching command, skipping the unrelated entry.
@@ -109,6 +125,7 @@ test_direnv_trust() {
 prepare_configuration
 test_agent_instructions
 test_entry_files
+test_path_order
 test_zsh_history
 test_tmux || exit 1
 test_direnv_trust
