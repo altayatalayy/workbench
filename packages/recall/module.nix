@@ -16,6 +16,7 @@ in
   config = lib.mkIf config.programs.recall.enable {
     supportedPlatforms.recall = platforms.ubuntu;
     supportedSystems.recall = builtins.attrNames inputs.recall.packages;
+    programs.tmux.enable = true;
     systemPackages = [ "gjs" ];
 
     preflight = ''

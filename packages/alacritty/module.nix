@@ -13,7 +13,8 @@ let
     defaults = [
       ./dotfiles/.config/alacritty/rose-pine.toml
       ./dotfiles/.config/alacritty/defaults.toml
-    ];
+    ]
+    ++ lib.optional config.programs.recall.enable ./dotfiles/.config/alacritty/recall.toml;
     render =
       files:
       (pkgs.formats.toml { }).generate "alacritty.toml" {

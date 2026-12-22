@@ -34,8 +34,3 @@ startup_mode = "Maximized"
 
 [mouse]
 hide_when_typing = true
-
-[[keyboard.bindings]]
-key = "R"
-mods = "Control|Shift"
-command = { program = "recall-hotkey" }

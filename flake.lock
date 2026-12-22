@@ -3,11 +3,11 @@
     "engineering-standards": {
       "flake": false,
       "locked": {
-        "lastModified": 1797590481,
-        "narHash": "sha256-RcokTiNDDAQL5MfDnRFefUj8j2aVtK5hdiBPVibC0WI=",
+        "lastModified": 1797921636,
+        "narHash": "sha256-SBgorMg40mZztoYdFnX1qcSv4qB/MdpbBjdAqz1s8HE=",
         "owner": "altayatalayy",
         "repo": "engineering-standards",
-        "rev": "0dfb11d9b866310223730016c6c449f564b63294",
+        "rev": "c8d8670fc1b38bc6281e79628db029b23a68109d",
         "type": "github"
       },
       "original": {
@@ -18,11 +18,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1797243615,
-        "narHash": "sha256-5iNoC53gzONtiKbsxHUvdIbzsE0UNRlivtGxvkfwNRM=",
-        "rev": "58ac2f0e900fb9d4929b18f4e4c5864aeabeb978",
+        "lastModified": 1797808816,
+        "narHash": "sha256-KIei5/P2qnEPGGAy4bjNXmIv9kI39Ew7CAYHNIibMdo=",
+        "rev": "1fbe61b5b2777efca71359c92e61e1a638760997",
         "type": "tarball",
-        "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.2553.58ac2f0e900f/nixexprs.tar.xz"
+        "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.3221.1fbe61b5b277/nixexprs.tar.xz"
       },
       "original": {
         "type": "tarball",
@@ -36,11 +36,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797419576,
-        "narHash": "sha256-1HpZNp1o4RTdPx5gsSyYUJekWWOdZAhr8/l4jYadYac=",
+        "lastModified": 1797591449,
+        "narHash": "sha256-P6BDHJIKkm4RAGYdbCNH850U0/9ko9fm4LyNQjJolNc=",
         "ref": "refs/heads/main",
-        "rev": "1a6883e11a4305b0dd1cfc93d1a4e60560e720e1",
-        "revCount": 9,
+        "rev": "5da3a7e52f9711517c86a83c212832948e29d8c4",
+        "revCount": 10,
         "type": "git",
         "url": "https://github.com/altayatalayy/recall.git"
       },

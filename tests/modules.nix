@@ -125,6 +125,7 @@ let
       programs.tmux.plugins = [ pkgs.hello ];
     };
     testTerminalRecall = desktop.config.programs.recall.enable;
+    testRecallTmux = (profile framework.modules.recall).config.programs.tmux.enable;
     testChromiumWithoutBrowser = noHook "chromium" framework.modules.chromium;
     testDisableChromium = noHook "chromium" {
       imports = [ profiles.desktop ];
