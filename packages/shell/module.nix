@@ -39,5 +39,18 @@ in
       jq
     ];
     dotfiles.shell = dotfiles.package;
+
+    # Ubuntu's ~/.profile puts ~/.local/bin before the Workbench profile. An old tmux there
+    # could then talk to a server from another version.
+    preflight = ''
+      hidden=()
+      for program in "$next"/bin/*; do
+          program=''${program##*/}
+          [[ ! -e $HOME/.local/bin/$program ]] || hidden+=("$program")
+      done
+      ((''${#hidden[@]} == 0)) \
+          || fail 'Remove these programs from ~/.local/bin. They hide the Workbench versions:' \
+              "''${hidden[*]}"
+    '';
   };
 }
