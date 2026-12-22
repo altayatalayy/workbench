@@ -8,6 +8,11 @@ let
   inherit (lib) mkOption types;
   inherit (config) groups;
   package = types.strMatching "[a-z0-9][a-z0-9+.-]+";
+  checks = [
+    "check_platform ${config.platform} ${pkgs.stdenv.hostPlatform.uname.processor}"
+    "require_tools systemctl sudo"
+  ]
+  ++ config.preflight;
   snaps = config.snap.packages;
   call = name: args: lib.optionalString (args != [ ]) "${name} ${lib.escapeShellArgs args}";
 
@@ -58,9 +63,18 @@ in
       ${lib.optionalString (snaps != [ ]) (builtins.readFile ./snap.sh)}
 
       preflight() {
-          check_platform ${config.platform} ${pkgs.stdenv.hostPlatform.uname.processor}
-          require_tools systemctl sudo
-          ${config.preflight}
+          ${lib.concatStringsSep "\n" checks}
+      }
+
+      # Apply retains shell state such as pending APT files. Check isolates failures.
+      check_host() {
+          local failed=0
+          ${lib.concatMapStringsSep "\n" (script: ''
+            (
+              ${script}
+            ) || failed=1
+          '') checks}
+          return "$failed"
       }
 
       install_system() {

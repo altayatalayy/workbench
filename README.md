@@ -37,6 +37,8 @@ Sign out and back in to apply group and desktop changes.
 
 Keep your configuration directory in place and run commands from it.
 
+- `nix run .#check` builds the configuration and checks host prerequisites and dotfile
+  conflicts without activating it. It does not test credentials or run install hooks.
 - `nix run .#apply` makes the machine match your configuration. If it stops with an error,
   fix the cause and run it again.
 - `nix flake update --refresh` fetches new versions. Apply them with `nix run .#apply`.

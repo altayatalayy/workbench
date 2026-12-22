@@ -19,9 +19,11 @@ state="$XDG_STATE_HOME/workbench"
 profile="$state/profile"
 export WORKBENCH="$profile"
 [[ ! -L $state ]] || fail "Refusing to use a symlink at $state."
-install --directory --mode=700 "$state" || fail "Cannot create $state."
-exec 9<"$state" || fail "Cannot open $state."
-flock --nonblock 9 || fail 'Another Workbench command is running.'
+if [[ $action != check ]]; then
+    install --directory --mode=700 "$state" || fail "Cannot create $state."
+    exec 9<"$state" || fail "Cannot open $state."
+    flock --nonblock 9 || fail 'Another Workbench command is running.'
+fi
 
 if [[ -e $profile || -L $profile ]]; then
     [[ $(readlink "$profile") =~ ^profile-[0-9]+-link$ ]] || fail "Unexpected file at $profile."
@@ -44,12 +46,17 @@ if [[ $action == uninstall ]]; then
     exit 0
 fi
 
-# Stay on the file system of the state directory, so that mv replaces files atomically.
-tmp="$state/tmp"
-rm --recursive --force -- "$tmp" || fail "Cannot remove $tmp."
-mkdir "$tmp" || fail "Cannot create $tmp."
+if [[ $action == check ]]; then
+    # Simulate Stow in a private tree, even on a machine without a Workbench profile.
+    tmp=$(mktemp --directory) || fail 'Cannot create a temporary directory.'
+    state=$tmp
+else
+    # Keep staged files on the state filesystem for atomic replacement.
+    tmp="$state/tmp"
+    rm --recursive --force -- "$tmp" || fail "Cannot remove $tmp."
+    mkdir "$tmp" || fail "Cannot create $tmp."
+fi
 trap 'rm --recursive --force -- "$tmp"' EXIT
 next=$(nix build .#default --out-link "$tmp/next" --print-out-paths) \
     || fail 'Cannot build Workbench.'
-"$next/share/workbench/generation" apply "$next" "$tmp" \
-    || fail 'Cannot activate Workbench.'
+"$next/share/workbench/generation" "$action" "$next" "$tmp" || exit 1

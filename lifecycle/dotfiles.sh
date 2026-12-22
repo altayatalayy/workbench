@@ -18,6 +18,8 @@ read_configs() {
 
     # Stow recognizes overrides only between packages under the same directory.
     mkdir --parents "$stow_dir" || fail 'Cannot create the Stow directory.'
+    # Let a temporary Stow simulation recognize links owned by the active checkout.
+    touch "$stow_dir/.stow" || fail "Cannot mark $stow_dir."
     configs=()
     for path in "${sources[@]}"; do
         if [[ -f $path && -x $path ]]; then

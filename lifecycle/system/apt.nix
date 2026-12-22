@@ -58,11 +58,11 @@ in
   config = lib.mkIf (platform.packageManager == "apt") {
     errors = systemOptions.validateNames "APT repositories" identifier apt.repositories;
 
-    preflight = lib.mkBefore ''
-      require_tools dpkg-query
-      ${systemOptions.call "check_conflicts" apt.conflicts}
-      ${lib.concatMapAttrsStringSep "\n" checkRepo apt.repositories}
-    '';
+    preflight = lib.mkBefore (
+      [ "require_tools dpkg-query" ]
+      ++ lib.optional (apt.conflicts != [ ]) (systemOptions.call "check_conflicts" apt.conflicts)
+      ++ lib.mapAttrsToList checkRepo apt.repositories
+    );
 
     systemScript = ''
       ${builtins.readFile ./apt.sh}

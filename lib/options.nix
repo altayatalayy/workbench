@@ -95,8 +95,8 @@ in
     };
 
     preflight = mkOption {
-      type = types.lines;
-      default = "";
+      type = types.coercedTo types.str lib.singleton (types.listOf types.str);
+      default = [ ];
     };
   };
 

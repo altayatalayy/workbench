@@ -29,6 +29,18 @@ case ${1:-} in
         fi
         exit 0
         ;;
+    check)
+        tmp=${3:?}
+        failed=0
+        check_host || failed=1
+        (
+            read_configs "${sources[@]}"
+            check_configs
+        ) || failed=1
+        ((failed == 0)) || fail 'Resolve the conflicts above and retry.'
+        echo 'Preflight passed.'
+        exit 0
+        ;;
     apply)
         next=${2:?}
         export tmp=${3:?}
