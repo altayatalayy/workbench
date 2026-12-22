@@ -29,6 +29,7 @@ in
     programs.zsh.enable = true;
     programs.recall.enable = lib.mkDefault true;
     programs.fonts.enable = true;
+    programs.graphics.enable = lib.mkDefault true;
 
     packages = with pkgs; [
       alacritty

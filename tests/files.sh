@@ -15,6 +15,7 @@ root=$tmp/root
 sudo() {
     case $1 in
         systemctl) echo "$2 $3" >>"$tmp/actions" ;;
+        systemd-tmpfiles) [[ -z $TMPFILES_DOWN ]] && echo "create $3" >>"$tmp/actions" ;;
         /usr/bin/install)
             shift
             command install "$@"
@@ -59,3 +60,10 @@ clean || exit 1
 clean || exit 1
 [[ ! -e $target && ! -L $root ]] || fail 'Left the file or its GC root behind.'
 grep --quiet 'disable example.path' "$tmp/actions" || fail 'Did not disable the path unit.'
+
+target=$tmp/tmpfiles.d/example.conf
+activation=
+TMPFILES_DOWN=1 expect_failure 'Cannot apply' install
+install || exit 1
+grep --quiet --line-regexp "create $target" "$tmp/actions" \
+    || fail 'Did not apply the tmpfiles rule.'

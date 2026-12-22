@@ -32,6 +32,9 @@ install() {
         activate_unit
     fi
     if [[ -L $root.pending ]]; then
+        if [[ $target == */tmpfiles.d/* ]]; then
+            sudo systemd-tmpfiles --create "$target" || fail "Cannot apply $target."
+        fi
         commit_file
     fi
 }

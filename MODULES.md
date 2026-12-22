@@ -184,6 +184,9 @@ Apply repairs missing packages, group membership and inactive services.
 Uninstall leaves system packages, repositories, groups and security settings in place.
 
 - [Security updates](packages/security-updates/module.nix) manages the APT policy by default.
+- Alacritty enables the [graphics module](packages/graphics/module.nix), which links Nix's Mesa
+  drivers at `/run/opengl-driver`. Programs from Nix can then use Intel and AMD GPUs, but not the
+  proprietary NVIDIA driver.
 - The Docker group grants root-equivalent access. Review the [Docker module](packages/docker).
 - The tmux server starts through the `tmux.socket` user unit and gets your login environment.
   Before the first apply, end any tmux server started outside systemd. Apply leaves a running
@@ -336,6 +339,7 @@ systemFiles."NetworkManager/dispatcher.d/90-example" = {
   Nix GC roots retain the installed contents and their store references.
 - For systemd units, choose `enable` to enable and start, `start` to run at each activation,
   or `manual` to load the unit without starting it.
+- Files under `tmpfiles.d` take effect during apply and at every boot.
 - Removal reverses `after` ordering. Use `onRemove` for repeatable cleanup after stopping
   a unit and before removing its file. It runs as the desktop user and may invoke sudo.
 
