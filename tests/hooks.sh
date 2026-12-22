@@ -78,10 +78,10 @@ echo "$3" >>"$log"
 GJS
 
     run_hooks install
-    run_hooks update
+    run_hooks install
     expect_log capability install install
-    LOST_CAP=1 expect_failure 'Missing Recall hotkey capability' run_hooks update
-    run_hooks update
+    LOST_CAP=1 expect_failure 'Missing Recall hotkey capability' run_hooks install
+    run_hooks install
     run_hooks clean
     expect_log capability install uninstall
 }
@@ -122,9 +122,9 @@ XDG
     export WAYLAND_DISPLAY=wayland-0
     echo other.desktop >"$HOME/browser" || exit 1
     run_hooks install
-    run_hooks update
+    run_hooks install
     expect_log default
-    BROWSER_ID=other.desktop expect_failure 'Chromium is not the default' run_hooks update
+    BROWSER_ID=other.desktop expect_failure 'Chromium is not the default' run_hooks install
     expect_log default
     WAYLAND_DISPLAY='' DISPLAY='' run_hooks install
     expect_log

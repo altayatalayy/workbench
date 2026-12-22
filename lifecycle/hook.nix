@@ -9,7 +9,6 @@ let
       script = ''
         ${automatic}
         install() { ensure_secrets; }
-        update() { ensure_secrets; }
       '';
       runtimeInputs = [ ];
     };
@@ -47,8 +46,8 @@ let
 
           case ''${1:-} in
               install) declare -F install >/dev/null || fail 'Define install() for ${name}.' ;;
-              update | clean) declare -F "$1" >/dev/null || exit 0 ;;
-              *) fail 'Expected install, update or clean.' ;;
+              clean) declare -F clean >/dev/null || exit 0 ;;
+              *) fail 'Expected install or clean.' ;;
           esac
 
           "$1"

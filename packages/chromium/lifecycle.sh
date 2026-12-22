@@ -13,5 +13,3 @@ install() {
     [[ $(xdg-settings get default-web-browser) == "$desktop" ]] \
         || fail 'Chromium is not the default browser.'
 }
-
-update() { install; }

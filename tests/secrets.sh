@@ -87,7 +87,7 @@ test_provisioning() {
     "$hooks/secrets" install </dev/null || fail 'Prompted for existing secrets.'
     [[ $(sort --unique "$HOME/lookups") == $'bws-mirror\nbws-work\ngithub-personal' ]] \
         || fail 'Provisioning read the wrong entries.'
-    LOCKED=1 expect_failure 'Unlock the keyring' "$hooks/secrets" update </dev/null
+    LOCKED=1 expect_failure 'Unlock the keyring' "$hooks/secrets" install </dev/null
     expect_failure 'Unknown secret bws/work' "$provision" provision "bws/work/$clientId"
     expect_failure 'Usage' "$provision" rotate keyring/bws-work
 
@@ -126,10 +126,9 @@ STUB
         || fail 'NetBird enrollment failed.'
     LOCKED=1 INVALID=1 WORKBENCH_RECORDS="$HOME" "$hooks/netbird" install \
         || fail 'Repeated NetBird enrollment.'
-    LOCKED=1 "$hooks/netbird" update || fail 'NetBird should only enroll on install.'
 
     "$hooks/client" install || fail 'The custom hook did not receive its secrets.'
-    INVALID=1 expect_failure 'Cannot read secret bws/work' "$hooks/client" update
+    INVALID=1 expect_failure 'Cannot read secret bws/work' "$hooks/client" install
     before=$(<"$HOME/lookups")
     LOCKED=1 "$hooks/client" clean || fail 'Cleanup changed its environment or needed secrets.'
     [[ $(<"$HOME/lookups") == "$before" ]] || fail 'Cleanup read secrets.'

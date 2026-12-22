@@ -4,7 +4,7 @@ source tests/common.sh || exit 1
 if [[ ! -f /.dockerenv || $HOME != /tmp/workbench-test ]]; then
     fail 'Use bash tests/container.sh to run this test in Docker.'
 fi
-: "${bundle:?}" "${install:?}" "${update:?}" "${uninstall:?}"
+: "${bundle:?}" "${apply:?}" "${uninstall:?}"
 
 require_tools cmp cp fc-match grep install ln mkdir python3 sed unlink
 
@@ -79,57 +79,49 @@ test_bootstrap() {
 }
 
 test_host_conflicts() {
+    expect_failure 'Usage: nix run .#apply' "$apply" --dry-run
     mkdir --parents "$HOME/.local/state/recall" || exit 1
     ln --symbolic independent "$HOME/.local/state/recall/profile" || exit 1
-    expect_failure 'standalone Recall' "$install"
+    expect_failure 'standalone Recall' "$apply"
     unlink "$HOME/.local/state/recall/profile" || exit 1
 
-    CONFLICTS=1 expect_failure 'docker.io runc' "$install"
+    CONFLICTS=1 expect_failure 'docker.io runc' "$apply"
 
     "$bundle/bin/tmux" -f /dev/null new-session -d || fail 'Cannot start a tmux server.'
-    expect_failure 'tmux server runs outside systemd' "$install"
+    expect_failure 'tmux server runs outside systemd' "$apply"
     "$bundle/bin/tmux" kill-server || fail 'Cannot stop the tmux server.'
 
     [[ ! -e $HOME/host-log ]] || fail 'Modified packages before reporting conflicts.'
 }
 
-test_install_recovery() {
-    SNAP_DOWN=1 expect_failure 'Check snapd' "$install"
+test_apply_recovery() {
+    SNAP_DOWN=1 expect_failure 'Check snapd' "$apply"
     [[ ! -f $HOME/snap-chromium ]] || fail 'Installed a snap after a failed query.'
 
-    FAIL_UNIT=recall-tickets.timer expect_failure 'Cannot restart recall-tickets.timer' "$install"
+    FAIL_UNIT=recall-tickets.timer expect_failure 'status recall-tickets.timer' "$apply"
     expect_actions 'nix build'
-    FAIL_HOOK=second expect_failure 'The second install hook failed' "$install"
+    FAIL_HOOK=second expect_failure 'The second install hook failed' "$apply"
     [[ $(grep --count --line-regexp update "$HOME/host-log") == 1 ]] \
         || fail 'Repeated APT installation on retry.'
     [[ -f $HOME/snap-chromium ]] || fail 'Missing Chromium snap.'
     [[ -L $state/profile ]] || fail 'Missing generation after a hook failure.'
     expect_actions 'nix build' 'first install'
 
-    "$install" || fail 'Cannot retry a failed installation.'
-    "$install" || fail 'Cannot repeat an installation.'
+    "$apply" || fail 'Cannot retry a failed apply.'
+    "$apply" || fail 'Cannot repeat apply.'
 
     # Check enablement on disk without contacting the systemd user manager.
     /usr/bin/systemctl --user --root=/ is-enabled recall-daemon.service recall-tickets.timer \
         || fail 'Recall services are not enabled.'
     [[ -x $state/profile/bin/recall && -x $state/profile/bin/recall-hotkey ]] \
         || fail 'Missing Recall commands.'
-    [[ $(wc --lines <"$HOME/services") == 3 ]] || fail 'Unexpected user service restart.'
-    [[ $(head --lines=1 "$HOME/services") == 'restart tmux.socket' ]] \
+    [[ $(sort "$HOME/services") == $'recall-daemon.service\nrecall-tickets.timer\ntmux.socket' ]] \
+        || fail 'Expected each user unit to start once.'
+    [[ $(head --lines=1 "$HOME/services") == tmux.socket ]] \
         || fail 'Started services before their sockets.'
     [[ -L $HOME/.config/nvim/init.lua ]] || fail 'Missing Neovim configuration.'
     expect_actions 'nix build' 'first install' 'second install' \
         'nix build' 'first install' 'second install'
-
-    local output
-    touch "$HOME/active-tmux.service" || exit 1
-    rm "$state/units/tmux.socket" || fail 'Missing the tmux socket record.'
-    output=$("$install" 2>&1) || fail "Cannot install while tmux runs: $output"
-    [[ $output == *'tmux.socket apply after tmux.service stops'* ]] \
-        || fail 'Did not defer the tmux socket restart.'
-    [[ $(wc --lines <"$HOME/services") == 3 ]] || fail 'Restarted a socket in use.'
-    rm "$HOME/active-tmux.service" || exit 1
-    expect_actions 'nix build' 'first install' 'second install'
 }
 
 test_ubuntu_settings() {
@@ -155,49 +147,58 @@ test_release_upgrade() {
     cp "$source" "$HOME/current.sources" || exit 1
 
     echo '# local changes' >>"$source" || exit 1
-    expect_failure "Review $source" "$install"
+    expect_failure "Review $source" "$apply"
 
     sed 's/^Suites: resolute$/Suites: noble/' "$HOME/current.sources" >"$source" || exit 1
     grep --quiet '^Suites: noble$' "$source" || fail 'Cannot prepare the previous release.'
-    "$install" || fail 'Cannot update the Docker repository after a release upgrade.'
+    "$apply" || fail 'Cannot update the Docker repository after a release upgrade.'
     cmp "$source" "$HOME/current.sources" || fail 'Docker still uses the previous release.'
     expect_actions 'nix build' 'first install' 'second install'
 }
 
-test_update() {
+test_repeated_apply() {
     : >"$HOME/host-log" || fail 'Cannot reset the host log.'
 
-    FAIL_HOOK=first expect_failure 'The first update hook failed' "$update"
-    expect_actions 'flake update' 'nix build'
-
-    "$update" || fail 'Cannot update an installation.'
-    expect_actions 'flake update' 'nix build' 'first update' 'second update'
+    TMUX=pane "$apply" || fail 'Cannot repeat apply inside tmux.'
     if grep --quiet --line-regexp systemctl "$HOME/host-log"; then
         fail 'Restarted healthy system services.'
     fi
 
     unlink "$HOME/enabled-docker.service" || fail 'Cannot simulate service drift.'
-    "$update" || fail 'Cannot repair a disabled service.'
+    "$apply" || fail 'Cannot repair a disabled service.'
     [[ -e $HOME/enabled-docker.service ]] || fail 'Docker service was not repaired.'
-    expect_actions 'flake update' 'nix build' 'first update' 'second update'
+    expect_actions 'nix build' 'first install' 'second install' \
+        'nix build' 'first install' 'second install'
 
     mkdir "$HOME/other" || exit 1
     touch "$HOME/other/flake.nix" || exit 1
-    (cd "$HOME/other" && expect_failure 'Run Workbench in /repo' "$update") || exit 1
+    (cd "$HOME/other" && expect_failure 'Run Workbench in /repo' "$apply") || exit 1
+}
 
-    : >"$HOME/host-log" || exit 1
+test_generation_change() {
+    local output
     export candidate="${changed:?}"
-    FAIL_HOOK=second expect_failure 'The second clean hook failed' "$update"
-    [[ $state/profile -ef $bundle ]] || fail 'Switched profiles after failed cleanup.'
-    expect_actions 'flake update'
+    : >"$HOME/host-log" || exit 1
 
-    "$update" || fail 'Cannot apply the next generation.'
-    expect_actions 'flake update' 'second clean' 'nix build' 'first update' 'third install'
+    FAIL_HOOK=second expect_failure 'The second clean hook failed' "$apply"
+    [[ $state/profile -ef $bundle ]] || fail 'Switched profiles after failed cleanup.'
+    expect_actions ''
+
+    touch "$HOME/active-tmux.service" || exit 1
+    output=$("$apply" 2>&1) || fail "Cannot apply the next generation: $output"
+    expect_actions 'second clean' 'nix build' 'first install' 'third install'
+    [[ $output == *'systemctl --user restart tmux.service'* ]] \
+        || fail 'Did not report the changed service.'
     [[ ! -s $HOME/host-log ]] || fail 'Used sudo for satisfied requirements.'
     [[ -d $HOME/projects/changed ]] || fail 'Ignored the incoming generation.'
     [[ ! -e $HOME/active-recall-daemon.service ]] || fail 'Left the old daemon running.'
     [[ ! -L $HOME/.config/systemd/user/recall-daemon.service ]] || fail 'Left a unit linked.'
     [[ -e $HOME/enabled-docker.service ]] || fail 'Disabled a shared system service.'
+    [[ $(wc --lines <"$HOME/services") == 3 ]] || fail 'Restarted a running unit.'
+
+    output=$("$apply" 2>&1) || fail "Cannot repeat apply: $output"
+    [[ $output != *"--user restart"* ]] || fail 'Reported unchanged units.'
+    expect_actions 'nix build' 'first install' 'third install'
 }
 
 test_tmux_plugins() {
@@ -247,23 +248,25 @@ test_desktop_login() (
 )
 
 test_uninstall() {
+    TMUX=pane expect_failure 'outside tmux' "$uninstall"
     FAIL_HOOK=third expect_failure 'The third clean hook failed' "$uninstall"
     [[ -L $state/profile && -L $HOME/.config/nvim/init.lua ]] \
         || fail 'Continued after a failed hook.'
     expect_actions ''
 
     "$uninstall" || fail 'Cannot uninstall Workbench.'
-    expect_actions 'third clean' 'first clean' 'profile wipe-history'
+    expect_actions 'third clean' 'first clean'
 
     [[ ! -L $HOME/.config/environment.d/99-workbench.conf ]] || fail 'Left desktop settings linked.'
-    [[ ! -L $state/profile && ! -L $state/profile-1-link ]] || fail 'Left profile links behind.'
+    [[ ! -e $state ]] || fail 'Left Workbench state behind.'
     [[ ! -L $HOME/.config/nvim/init.lua ]] || fail 'Left Neovim linked.'
     [[ -d $HOME/projects/example ]] || fail 'Missing project directory after uninstall.'
 
-    # Simulate interruption after removing the generation but before unlinking the profile.
+    # An interrupted removal can leave the profile link without its generation.
+    mkdir "$state" || exit 1
     ln --symbolic profile-1-link "$state/profile" || fail 'Cannot simulate interrupted removal.'
     "$uninstall" || fail 'Cannot resume uninstall.'
-    [[ ! -L $state/profile ]] || fail 'Left a dangling profile.'
+    [[ ! -e $state ]] || fail 'Left a dangling profile.'
 
     "$uninstall" || fail 'Cannot repeat uninstall.'
     [[ $(<"$user_git") == before ]] || fail 'Lost the original Git config.'
@@ -271,12 +274,12 @@ test_uninstall() {
 
 prepare_home
 test_bootstrap
-expect_failure 'before updating' "$update"
 test_host_conflicts
-test_install_recovery
+test_apply_recovery
 test_ubuntu_settings
 test_release_upgrade
-test_update
+test_repeated_apply
+test_generation_change
 test_desktop_login || exit 1
 test_uninstall
 

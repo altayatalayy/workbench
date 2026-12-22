@@ -39,6 +39,10 @@ pkgs.linkFarm "workbench-test-generations" {
     programs.netbird.enable = false;
     programs.security-updates.enable = false;
     directories = [ "projects/changed" ];
+    systemd.user.packages = lib.mkForce [
+      (pkgs.writeTextDir "lib/systemd/user/tmux.socket" "# changed")
+      (pkgs.writeTextDir "lib/systemd/user/tmux.service" "# changed")
+    ];
     hooks = lib.mkForce {
       first = hook "first" [ ];
       third = hook "third" [ "first" ];

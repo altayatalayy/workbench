@@ -25,10 +25,10 @@ cd ~/projects/personal/dotfiles
 ```
 
 Edit [your settings](MODULES.md) in `user.nix` and set your Git identity in
-`overrides/.config/git/user.config`. Then run the installer.
+`overrides/.config/git/user.config`. Then apply your configuration.
 
 ```bash
-nix run .#install
+nix run .#apply
 ```
 
 Sign out and back in to apply group and desktop changes.
@@ -37,10 +37,11 @@ Sign out and back in to apply group and desktop changes.
 
 Keep your configuration directory in place and run commands from it.
 
-- `nix run .#install` applies your configuration changes.
-- `nix run .#update` refreshes the flake inputs and applies the new generation.
+- `nix run .#apply` makes the machine match your configuration. If it stops with an error,
+  fix the cause and run it again.
+- `nix flake update --refresh` fetches new versions. Apply them with `nix run .#apply`.
 - `nix run .#uninstall` removes the profile, links and managed system files.
   Nix, system packages, host settings, coding agents, Neovim plugins and personal files remain.
 
-To override a dotfile, mirror its path under `overrides/` and rerun install.
+To override a dotfile, mirror its path under `overrides/` and apply again.
 For example, `overrides/.config/nvim/init.lua` replaces the default Neovim entry file.

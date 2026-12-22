@@ -6,8 +6,6 @@ install() {
     [[ $BWS_ACCESS_TOKEN != company-token && -z $BWS_SERVER_URL ]]
 }
 
-update() { load_secrets; }
-
 clean() {
     [[ -z $CLIENT_TOKEN && $CLIENT_MODE == test ]]
 }

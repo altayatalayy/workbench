@@ -105,8 +105,6 @@ create_directories() {
 
 link_configs() {
     mkdir --parents "$HOME/.config" || fail 'Cannot create the configuration directory.'
-    remove_stale_links
-
     create_directories
 
     mv "$tmp/links" "$state/links.pending" || fail 'Cannot record pending dotfiles.'

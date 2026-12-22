@@ -13,7 +13,7 @@
   # Optional Bitwarden Secrets Manager and local keyring setup
   # Add config to the module arguments on the first line.
   # Give each machine account read access to its secrets. Use the secret UUIDs below.
-  # Install and update ask for missing tokens and save them in your unlocked keyring.
+  # Workbench asks for missing tokens and saves them in your unlocked keyring.
   # To replace a token, run nix run .#secret -- provision keyring/bws-work
   # Keep all token values out of Nix and Git.
 

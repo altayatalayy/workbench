@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 : "${state:?}" "${profile:?}" "${repo:?}"
-declare -a sources units enabled_units hook_names
+declare -a sources units hook_names
 
 join_groups() {
     local user memberships group
@@ -16,18 +16,20 @@ join_groups() {
 # Only exchange retained names. Each generation knows how to clean its own resources.
 case ${1:-} in
     clean | uninstall)
+        if [[ -n $TMUX && " ${units[*]} " == *' tmux.service '* &&
+            " ${3:-} " != *' tmux.service '* ]]; then
+            fail 'Removing the tmux module ends its sessions. Run this command outside tmux.'
+        fi
         "$profile/share/workbench/hooks" clean "${2:-}" || exit 1
-        stop_units "${3:-}" "${units[@]}"
+        stop_units "${3:-}"
         if [[ $1 == uninstall ]]; then
             remove_stale_links
-            reload_removed_units
-            rm --recursive --force "$state"/{links,links.pending,records,checkout} \
-                || fail 'Cannot clear the Workbench state.'
+            ((${#units[@]} == 0)) || systemctl --user daemon-reload \
+                || fail 'Cannot reload systemd user units.'
         fi
         exit 0
         ;;
-    install | update)
-        action=$1
+    apply)
         next=${2:?}
         export tmp=${3:?}
         ;;
@@ -46,14 +48,15 @@ if [[ -e $profile ]]; then
 fi
 
 printf '%s\n' "$repo" >"$state/checkout" || fail 'Cannot record the configuration checkout.'
+
+# Unlink departing units while the active generation can still stop them after an interruption.
+read_units
+remove_stale_links
 nix build "$next" --no-link --profile "$profile" || fail 'Cannot activate the Nix profile.'
 
 link_configs
-if ((${#units[@]})); then
-    start_units "${enabled_units[@]}"
-else
-    reload_removed_units
-fi
-"$profile/share/workbench/hooks" "$action" || exit 1
+report_changed_units
+start_units
+"$profile/share/workbench/hooks" install || exit 1
 
 echo 'Workbench is ready. Start a new login session.'

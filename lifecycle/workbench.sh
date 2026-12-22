@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 : "${action:?}"
 
+(($# == 0)) || fail "Usage: nix run .#$action"
 check_user
 require_tools nix
 
@@ -22,16 +23,8 @@ install --directory --mode=700 "$state" || fail "Cannot create $state."
 exec 9<"$state" || fail "Cannot open $state."
 flock --nonblock 9 || fail 'Another Workbench command is running.'
 
-if [[ -L $profile ]]; then
-    generation=$(readlink "$profile") || fail 'Cannot read the current generation.'
-    [[ $generation =~ ^profile-[0-9]+-link$ ]] || fail "Unexpected profile at $profile."
-elif [[ -e $profile ]]; then
-    fail "Unexpected file at $profile."
-elif [[ $action == update ]]; then
-    fail 'Run nix run .#install before updating.'
-elif [[ $action == uninstall ]]; then
-    echo 'Workbench is not installed.'
-    exit 0
+if [[ -e $profile || -L $profile ]]; then
+    [[ $(readlink "$profile") =~ ^profile-[0-9]+-link$ ]] || fail "Unexpected file at $profile."
 fi
 
 if [[ -f $state/checkout ]]; then
@@ -44,22 +37,19 @@ if [[ $action == uninstall ]]; then
     if [[ -e $profile ]]; then
         "$profile/share/workbench/generation" uninstall \
             || fail 'Cannot deactivate the current generation.'
-        nix profile wipe-history --profile "$profile" || fail 'Cannot remove old generations.'
-        unlink "$state/$generation" || fail 'Cannot remove the current generation.'
     fi
-    # A retry may find only the dangling profile link.
-    unlink "$profile" || fail 'Cannot unlink the Workbench profile.'
+    # Without these profile links, Nix can collect every generation.
+    rm --recursive --force -- "$state" || fail "Cannot remove $state."
     echo 'Workbench removed. Nix, host settings, host packages and application data remain.'
     exit 0
 fi
 
-if [[ $action == update ]]; then
-    nix flake update --refresh || fail 'Cannot refresh flake.lock. Check the network.'
-fi
-
-tmp=$(mktemp --directory) || fail 'Cannot create the installation directory.'
+# Stay on the file system of the state directory, so that mv replaces files atomically.
+tmp="$state/tmp"
+rm --recursive --force -- "$tmp" || fail "Cannot remove $tmp."
+mkdir "$tmp" || fail "Cannot create $tmp."
 trap 'rm --recursive --force -- "$tmp"' EXIT
 next=$(nix build .#default --out-link "$tmp/next" --print-out-paths) \
     || fail 'Cannot build Workbench.'
-"$next/share/workbench/generation" "$action" "$next" "$tmp" \
+"$next/share/workbench/generation" apply "$next" "$tmp" \
     || fail 'Cannot activate Workbench.'

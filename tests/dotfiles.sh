@@ -29,6 +29,11 @@ run_test() {
     "$1" || fail "$1 failed."
 }
 
+relink() {
+    remove_stale_links
+    link_configs
+}
+
 test_all_conflicts_are_reported() {
     local report conflict
     directories=(blocked/sub .config/example/ignore/child)
@@ -63,7 +68,7 @@ test_install() {
     local source="$packages/first/.config/example"
 
     check_configs
-    link_configs
+    relink
 
     [[ ! -L $config/example && $config/example/config -ef $source/config ]] \
         || fail 'Expected an individual link for config.'
@@ -71,14 +76,14 @@ test_install() {
 
 test_retry_after_partial_restow() {
     check_configs
-    link_configs
+    relink
     touch "$packages/first/.new" || fail 'Cannot add a dotfile.'
     check_configs
 
     # The second package fails after the first has linked its new file.
     echo local >"$HOME/.conflict" || fail 'Cannot create a local file.'
     touch "$packages/second/.conflict" || fail 'Cannot create the late conflict.'
-    expect_failure '.conflict' link_configs
+    expect_failure '.conflict' relink
 
     [[ -L $HOME/.new ]] || fail 'Expected the first package to be partially linked.'
 
@@ -88,7 +93,7 @@ test_retry_after_partial_restow() {
     rm "$HOME/.conflict" || fail 'Cannot clear the late conflict.'
     check_configs
     [[ -L $HOME/.new ]] || fail 'Validation removed a stale link.'
-    link_configs
+    relink
 
     [[ ! -L $HOME/.new ]] || fail 'Retry left a link from the failed restow.'
     [[ ! -L $config/example/ignore ]] || fail 'Retry left the old link.'
@@ -98,7 +103,7 @@ test_uninstall_preserves_user_files() {
     mkdir "$config/example" || fail 'Cannot prepare user settings.'
     echo private >"$config/example/personal.config" || fail 'Cannot create private settings.'
     check_configs
-    link_configs
+    relink
     mv "$packages/first" "$tmp/first" || fail 'Cannot remove the first package.'
     ln --symbolic --force "$tmp/local" "$config/example/ignore" || fail 'Cannot replace link.'
 
@@ -114,7 +119,7 @@ test_uninstall_preserves_user_files() {
 test_overrides() {
     local local_dir="$repo/overrides" example="$config/example" lock="$config/example/state"
     check_configs
-    link_configs
+    relink
     echo local >"$lock" || fail 'Cannot write application state.'
 
     mkdir --parents "$local_dir/.config/example" || fail 'Cannot create overrides.'
@@ -122,7 +127,7 @@ test_overrides() {
     echo extra >"$local_dir/.extra" || fail 'Cannot add a dotfile.'
     read_configs "$packages"/*
     check_configs
-    link_configs
+    relink
     [[ $example/config -ef $local_dir/.config/example/config ]] || fail 'Missing override.'
     [[ $example/ignore -ef $packages/first/.config/example/ignore ]] || fail 'Lost a default.'
     [[ $HOME/.extra -ef $local_dir/.extra ]] || fail 'Missing extra file.'
@@ -131,20 +136,20 @@ test_overrides() {
     echo newer >"$packages/first-next/.config/example/ignore" || fail 'Cannot change a default.'
     read_configs "$packages"/*
     check_configs
-    link_configs
+    relink
     [[ $(<"$example/config") == custom && $(<"$example/ignore") == newer ]] \
         || fail 'Update did not preserve precedence.'
 
     unlink "$local_dir/.config/example/config" || fail 'Cannot remove the override.'
     read_configs "$packages"/*
     check_configs
-    link_configs
+    relink
     [[ $example/config -ef $packages/first-next/.config/example/config ]] || fail 'Default lost.'
 
     mv "$local_dir" "$tmp/removed" || fail 'Cannot remove overrides.'
     read_configs "$packages"/*
     check_configs
-    link_configs
+    relink
     [[ ! -L $HOME/.extra ]] || fail 'Left an override linked.'
     [[ $(<"$lock") == local ]] || fail 'Changed application state.'
 }
@@ -159,14 +164,14 @@ test_layers() {
     layers=("$personal")
     read_configs "$packages"/*
     check_configs
-    link_configs
+    relink
     [[ $(<"$HOME/.example") == work && $(<"$HOME/.other") == retained ]] \
         || fail 'Failed to compose overrides.'
 
     unlink "$work/.example" || exit 1
     read_configs "$packages"/*
     check_configs
-    link_configs
+    relink
     [[ $(<"$HOME/.example") == personal ]] || fail 'Missing fallback to personal override.'
 }
 

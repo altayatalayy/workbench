@@ -63,7 +63,7 @@ let
 
 in
 {
-  commands = lib.genAttrs [ "install" "update" "uninstall" ] entry;
+  commands = lib.genAttrs [ "apply" "uninstall" ] entry;
   generation = pkgs.linkFarm "workbench-generation" (
     hooks.files
     // {

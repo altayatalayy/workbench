@@ -45,7 +45,7 @@ In `user.nix`, set individual programs, project directories and configuration fi
 - Nix provides the tmux plugins. To change them, list every package that you want:
   `programs.tmux.plugins = with pkgs.tmuxPlugins; [ sensible yank resurrect ];`.
 - Directory paths are relative to home. Profile activation and direnv trust also create their
-  directories on install and update. Uninstall keeps them.
+  directories. Uninstall keeps them.
 
 For per-directory Git settings, add native includes to `overrides/.config/git/user.config`
 and place `work.config` beside it. GitHub CLI selects credentials independently through
@@ -123,7 +123,7 @@ See the [full example](templates/full/user.nix).
 }
 ```
 
-Unlock the keyring before install or update. Enter missing values at the hidden prompts.
+Unlock the keyring before you apply. Enter missing values at the hidden prompts.
 Uninstall leaves credentials intact. To replace an entry, run this command with its name.
 
 ```bash
@@ -157,28 +157,29 @@ programs.passwordless-sudo.enable = true;
 This includes plugins, coding agents and scripts. A shared module can enable it on every
 machine that imports it. Workbench does not require this option.
 
-Run `nix run .#install` with existing sudo access. Workbench manages only
+Run `nix run .#apply` with existing sudo access. Workbench manages only
 `/etc/sudoers.d/99-workbench` for the invoking account. It refuses conflicting files.
 Verify with `sudo -k -n /usr/bin/id -u` (expected output `0`).
-To revoke the rule, set the option to false and reinstall, or uninstall Workbench.
+To revoke the rule, set the option to false and apply again, or uninstall Workbench.
 Other sudo policies remain in effect.
 
 ## Host settings
 
 Bootstrap sets `platform` in `user.nix` to `"ubuntu-24.04"` or `"ubuntu-26.04"` (the default).
-After a distribution upgrade, change this setting and rerun `nix run .#install`.
+After a distribution upgrade, change this setting and rerun `nix run .#apply`.
 Nix selects the CPU architecture and rejects incompatible modules. Activation verifies the host.
 Workbench can switch an unchanged Docker source between supported releases. Review any local
 edits or conflicting repository keys before retrying.
 
-Install and update repair missing packages, group membership and inactive services.
+Apply repairs missing packages, group membership and inactive services.
 Uninstall leaves system packages, repositories, groups and security settings in place.
 
 - [Security updates](packages/security-updates/module.nix) manages the APT policy by default.
 - The Docker group grants root-equivalent access. Review the [Docker module](packages/docker).
 - The tmux server starts through the `tmux.socket` user unit and gets your login environment.
-  Before the first install, end any tmux server started outside systemd. Install and update
-  leave a running server alone. Restart `tmux.service` to run an upgraded tmux.
+  Before the first apply, end any tmux server started outside systemd. Apply leaves a running
+  server alone. If an upgraded tmux cannot attach to it, restart `tmux.service`. This ends its
+  sessions. Run Workbench outside tmux when you remove the tmux module or uninstall.
 - Recall requires a systemd user session and the default `XDG_DATA_HOME`. Keep an existing
   standalone installation by setting `programs.recall.enable = false;` in `user.nix`.
   Otherwise remove it with its own uninstaller first. Workbench uses sudo to grant
@@ -258,13 +259,22 @@ To register a provider, follow [keyring](packages/keyring/module.nix). Its `secr
 entry gives the reference type and `resolve`, which returns a `name`, an absolute `get` command,
 an optional `store` command and any `requires` checks. `get` exits 3 only for a missing entry.
 
-Define a repeatable Bash `install()` and optional `update()` and `clean()` functions.
-Hooks run after packages and links are active, in dependency order. Call `load_secrets` in
-`install` or `update` after any early returns. It provisions missing entries and exports the
-hook's secrets. Wrapper credentials are provisioned separately at the start of the hook phase.
-Update runs install for new or unfinished hooks.
-Cleanup runs in reverse order using the previous generation.
+### Lifecycle scripts
 
+Workbench manages packages, dotfiles, `/etc` files and services from their declarations. For
+anything else, a module provides a script with an `install()` function and an optional `clean()`.
+
+- `install()` runs on every apply, after packages, links and user services are ready. Return
+  early when nothing is missing, and recover when an earlier run stopped halfway.
+- `clean()` runs once when the module leaves the configuration or you uninstall Workbench.
+  It comes from the previous generation. Remove only what `install()` added.
+- Scripts run in dependency order. Set `after = [ "name" ];` to run after another module's
+  script. Cleanup runs in reverse.
+- Workbench does not undo changes that a script made before it failed. When a new version of a
+  module replaces older files, its `install()` removes them.
+
+Call `load_secrets` in `install()` after any early returns. It provisions missing entries and
+exports the script's secrets. Wrapper credentials are provisioned before the first script.
 Use `profiles.default.environment` for nonsecret strings, `WORKBENCH` for the profile path,
 `WORKBENCH_RECORDS` for ownership records and `fail 'message'` to stop on errors.
 
@@ -291,9 +301,10 @@ snaps. Snapd handles refreshes. Uninstall leaves snaps installed.
 
 For user services, add packages containing `lib/systemd/user/` to `systemd.user.packages`.
 Map unit names to their target in `systemd.user.units`. Use `null` for units started on demand.
-[Recall](packages/recall/module.nix) shows both forms. Workbench links the selected units,
-restarts changed units with sockets first and stops departing units before unlinking them.
-A changed socket waits until its service stops, because systemd cannot restart it before then.
+[Recall](packages/recall/module.nix) shows both forms. Apply starts units that have a target,
+sockets first, and stops units that leave the configuration. It never restarts a running unit.
+A changed unit switches after a reboot. For anything but a socket, apply also prints the
+command that restarts it now.
 
 ### Managed system files
 

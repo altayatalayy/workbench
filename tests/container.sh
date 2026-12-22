@@ -16,7 +16,7 @@ generations=$(nix build --no-link --print-out-paths ".#checks.$system.ubuntu") \
     || fail 'Cannot build the test generations.'
 args=()
 
-for action in install update uninstall; do
+for action in apply uninstall; do
     output=".#checks.$system.$action"
     path=$(nix build --no-link --print-out-paths "$output") || fail "Cannot build $output."
     args+=(--env "$action=$path/bin/workbench-$action")

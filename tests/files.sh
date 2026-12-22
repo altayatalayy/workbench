@@ -45,8 +45,8 @@ grep --quiet 'enable example.path' "$tmp/actions" || fail 'Did not enable the pa
 
 source=$tmp/next
 echo updated >"$source" || exit 1
-INTERRUPT=1 expect_failure 'Cannot pin' update
-update || exit 1
+INTERRUPT=1 expect_failure 'Cannot pin' install
+install || exit 1
 [[ $root -ef $source && $(<"$target") == updated ]] || fail 'Retry lost an update.'
 
 echo edited >"$target" || exit 1

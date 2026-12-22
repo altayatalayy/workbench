@@ -60,7 +60,7 @@ echo "$3" >>"$log"
 STUB
     chmod +x "$directory/sudo" || exit 1
     export log="$directory/actions" profile="$generation" state="$directory"
-    for action in install update clean; do
+    for action in install install clean; do
         PATH="$directory:$PATH" "$profile/share/workbench/hooks" "$action" || exit 1
     done
     [[ $(<"$log") == $'install\ninstall\nremove' ]] || fail 'Unexpected sudo lifecycle.'

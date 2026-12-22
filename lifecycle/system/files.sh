@@ -51,10 +51,6 @@ activate_unit() {
     fi
 }
 
-update() {
-    install
-}
-
 clean() {
     check_system_file "$target" "$root" || exit 1
     [[ -L $root || -L $root.pending ]] || return 0

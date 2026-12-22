@@ -128,7 +128,7 @@ main() {
 
     echo 'Open a new login shell if Nix was just installed.'
     printf 'cd -- %q\n' "$destination"
-    echo 'Edit user.nix and overrides/.config/git/user.config, then run nix run .#install.'
+    echo 'Edit user.nix and overrides/.config/git/user.config, then run nix run .#apply.'
 }
 
 main "$@" </dev/null

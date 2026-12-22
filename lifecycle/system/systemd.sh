@@ -1,5 +1,7 @@
 # shellcheck shell=bash
-: "${state:?}" "${stow_dir:?}"
+declare -a units enabled_units
+declare -A previous_units
+user_units="$HOME/.config/systemd/user"
 
 enable_units() {
     local unit
@@ -14,50 +16,54 @@ enable_units() {
     done
 }
 
-# Track each successful restart separately so a failed restart is retried.
+read_units() {
+    local unit
+    for unit in "${units[@]}"; do
+        [[ ! -L $user_units/$unit ]] || previous_units[$unit]=$(<"$user_units/$unit")
+    done
+}
+
+# Restarting a unit can end the terminal that runs Workbench, so leave that to the user.
+report_changed_units() {
+    local unit
+    local -a changed=()
+    for unit in "${!previous_units[@]}"; do
+        # systemd cannot restart a socket while its service runs, so sockets wait for a reboot.
+        if [[ $unit != *.socket && $(<"$user_units/$unit") != "${previous_units[$unit]}" ]] \
+            && systemctl --user is-active --quiet "$unit"; then
+            changed+=("$unit")
+        fi
+    done
+    ((${#changed[@]})) || return 0
+
+    echo 'Some running units changed. They switch to the new version after a reboot. To switch now'
+    echo 'and end the programs that they run, use:'
+    echo "    systemctl --user restart ${changed[*]}"
+}
+
 start_units() {
-    local unit path current record service
-    mkdir --parents "$state/units" || fail 'Cannot create the unit records.'
+    local unit
+    ((${#units[@]})) || return 0
     systemctl --user daemon-reload || fail 'Cannot reload systemd user units.'
-    for unit in "$@"; do
-        path="$HOME/.config/systemd/user/$unit"
-        record="$state/units/$unit"
-        current=$(sha256sum <"$path") || fail "Cannot read $path."
-        if [[ -f $record && $(<"$record") == "$current" ]] \
-            && systemctl --user is-active --quiet "$unit"; then
-            continue
-        fi
-        # systemd refuses to restart a socket while its service runs. Keep the record stale.
-        service=${unit%.socket}.service
-        if [[ $unit == *.socket ]] && systemctl --user is-active --quiet "$service"; then
-            echo "Changes to $unit apply after $service stops." >&2
-            continue
-        fi
-
-        systemctl --user restart "$unit" || fail "Cannot restart $unit."
-        systemctl --user is-active --quiet "$unit" || fail "Check systemctl --user status $unit."
-        printf '%s\n' "$current" >"$record" || fail "Cannot record $unit."
+    for unit in "${enabled_units[@]}"; do
+        systemctl --user start "$unit" || fail "Check systemctl --user status $unit."
     done
 }
 
+# Each generation stops its own units before the next one unlinks them.
 stop_units() {
-    local keep=$1 unit path
-    shift
-    [[ -d $state/units ]] || return 0
-    systemctl --user show-environment >/dev/null || fail 'Sign in to a systemd user session.'
-    for unit in "$@"; do
+    local keep=$1 unit status
+    local -a departing=()
+    for unit in "${units[@]}"; do
         [[ " $keep " != *" $unit "* ]] || continue
-        path="$HOME/.config/systemd/user/$unit"
-        if [[ -L $path && $(link_target "$path") == "$stow_dir/"* ]] \
-            && systemctl --user is-active --quiet "$unit"; then
-            systemctl --user stop "$unit" || fail "Cannot stop $unit."
-        fi
-        rm --force -- "$state/units/$unit" || fail "Cannot clear the record for $unit."
+        # A unit can outlive its file after an interrupted run, and systemd rejects a stop
+        # request for unknown units.
+        status=$(systemctl --user show --property=ActiveState --value "$unit") \
+            || fail 'Sign in to a systemd user session.'
+        [[ $status == inactive ]] || departing+=("$unit")
     done
-}
+    ((${#departing[@]})) || return 0
 
-reload_removed_units() {
-    [[ -d $state/units ]] || return 0
-    systemctl --user daemon-reload || fail 'Cannot reload systemd user units.'
-    rmdir "$state/units" || fail 'Cannot clear the unit records.'
+    # One request keeps a socket from starting its service again in between.
+    systemctl --user stop "${departing[@]}" || fail "Cannot stop ${departing[*]}."
 }

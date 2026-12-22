@@ -24,8 +24,6 @@ install() {
     gjs --module "$RECALL_SETTINGS" install || fail 'Cannot enable Recall Focus.'
 }
 
-update() { install; }
-
 clean() {
     gjs --module "$RECALL_SETTINGS" uninstall || fail 'Cannot remove Recall Focus settings.'
 }

@@ -6,5 +6,4 @@ record() {
 }
 
 install() { record install; }
-update() { record update; }
 clean() { record clean; }

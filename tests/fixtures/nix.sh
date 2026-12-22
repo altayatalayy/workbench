@@ -25,19 +25,13 @@ case $1 in
         ln --symbolic --force --no-target-directory profile-1-link "$profile" || exit 1
         echo 'nix build' >>"$HOME/actions"
         ;;
-    profile)
-        [[ $2 == wipe-history && $3 == --profile ]] || exit 1
-        [[ $4 == "$HOME/.local/state/workbench/profile" ]] || exit 1
-        echo 'profile wipe-history' >>"$HOME/actions"
-        ;;
     flake)
         if [[ $* == 'flake init --template github:altayatalayy/workbench#desktop' ]]; then
             cp --recursive /repo/templates/desktop/. . || exit 1
             [[ $FAIL_INIT != 1 ]] || exit 1
             exit 0
         fi
-        [[ $2 == update ]] || exit 1
-        echo 'flake update' >>"$HOME/actions"
+        exit 1
         ;;
     *) exit 1 ;;
 esac

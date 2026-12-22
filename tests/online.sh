@@ -4,7 +4,7 @@ source tests/common.sh || exit 1
 if [[ ! -f /.dockerenv || $HOME != /tmp/workbench-test ]]; then
     fail 'Use bash tests/container.sh online to run this test in Docker.'
 fi
-: "${bundle:?}" "${install:?}" "${update:?}" "${uninstall:?}"
+: "${bundle:?}" "${apply:?}" "${uninstall:?}"
 
 bin="$HOME/bin"
 local_bin="$HOME/.local/bin"
@@ -80,16 +80,14 @@ test_uninstall() {
 
 prepare_home
 
-run_workbench "$install"
+run_workbench "$apply"
 check_installations
 before=$(list_installations) || fail 'Cannot list the installations.'
-run_workbench "$install"
+run_workbench "$apply"
 after=$(list_installations) || fail 'Cannot list the installations.'
-[[ $before == "$after" ]] || fail 'Repeated installation changed the installed tools.'
+[[ $before == "$after" ]] || fail 'Repeated apply changed the installed tools.'
 
 test_editor
-run_workbench "$update"
-check_installations
 test_uninstall
 
 echo 'Online lifecycle passed.'
