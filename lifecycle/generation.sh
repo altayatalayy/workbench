@@ -40,6 +40,9 @@ preflight
 read_configs "${sources[@]}"
 check_configs
 
+if [[ -x $next/share/workbench/lifecycle/secrets ]]; then
+    "$next/share/workbench/lifecycle/secrets" install 9<&- || exit 1
+fi
 install_system
 
 if [[ -e $profile ]]; then

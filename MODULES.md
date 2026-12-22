@@ -285,7 +285,8 @@ anything else, a module provides a script with an `install()` function and an op
   module replaces older files, its `install()` removes them.
 
 Call `load_secrets` in `install()` after any early returns. It provisions missing entries and
-exports the script's secrets. Wrapper credentials are provisioned before the first script.
+exports the script's secrets. Wrapper credentials are provisioned after
+preflight and before host installation, profile changes and user service startup.
 Use `profiles.default.environment` for nonsecret strings, `WORKBENCH` for the profile path,
 `WORKBENCH_RECORDS` for ownership records and `fail 'message'` to stop on errors.
 

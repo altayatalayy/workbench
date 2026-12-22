@@ -24,7 +24,7 @@ let
     '';
 
   runHooks = command "hooks" [ ] ''
-    order=(${lib.escapeShellArgs hooks.order})
+    order=(${lib.escapeShellArgs config.hookOrder})
     reverse_order=(${lib.escapeShellArgs (lib.reverseList hooks.order)})
     ${builtins.readFile ./hooks.sh}
     run_hooks "$@"
