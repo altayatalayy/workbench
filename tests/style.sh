@@ -17,7 +17,7 @@ for file in * lib/** profiles/** templates/** lifecycle/** packages/** tests/**;
     [[ -f $file ]] || continue
     case $file in
         flake.lock) continue ;;
-        packages/zsh/dotfiles/* | packages/zsh/*.zsh)
+        packages/zsh/dotfiles/*)
             zsh -fn "$file" || fail "Invalid Zsh syntax in $file."
             ;;
         *.nix) nix+=("$file") ;;

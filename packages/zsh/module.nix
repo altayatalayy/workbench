@@ -18,14 +18,16 @@ let
       ./dotfiles/.config/zsh/integrations.zsh
       ./dotfiles/.config/zsh/prompt.zsh
     ];
-    files.".zshenv" = ./dotfiles/.zshenv;
+    files = {
+      ".zshenv" = ./dotfiles/.zshenv;
+      ".config/zsh/plugins.zsh" = ./dotfiles/.config/zsh/plugins.zsh;
+    };
     render =
       files:
       pkgs.writeText "zshrc" (
         lib.concatMapStrings (file: ''
           source "$ZDOTDIR/${file}" || return 1
-        '') files
-        + builtins.readFile ./plugins.zsh
+        '') (files ++ [ "plugins.zsh" ])
       );
   };
 in
@@ -38,7 +40,10 @@ in
     packages = with pkgs; [
       zsh
       zsh-autosuggestions
+      zsh-completions
+      zsh-fzf-tab
       zsh-syntax-highlighting
+      zsh-vi-mode
       fzf
     ];
     dotfiles.zsh = dotfiles.package;

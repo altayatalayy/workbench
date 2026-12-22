@@ -56,7 +56,9 @@ test_entry_files() {
     local completion
     # Zsh expands the widget and completion names inside the terminal.
     # shellcheck disable=SC2016
-    completion='[[ $(bindkey "^I") == *fzf-completion && -n ${_comps[git]} ]]'
+    completion='[[ $(bindkey "^I") == *fzf-tab-complete &&
+        $(bindkey "^R") == *fzf-history-widget &&
+        -n ${_comps[git]} && -n ${_comps[age]} ]]'
     TERM=xterm script --quiet --return --command "zsh -ic '$completion'" /dev/null </dev/null \
         || fail 'Zsh completion is unavailable.'
 
