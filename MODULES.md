@@ -43,7 +43,6 @@ In `user.nix`, set individual programs, project directories and configuration fi
   to skip the whole tmux group.
 - Nix provides the tmux plugins. To change them, list every package that you want:
   `programs.tmux.plugins = with pkgs.tmuxPlugins; [ sensible yank resurrect ];`.
-- Apply stops when a program in `~/.local/bin` hides one from Workbench. Remove that copy.
 - Directory paths are relative to home. Profile activation and direnv trust also create their
   directories. Uninstall keeps them.
 

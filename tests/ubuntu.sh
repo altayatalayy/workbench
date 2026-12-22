@@ -85,10 +85,6 @@ test_host_conflicts() {
     expect_failure 'standalone Recall' "$apply"
     unlink "$HOME/.local/state/recall/profile" || exit 1
 
-    install -D /bin/true "$HOME/.local/bin/nvim" || exit 1
-    expect_failure 'hide the Workbench versions: nvim' "$apply"
-    unlink "$HOME/.local/bin/nvim" || exit 1
-
     CONFLICTS=1 expect_failure 'docker.io runc' "$apply"
 
     "$bundle/bin/tmux" -f /dev/null new-session -d || fail 'Cannot start a tmux server.'
