@@ -74,7 +74,8 @@ init_repository() (
 
     mkdir -- "$workspace/repo" || fail 'Cannot create the temporary repository.'
     cd -- "$workspace/repo" || fail 'Cannot enter the temporary repository.'
-    git init --initial-branch=main || fail 'Cannot initialize Git.'
+    git init --quiet || fail 'Cannot initialize Git.'
+    git symbolic-ref HEAD refs/heads/main || fail 'Cannot set the initial Git branch.'
     nix flake init --template "github:altayatalayy/workbench#$template" \
         || fail "Cannot initialize the $template template."
     sed --in-place "s/^  platform = .*/  platform = \"$ID-$VERSION_ID\";/" user.nix \
@@ -98,8 +99,8 @@ main() {
 
     # shellcheck disable=SC1091
     source /etc/os-release || fail 'Cannot read /etc/os-release.'
-    [[ $ID:$VERSION_ID:$(uname --machine) == ubuntu:@(24|26).04:x86_64 ]] \
-        || fail 'Workbench requires Ubuntu 24.04 or 26.04 on x86-64.'
+    [[ $ID:$VERSION_ID:$(uname --machine) == ubuntu:@(20|22|24|26).04:x86_64 ]] \
+        || fail 'Workbench requires Ubuntu 20.04, 22.04, 24.04 or 26.04 on x86-64.'
 
     destination=${2%/}
     [[ -n $destination && ! -e $destination && ! -L $destination ]] \

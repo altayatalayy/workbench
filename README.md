@@ -4,7 +4,7 @@ Set up and manage your development environment with a personal Nix flake and edi
 
 ## Supported platforms
 
-- Ubuntu 24.04 and 26.04 (x86-64)
+- Ubuntu 20.04, 22.04, 24.04 and 26.04 (x86-64)
 
 ## Install
 

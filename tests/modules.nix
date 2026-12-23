@@ -84,7 +84,7 @@ let
     );
 
   cases = {
-    testUnsupportedPlatform = rejected { platform = "ubuntu-22.04"; };
+    testUnsupportedPlatform = rejected { platform = "ubuntu-18.04"; };
     testIncompatibleSystem = rejected { supportedSystems.example = [ "aarch64-linux" ]; };
     testIncompatiblePackage = rejected { supportedPlatforms.example = [ "fedora" ]; };
     testInvalidRepository = rejected { apt.repositories."../unsafe" = { }; };

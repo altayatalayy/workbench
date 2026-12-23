@@ -173,7 +173,8 @@ Other sudo policies remain in effect.
 
 ## Host settings
 
-Bootstrap sets `platform` in `user.nix` to `"ubuntu-24.04"` or `"ubuntu-26.04"` (the default).
+Bootstrap sets `platform` in `user.nix` to match the host (for example, `"ubuntu-22.04"`).
+The default is `"ubuntu-26.04"`.
 After a distribution upgrade, change this setting and rerun `nix run .#apply`.
 Nix selects the CPU architecture and rejects incompatible modules. Activation verifies the host.
 Workbench can switch an unchanged Docker source between supported releases. Review any local
