@@ -39,19 +39,16 @@ let
   asksForSecrets = evaluated: evaluated.config.secretScripts.automatic != "";
 
   # Instantiating the bundle builds every wrapper and hook, which checks each reference.
-  rejected = module: !(builtins.tryEval (profile module).outputs.packages.default.drvPath).success;
-  invalidZsh =
-    settings:
-    let
-      evaluated = profile { programs.zsh = settings; };
-    in
-    !(builtins.tryEval (builtins.deepSeq evaluated.config.programs.zsh true)).success;
+  builds = module: (builtins.tryEval (profile module).outputs.packages.default.drvPath).success;
 
-  invalidPath =
-    path:
-    rejected {
-      directories = [ path ];
-    };
+  # The valid value proves that the setting works, so nothing else rejects the invalid values.
+  onlyAccepts =
+    {
+      setting,
+      valid,
+      invalid,
+    }:
+    builds (setting valid) && !lib.any (value: builds (setting value)) invalid;
 
   hook = after: {
     script = ./fixtures/client.sh;
@@ -78,11 +75,15 @@ let
     ];
     programs.bws.profiles.work.secrets.BWS_ACCESS_TOKEN.keyring.name = "bws-work";
   };
+  twoTokens =
+    settings:
+    accounts {
+      imports = [ settings ];
+      programs.bws.profiles.personal.secrets.BWS_ACCESS_TOKEN.keyring.name = "bws-personal";
+    };
   githubToken = token: { programs.github.profiles.default.secrets.GH_TOKEN = token; };
   workToken = { config, ... }: githubToken (fromBws config.programs.bws.profiles.work.ref id);
   account = settings: (profile (accounts settings)).config.programs.github.profiles.default;
-  invalidToken = token: rejected (accounts (githubToken token));
-  invalidProfiles = settings: rejected (accounts settings);
 
   replaced =
     priority:
@@ -97,29 +98,283 @@ let
     );
 
   cases = {
-    testUnsupportedPlatform = rejected { platform = "ubuntu-18.04"; };
-    testIncompatibleSystem = rejected { supportedSystems.example = [ "aarch64-linux" ]; };
-    testIncompatiblePackage = rejected { supportedPlatforms.example = [ "fedora" ]; };
-    testUnsupportedPackage = rejected {
-      platform = "ubuntu-20.04";
-      supportedPlatforms.example = [ "ubuntu-24.04" ];
+    testPlatform = onlyAccepts {
+      setting = platform: { inherit platform; };
+      valid = "ubuntu-20.04";
+      invalid = [ "ubuntu-18.04" ];
     };
-    testInvalidRepository = rejected { ubuntu.apt.repositories."../unsafe" = { }; };
-    testInvalidUnit = rejected { systemd.user.units."../unsafe.service" = null; };
+    testSupportedPlatforms = onlyAccepts {
+      setting = platforms: {
+        platform = "ubuntu-20.04";
+        supportedPlatforms.example = platforms;
+      };
+      valid = [ "ubuntu-20.04" ];
+      invalid = [
+        [ "ubuntu-24.04" ]
+        [ "fedora" ]
+      ];
+    };
+    testSupportedSystems = onlyAccepts {
+      setting = systems: { supportedSystems.example = systems; };
+      valid = [ "x86_64-linux" ];
+      invalid = [ [ "aarch64-linux" ] ];
+    };
 
-    testInvalidFile = rejected { systemFiles."../unsafe".source = ./fixtures/client.sh; };
-    testMissingActivation = rejected {
-      systemFiles."systemd/system/client.service".source = ./fixtures/client.sh;
+    testDirectoryPath = onlyAccepts {
+      setting = path: { directories = [ path ]; };
+      valid = "work/client projects";
+      invalid = [
+        "/absolute"
+        "../escape"
+        "work/*"
+      ];
     };
-    testInvalidHook = rejected { hooks."../invalid" = hook [ ]; };
+    testExtraConfig = onlyAccepts {
+      setting = file: {
+        programs.zsh.enable = true;
+        programs.zsh.extraConfig = [ file ];
+      };
+      valid = "personal.zsh";
+      invalid = [
+        "../outside"
+        "history.zsh"
+      ];
+    };
+    testDisabledConfig = onlyAccepts {
+      setting = file: {
+        programs.zsh.enable = true;
+        programs.zsh.disabledConfig = [ file ];
+      };
+      valid = "prompt.zsh";
+      invalid = [ "unknown.zsh" ];
+    };
+    testTmuxPlugin = onlyAccepts {
+      setting = plugin: {
+        programs.tmux.enable = true;
+        programs.tmux.plugins = [ plugin ];
+      };
+      valid = pkgs.tmuxPlugins.sensible;
+      invalid = [ pkgs.hello ];
+    };
+
+    testRepositoryName = onlyAccepts {
+      setting = name: {
+        ubuntu.apt.repositories.${name} = {
+          source = ../packages/docker/docker.sources;
+          key.url = "https://example.com/key";
+          key.hash = lib.fakeHash;
+        };
+      };
+      valid = "example";
+      invalid = [ "../unsafe" ];
+    };
+    testUnitName = onlyAccepts {
+      setting = name: { systemd.user.units.${name} = null; };
+      valid = "example.service";
+      invalid = [ "../unsafe.service" ];
+    };
+    testFilePath = onlyAccepts {
+      setting = path: { systemFiles.${path}.source = ./fixtures/client.sh; };
+      valid = "example.conf";
+      invalid = [ "../unsafe" ];
+    };
+    testUnitActivation = onlyAccepts {
+      setting = activation: {
+        systemFiles."systemd/system/client.service" = {
+          source = ./fixtures/client.sh;
+          inherit activation;
+        };
+      };
+      valid = "enable";
+      invalid = [ null ];
+    };
+    testSudoPolicyPath = onlyAccepts {
+      setting = path: {
+        programs.passwordless-sudo.enable = true;
+        systemFiles.${path}.source = ./fixtures/client.sh;
+      };
+      valid = "sudoers.d/other";
+      invalid = [ "sudoers.d/99-workbench" ];
+    };
+
+    testHookName = onlyAccepts {
+      setting = name: { hooks.${name} = hook [ ]; };
+      valid = "example";
+      invalid = [ "../unsafe" ];
+    };
+    testHookDependencies = onlyAccepts {
+      setting = hooks: { inherit hooks; };
+      valid = {
+        a = hook [ ];
+        b = hook [ "a" ];
+      };
+      invalid = [
+        { a = hook [ "missing" ]; }
+        { a = hook [ "a" ]; }
+        {
+          a = hook [ "b" ];
+          b = hook [ "a" ];
+        }
+      ];
+    };
+    testHookEnvironment = onlyAccepts {
+      setting = variable: {
+        hooks.a = hook [ ] // {
+          secrets.API_TOKEN.keyring.name = "api";
+          environment.${variable} = "plain";
+        };
+      };
+      valid = "API_HOST";
+      invalid = [ "API_TOKEN" ];
+    };
+    testHealthcheckName = onlyAccepts {
+      setting = name: { healthchecks.${name}.script = "true"; };
+      valid = "example";
+      invalid = [ "../unsafe" ];
+    };
+
+    testBackupKind = onlyAccepts {
+      setting = job: { backups.a = job; };
+      valid = {
+        paths = [ "notes" ];
+      };
+      invalid = [
+        { }
+        { save = "exit 0"; }
+        {
+          paths = [ "notes" ];
+          save = "exit 0";
+          restore = "exit 0";
+        }
+      ];
+    };
+    testBackupName = onlyAccepts {
+      setting = name: { backups.${name}.paths = [ "notes" ]; };
+      valid = "notes";
+      invalid = [ "all" ];
+    };
+    testBackupDirectory = onlyAccepts {
+      setting = directory: {
+        backups.a.paths = [ "disk" ];
+        programs.backup = { inherit directory; };
+      };
+      valid = "other/backups";
+      invalid = [ "disk/backups" ];
+    };
+
+    testToken = onlyAccepts {
+      setting = token: accounts (githubToken token);
+      valid = fromBws { bws = "work"; } id;
+      invalid = [
+        { inherit id; }
+        (fromBws "work" id)
+        (fromBws { bws = "absent"; } id)
+        (fromBws { bws = "work"; } "plain-text")
+        (fromBws { bws = "work"; } id // { keyring.name = "a"; })
+        { keyring.name = "../unsafe"; }
+      ];
+    };
+    testProfileReference = onlyAccepts {
+      setting =
+        reference: accounts ({ config, ... }: githubToken (fromBws (reference config.programs) id));
+      valid = programs: programs.bws.profiles.work.ref;
+      invalid = [
+        (programs: programs.bws.profiles.work)
+        (programs: programs.bws.profiles.work.ref // { github = "default"; })
+        (programs: programs.github.profiles.default.ref)
+      ];
+    };
+    testReadOnlyReference = onlyAccepts {
+      setting =
+        profile:
+        twoTokens {
+          imports = [ workToken ];
+          programs.bws.profiles.work = profile;
+        };
+      valid = { };
+      invalid = [ { ref = lib.mkForce { bws = "personal"; }; } ];
+    };
+    testConflictingReferences = onlyAccepts {
+      setting =
+        profile:
+        twoTokens {
+          imports = [
+            workToken
+            (githubToken (fromBws { bws = profile; } id))
+          ];
+        };
+      valid = "work";
+      invalid = [ "personal" ];
+    };
+    testBwsToken = onlyAccepts {
+      setting = secrets: accounts { programs.bws.profiles.other = { inherit secrets; }; };
+      valid.BWS_ACCESS_TOKEN.keyring.name = "bws-other";
+      invalid = [
+        { }
+        { BWS_ACCESS_TOKEN = fromBws { bws = "work"; } id; }
+      ];
+    };
+
+    testProfileName = onlyAccepts {
+      setting = name: accounts { programs.github.profiles.${name} = { }; };
+      valid = "work";
+      invalid = [ "two words" ];
+    };
+    testSecretVariable = onlyAccepts {
+      setting =
+        name:
+        accounts {
+          programs.github.profiles.default.secrets.${name}.keyring.name = "gh";
+        };
+      valid = "GH_TOKEN";
+      invalid = [ "gh-token" ];
+    };
+    testProfileEnvironment = onlyAccepts {
+      setting =
+        name:
+        accounts {
+          programs.github.profiles.default.environment.${name} = "plain";
+        };
+      valid = "GH_HOST";
+      invalid = [ "GH_TOKEN" ];
+    };
+    testActivationDirectory = onlyAccepts {
+      setting =
+        path:
+        accounts {
+          programs.github.profiles.a.activation.directories = [ "projects/work" ];
+          programs.github.profiles.b.activation.directories = [ path ];
+        };
+      valid = "projects/other";
+      invalid = [
+        "projects/work"
+        "../escape"
+      ];
+    };
+    testWrapperName = onlyAccepts {
+      setting =
+        name:
+        { secretOptions, ... }:
+        let
+          names = [
+            "a-b"
+            name
+          ];
+        in
+        {
+          options.programs = lib.genAttrs names (owner: {
+            profiles = secretOptions.profiles owner;
+          });
+          config.wrappers = lib.genAttrs names (_: {
+            package = pkgs.hello;
+          });
+        };
+      valid = "other";
+      invalid = [ "a_b" ];
+    };
 
     testSudoOptIn = noHook "passwordless-sudo" { imports = builtins.attrValues profiles; };
     testSudoEnabled = !noHook "passwordless-sudo" framework.modules.passwordless-sudo;
-    testSudoConflict = rejected {
-      programs.passwordless-sudo.enable = true;
-      systemFiles."sudoers.d/99-workbench".source = ./fixtures/client.sh;
-    };
-
     testBackup = minimal.outputs.apps ? restore && !(integrations.outputs.apps ? restore);
     testDisableBackup =
       !(
@@ -129,26 +384,11 @@ let
         }).outputs.apps
           ? backup
       );
-    testBackupKind = rejected {
-      backups.a = {
-        paths = [ "notes" ];
-        save = "exit 0";
-        restore = "exit 0";
-      };
-    };
-    testBackupWithoutRestore = rejected { backups.a.save = "exit 0"; };
-    testEmptyBackup = rejected { backups.a = { }; };
     testExtendBackup =
       let
         inherit (extended { backups.zsh.paths = [ "extra" ]; }) backups;
       in
       builtins.elem "extra" backups.zsh.paths && builtins.length backups.zsh.paths > 1;
-    testReservedBackup = rejected { backups.all.paths = [ "notes" ]; };
-    testBackupOfBackups = rejected {
-      backups.a.paths = [ "disk" ];
-      programs.backup.directory = "disk/backups";
-    };
-
     testHealthchecks = desktop.config.healthchecks ? recall;
     testDisabledPackage =
       let
@@ -160,8 +400,6 @@ let
       == "true";
     testOmitHealthcheck =
       (extended { healthchecks.recall = lib.mkForce null; }).healthchecks.recall == null;
-    testInvalidHealthcheck = rejected { healthchecks."../unsafe".script = "true"; };
-
     testMinimal = minimal.config.programs.zsh.enable;
     testMinimalWithoutDocker = !minimal.config.programs.docker.enable;
     testDeveloper = developer.config.programs.docker.enable && developer.dotfiles ? neovim;
@@ -178,10 +416,6 @@ let
     };
     testDisableStandards = withoutCodex {
       engineering-standards.enable = false;
-    };
-    testInvalidTmuxPlugin = rejected {
-      programs.tmux.enable = true;
-      programs.tmux.plugins = [ pkgs.hello ];
     };
     testTerminalRecall = desktop.config.programs.recall.enable;
     testRecallTmux = (profile framework.modules.recall).config.programs.tmux.enable;
@@ -203,15 +437,6 @@ let
     testDefaultSecret = asksForSecrets secrets.fallback;
     testProfileDirectory = builtins.elem "client projects" custom.config.directories;
     testHookOrder = position "netbird" < position "client";
-    testMissingHook = rejected {
-      hooks.a = hook [ "missing" ];
-    };
-    testSelfDependency = rejected { hooks.client = hook [ "client" ]; };
-    testCycle = rejected {
-      hooks.a = hook [ "b" ];
-      hooks.b = hook [ "a" ];
-    };
-
     testReference =
       builtins.fromJSON (builtins.toJSON (account workToken).secrets.GH_TOKEN) == {
         bws = {
@@ -219,11 +444,6 @@ let
           inherit id;
         };
       };
-    testLiteralReference =
-      let
-        literal = account (githubToken (fromBws { bws = "work"; } id));
-      in
-      literal.secrets.GH_TOKEN.bws.profile.bws == "work";
     testForcedReference = (replaced lib.mkForce).secrets.GH_TOKEN.bws.profile.bws == "personal";
     testOverriddenReference =
       (replaced (lib.mkOverride 80)).secrets.GH_TOKEN.bws.profile.bws == "personal";
@@ -243,47 +463,6 @@ let
         MODE = "base";
         GH_HOST = "github.example";
       };
-    testUnknownProfile = invalidToken (fromBws { bws = "absent"; } id);
-    testNakedProfile = invalidToken (fromBws "work" id);
-    testWrongOwner = invalidProfiles (
-      { config, ... }:
-      githubToken (fromBws config.programs.github.profiles.default.ref id)
-    );
-    testWholeProfile = invalidProfiles (
-      { config, ... }: githubToken (fromBws config.programs.bws.profiles.work id)
-    );
-    testExtraPayload = invalidProfiles (
-      { config, ... }:
-      githubToken (fromBws (config.programs.bws.profiles.work.ref // { github = "default"; }) id)
-    );
-    testRetargetedProfile = invalidProfiles {
-      programs.bws.profiles.personal = { };
-      programs.bws.profiles.work.ref = lib.mkForce { bws = "personal"; };
-    };
-    testConflictingReferences = invalidProfiles {
-      imports = [
-        (githubToken (fromBws { bws = "work"; } id))
-        (githubToken (fromBws { bws = "personal"; } id))
-      ];
-      programs.bws.profiles.personal.secrets.BWS_ACCESS_TOKEN.keyring.name = "bws-personal";
-    };
-
-    testMissingToken = rejected {
-      imports = [ profiles.integrations ];
-      programs.bws.profiles.unused = { };
-    };
-    testReadOnlyToken = invalidProfiles (
-      { config, ... }:
-      {
-        programs.bws.profiles.work.secrets.BWS_ACCESS_TOKEN = lib.mkForce (
-          fromBws config.programs.bws.profiles.work.ref id
-        );
-      }
-    );
-    testMissingProvider = invalidToken { inherit id; };
-    testInvalidId = invalidToken (fromBws { bws = "work"; } "plain-text");
-    testAmbiguousProvider = invalidToken (fromBws { bws = "work"; } id // { keyring.name = "a"; });
-    testUnsafeKey = invalidToken { keyring.name = "../unsafe"; };
     testStandaloneKeyring = asksForSecrets (profile {
       imports = [ framework.modules.github ];
       programs.github.profiles.default.secrets.GH_TOKEN.keyring.name = "gh";
@@ -302,43 +481,6 @@ let
       programs.netbird.enable = false;
       programs.netbird.profiles.default.secrets.NETBIRD_SETUP_KEY.keyring.name = "netbird";
     });
-    testInvalidVariable = invalidProfiles {
-      programs.github.profiles.default.secrets."gh-token".keyring.name = "gh";
-    };
-    testCredentialEnvironment = invalidProfiles {
-      programs.github.profiles.default.environment.GH_TOKEN = "plain";
-    };
-    testSecretEnvironment = rejected {
-      hooks.a = hook [ ] // {
-        secrets.API_TOKEN.keyring.name = "api";
-        environment.API_TOKEN = "plain";
-      };
-    };
-    testInvalidProfileName = invalidProfiles { programs.github.profiles."two words" = { }; };
-    testAmbiguousDirectory = invalidProfiles {
-      programs.github.profiles.a.activation.directories = [ "projects/work" ];
-      programs.github.profiles.b.activation.directories = [ "projects/work" ];
-    };
-    testActivationOutsideHome = invalidProfiles {
-      programs.github.profiles.work.activation.directories = [ "../escape" ];
-    };
-    testSharedOverride = rejected {
-      wrappers.a-b.package = pkgs.hello;
-      wrappers.a_b.package = pkgs.hello;
-    };
-
-    testOutsideConfig = invalidZsh {
-      extraConfig = [ "../outside" ];
-    };
-    testReservedConfig = invalidZsh {
-      extraConfig = [ "history.zsh" ];
-    };
-    testUnknownConfig = invalidZsh {
-      disabledConfig = [ "unknown.zsh" ];
-    };
-    testAbsoluteDirectory = invalidPath "/absolute";
-    testParentDirectory = invalidPath "../escape";
-    testDirectoryGlob = invalidPath "work/*";
   };
 
   failures = lib.runTests (
