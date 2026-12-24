@@ -160,6 +160,7 @@ in
     {
       nativeBuildInputs = [
         pkgs.direnv
+        pkgs.git
         pkgs.jq
         pkgs.stow
       ];

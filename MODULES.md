@@ -68,6 +68,28 @@ Git uses delta for interactive diffs, remembers conflict resolutions and enables
 autosquash and autostash for rebases. Use `git --no-pager diff` for plain output.
 A new branch only tracks a remote branch of the same name. The first `git push` creates it.
 
+## Git repositories
+
+List repositories by folder to clone them as bare repositories. Create a worktree for each task.
+
+```nix
+programs.repositories = {
+  enable = true;
+  bare."projects/work/repos" = [ "https://github.com/example/tool.git" ];
+};
+```
+
+```bash
+repo=~/projects/work/repos/tool.git
+git --git-dir="$repo" fetch
+git --git-dir="$repo" worktree add -b my-feature ~/projects/work/my-feature origin/main
+```
+
+- Apply clones missing repositories and sets the URL of `origin`. It adds the `origin/` branches
+  that `git clone --bare` leaves out. It does not touch local branches or worktrees.
+- A repository that leaves the list stays on disk.
+- For private repositories, set up [authentication](#authentication) first.
+
 ## Language tools
 
 Neovim enables `language-tools`, which puts language servers, formatters, linters and debug
@@ -452,9 +474,10 @@ testing.disabledPrograms = [ "chromium" "codex" ];
 ```
 
 Each run uses a fresh Ubuntu user, the built configuration and a copy of `overrides/`. The VM has
-its own keyring with a dummy value for each `keyring` secret, so logins fail there, and NetBird
-stays disconnected. There is no graphical session. The VM can read the host Nix store. Only run
-trusted configurations. Keep secrets out of the store, overrides and serial logs.
+its own keyring with a dummy value for each `keyring` secret, so logins fail there. It does not
+connect NetBird or clone repositories. There is no graphical session. The VM can read the host
+Nix store. Only run trusted configurations. Keep secrets out of the store, overrides and serial
+logs.
 
 ## Developing Workbench
 

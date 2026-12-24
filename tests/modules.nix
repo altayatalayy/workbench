@@ -162,6 +162,28 @@ let
       valid = "example";
       invalid = [ "../unsafe" ];
     };
+    testBareRepositories = onlyAccepts {
+      setting = bare: {
+        programs.repositories = {
+          enable = true;
+          inherit bare;
+        };
+      };
+      valid."projects/repos" = [
+        "https://example.com/team/tool.git"
+        "git@example.com:team/other"
+      ];
+      invalid = [
+        { "../escape" = [ "https://example.com/team/tool.git" ]; }
+        { "projects/repos" = [ "tool" ]; }
+        {
+          "projects/repos" = [
+            "https://example.com/team/tool.git"
+            "https://example.com/fork/tool.git"
+          ];
+        }
+      ];
+    };
     testUnitName = onlyAccepts {
       setting = name: { systemd.user.units.${name} = null; };
       valid = "example.service";

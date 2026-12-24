@@ -12,8 +12,11 @@ let
     { config, ... }:
     {
       config.programs = lib.mkMerge [
-        # Enrolling a machine needs a real setup key.
-        { netbird.profiles = lib.mkForce { }; }
+        # A VM has no logins to enroll a machine or to clone private repositories.
+        {
+          netbird.profiles = lib.mkForce { };
+          repositories.bare = lib.mkForce { };
+        }
         (lib.genAttrs config.testing.disabledPrograms (_: {
           enable = lib.mkForce false;
         }))
