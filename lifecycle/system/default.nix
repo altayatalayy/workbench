@@ -8,13 +8,12 @@ let
   inherit (lib) mkOption types;
   inherit (config) groups;
   identifier = types.strMatching "[a-zA-Z][a-zA-Z0-9_-]*";
-  package = types.strMatching "[a-z0-9][a-z0-9+.-]+";
-  snaps = config.snap.packages;
   call = name: args: lib.optionalString (args != [ ]) "${name} ${lib.escapeShellArgs args}";
 
   list =
-    type:
+    description: type:
     mkOption {
+      inherit description;
       type = types.listOf type;
       default = [ ];
       apply = lib.unique;
@@ -29,15 +28,13 @@ let
 in
 {
   imports = [
-    ./apt.nix
-    ./systemd.nix
     ./files.nix
+    ./systemd.nix
+    ./ubuntu.nix
   ];
 
   options = {
-    systemPackages = list package;
-    snap.packages = list (types.strMatching "[a-z0-9]+(-[a-z0-9]+)*");
-    groups = list (types.strMatching "[a-z_][a-z0-9_-]*");
+    groups = list "System groups that the user joins." (types.strMatching "[a-z_][a-z0-9_-]*");
     checks = mkOption {
       type = types.listOf types.str;
       internal = true;
@@ -56,10 +53,8 @@ in
         validateNames
         call
         identifier
-        package
         ;
     };
-    systemPackages = lib.mkIf (snaps != [ ]) [ "snapd" ];
 
     checks = lib.mkBefore [
       "check_platform ${config.platform} ${pkgs.stdenv.hostPlatform.uname.processor}"
@@ -68,7 +63,6 @@ in
 
     systemScript = ''
       ${builtins.readFile ./host.sh}
-      ${lib.optionalString (snaps != [ ]) (builtins.readFile ./snap.sh)}
 
       # Report every conflict instead of stopping at the first.
       check_system() {
@@ -81,7 +75,6 @@ in
           install_system_packages
           ${call "enable_units" config.systemd.system.units}
           ${call "join_groups" groups}
-          ${call "install_snaps" snaps}
       }
     '';
   };

@@ -12,7 +12,6 @@ let
     lib.nameValuePair "ubuntu-${version}" {
       inherit version codename;
       distribution = "ubuntu";
-      packageManager = "apt";
     }
   ) ubuntu;
 in

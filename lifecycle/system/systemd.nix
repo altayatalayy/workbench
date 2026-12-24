@@ -29,9 +29,9 @@ let
 in
 {
   options.systemd = {
-    system.units = systemOptions.list unit;
+    system.units = systemOptions.list "Units that apply enables and starts." unit;
     user = {
-      packages = systemOptions.list types.package;
+      packages = systemOptions.list "Packages with units in lib/systemd/user." types.package;
       units = mkOption {
         type = types.attrsOf (types.nullOr (types.strMatching "[a-zA-Z0-9_-]+[.]target"));
         default = { };

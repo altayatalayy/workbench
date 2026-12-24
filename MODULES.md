@@ -303,8 +303,18 @@ Declare host packages and services inside the enabled module. Restrict releases 
 { platforms, ... }:
 {
   supportedPlatforms.client = platforms.ubuntu;
-  systemPackages = [ "openssh-server" ];
+  ubuntu.apt.packages = [ "openssh-server" ];
   systemd.system.units = [ "ssh.socket" ];
+}
+```
+
+Settings under `ubuntu` only apply there. When Ubuntu releases need different packages, check
+the version.
+
+```nix
+{ lib, platform, ... }:
+{
+  ubuntu.apt.packages = lib.optional (lib.versionOlder platform.version "24.04") "client-legacy";
 }
 ```
 
@@ -313,7 +323,7 @@ Workbench fetches the key using its URL and hash. Source files can use `@codenam
 `@architecture@` for the release and Debian architecture. After a release upgrade, apply
 replaces the previous source unless you edited it.
 
-Declare snaps with `snap.packages = [ "chromium" ];`. Workbench installs snapd and missing
+Declare snaps with `ubuntu.snap.packages = [ "chromium" ];`. Workbench installs snapd and missing
 snaps. Snapd handles refreshes. Uninstall leaves snaps installed.
 
 For user services, add packages containing `lib/systemd/user/` to `systemd.user.packages`.

@@ -104,7 +104,7 @@ let
       platform = "ubuntu-20.04";
       supportedPlatforms.example = [ "ubuntu-24.04" ];
     };
-    testInvalidRepository = rejected { apt.repositories."../unsafe" = { }; };
+    testInvalidRepository = rejected { ubuntu.apt.repositories."../unsafe" = { }; };
     testInvalidUnit = rejected { systemd.user.units."../unsafe.service" = null; };
 
     testInvalidFile = rejected { systemFiles."../unsafe".source = ./fixtures/client.sh; };

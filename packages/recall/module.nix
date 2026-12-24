@@ -21,7 +21,7 @@ in
     supportedPlatforms.recall = platforms.ubuntu;
     supportedSystems.recall = builtins.attrNames inputs.recall.packages;
     programs.tmux.enable = true;
-    systemPackages = [ "gjs" ];
+    ubuntu.apt.packages = [ "gjs" ];
 
     backups.recall = {
       save = ./save.sh;

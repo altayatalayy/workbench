@@ -7,7 +7,7 @@
 {
   config = lib.mkIf config.programs.security-updates.enable {
     supportedPlatforms.security-updates = platforms.ubuntu;
-    systemPackages = [ "unattended-upgrades" ];
+    ubuntu.apt.packages = [ "unattended-upgrades" ];
     systemd.system.units = [
       "apt-daily.timer"
       "apt-daily-upgrade.timer"

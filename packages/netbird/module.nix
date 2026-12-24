@@ -14,11 +14,13 @@ in
   config = lib.mkIf config.programs.netbird.enable {
     supportedPlatforms.netbird = platforms.ubuntu;
     systemd.system.units = [ "netbird.service" ];
-    systemPackages = [ "netbird" ];
-    apt.repositories.netbird.source = ./netbird.sources;
-    apt.repositories.netbird.key = {
-      url = "https://pkgs.netbird.io/debian/public.key";
-      hash = "sha256-a9Q0wH58OnEhHeecoofpO0Xere3Et08aLoPhGr5uC/U=";
+    ubuntu.apt = {
+      packages = [ "netbird" ];
+      repositories.netbird = {
+        source = ./netbird.sources;
+        key.url = "https://pkgs.netbird.io/debian/public.key";
+        key.hash = "sha256-a9Q0wH58OnEhHeecoofpO0Xere3Et08aLoPhGr5uC/U=";
+      };
     };
 
     hooks.netbird = lib.mkIf (secrets != { }) {
