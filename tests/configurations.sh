@@ -48,6 +48,8 @@ test_entry_files() {
     [[ $(git config --global --includes user.name) == Example ]] || fail 'Missing Git include.'
     [[ ! -e $config/zsh/prompt.zsh ]] || fail 'Disabled prompt is still present.'
     zsh -ic '[[ $FROM_ZSH == ready ]]' || fail 'Zsh did not load shell and Zsh settings.'
+    ZDOTDIR="$config/zsh" zsh -ic '[[ $FROM_ZSH == ready ]]' \
+        || fail 'Zsh did not load the shell settings with an inherited ZDOTDIR.'
 
     # fzf only installs its widgets on an interactive terminal.
     local completion

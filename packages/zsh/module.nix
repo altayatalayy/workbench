@@ -20,6 +20,8 @@ let
     ];
     files = {
       ".zshenv" = ./dotfiles/.zshenv;
+      # Zsh reads this file instead when the parent process exports ZDOTDIR.
+      ".config/zsh/.zshenv" = ./dotfiles/.zshenv;
       ".config/zsh/plugins.zsh" = ./dotfiles/.config/zsh/plugins.zsh;
     };
     render =
