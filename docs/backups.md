@@ -52,6 +52,19 @@ git --git-dir="$repo" for-each-ref refs/restored
 git --git-dir="$repo" log refs/restored/heads/my-feature
 ```
 
+## Change the password
+
+The backup folder and your keyring both store the password. Change it in both, otherwise the next
+backup fails. The first command asks for the old password and then for the new one.
+
+```bash
+nix run nixpkgs#restic -- --repo ~/workbench-backups key passwd
+nix run .#secret -- provision keyring/backup
+```
+
+Existing copies stay readable with the new password. A copy on another disk keeps the old password
+until you copy the backup there again.
+
 ## Settings
 
 By default Workbench saves the Recall database, Zsh history, Neovim undo and shada files and local
