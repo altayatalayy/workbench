@@ -26,12 +26,6 @@ in
   chromium = profile [ "chromium" ] { programs.chromium.defaultBrowser = true; };
   recall = profile [ "recall" ] { };
   neovim = profile [ "neovim" ] { };
-  repositories = profile [ "repositories" ] {
-    programs.repositories.bare."client projects/repos" = [
-      "https://example.com/team/new.git"
-      "https://example.com/team/old.git"
-    ];
-  };
   trust = profile [ "direnv" ] {
     programs.direnv.trustedDirectories = [ "client projects/team" ];
   };

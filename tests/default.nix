@@ -160,13 +160,29 @@ in
     {
       nativeBuildInputs = [
         pkgs.direnv
-        pkgs.git
         pkgs.jq
         pkgs.stow
       ];
     }
     // import ./hooks.nix { inherit framework lib; }
   );
+
+  repositories = run "repositories" lib.fileset.empty {
+    nativeBuildInputs = [ pkgs.git ];
+    generation =
+      (framework.evaluate {
+        modules = [
+          framework.modules.repositories
+          {
+            programs.security-updates.enable = false;
+            programs.repositories.bare."client projects/repos" = [
+              "https://example.com/team/new.git"
+              "https://example.com/team/old.git"
+            ];
+          }
+        ];
+      }).lifecycle.generation;
+  };
 
   configurations = run "configurations" (lib.fileset.union ../modules/dotfiles ./fixtures) {
     nativeBuildInputs = [
