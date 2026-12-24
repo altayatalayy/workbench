@@ -28,10 +28,12 @@ in
   options.programs.shell = dotfiles.options;
 
   config = lib.mkIf config.programs.shell.enable {
+    # Nix's SSH client warns about the GSSAPI setting in Ubuntu's /etc/ssh/ssh_config.
+    systemPackages = [ "openssh-client" ];
+
     packages = with pkgs; [
       curl
       xz
-      openssh
       gnupg
       (lib.lowPrio ncurses)
 

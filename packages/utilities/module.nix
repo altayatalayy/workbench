@@ -6,6 +6,9 @@
 }:
 {
   config = lib.mkIf config.programs.utilities.enable {
+    # Only Ubuntu's ping has the capability to open raw sockets without sudo.
+    systemPackages = [ "iputils-ping" ];
+
     packages = with pkgs; [
       bat
       dust
@@ -16,7 +19,6 @@
       yq-go
 
       iproute2
-      iputils
       dnsutils
       tcpdump
 

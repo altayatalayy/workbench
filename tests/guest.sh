@@ -57,7 +57,7 @@ test_editor() {
 }
 
 test_desktop_login() (
-    local generator settings setting tool term entry
+    local generator settings setting tool report term entry
     generator=/usr/lib/systemd/user-environment-generators/30-systemd-environment-d-generator
     settings=$(XDG_DATA_DIRS=/usr/share/gnome:/usr/share "$generator") \
         || fail 'Cannot generate the desktop environment.'
@@ -71,10 +71,12 @@ test_desktop_login() (
     done <<<"$settings"
 
     [[ :$XDG_DATA_DIRS: == *:/usr/share/gnome:* ]] || fail 'Lost existing XDG data directories.'
-    for tool in alacritty ssh curl xz gpg; do
+    for tool in alacritty curl xz gpg; do
         [[ $(command -v "$tool") == "$profile/bin/$tool" ]] || fail "Missing $tool."
     done
-    ssh -G -T -F /dev/null localhost >/dev/null || fail 'Cannot load SSH configuration.'
+    report=$(ssh -G -T localhost 2>&1 >/dev/null) || fail 'Cannot load the SSH configuration.'
+    [[ -z $report ]] || fail "SSH warns about its configuration: $report"
+    ping -c 1 127.0.0.1 >/dev/null || fail 'Cannot ping without sudo.'
     for term in alacritty tmux-256color; do
         entry=$(/usr/bin/infocmp "$term") || fail "Cannot look up $term."
         [[ $entry == *"$profile/share/terminfo/"* ]] || fail "Wrong terminfo for $term."
