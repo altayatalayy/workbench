@@ -34,7 +34,14 @@ test_bootstrap() {
 }
 NIX
     sed "s|github:altayatalayy/workbench#|path:$HOME/templates#|" "$checkout/bootstrap.sh" \
-        | bash -s -- desktop "$destination"
+        >"$HOME/bootstrap.sh"
+    # nproc reports this value instead of the size of the VM.
+    export OMP_NUM_THREADS=5
+    bash "$HOME/bootstrap.sh" desktop "$destination"
+    bash "$HOME/bootstrap.sh" desktop "$HOME/repeated"
+    unset OMP_NUM_THREADS
+    [[ $(grep max-jobs "$HOME/.config/nix/nix.conf") == 'max-jobs = 2' ]] \
+        || fail 'Bootstrap must enable parallel builds once.'
     git -C "$destination" ls-files --error-unmatch flake.nix user.nix
     [[ $(git -C "$destination" branch --show-current) == main ]]
     grep --fixed-strings "platform = \"${platform:?}\"" "$destination/user.nix"

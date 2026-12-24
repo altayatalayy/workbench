@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 
+nix_config="${XDG_CONFIG_HOME:-$HOME/.config}/nix/nix.conf"
 export PATH="/nix/var/nix/profiles/default/bin:$HOME/.nix-profile/bin:$PATH"
 
 fail() {
@@ -44,20 +45,33 @@ flakes_enabled() {
     [[ " $features " == *" flakes "* ]]
 }
 
-enable_flakes() {
-    local config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/nix"
-    local config="$config_dir/nix.conf"
-    local setting='extra-experimental-features = nix-command flakes'
+add_nix_setting() {
+    grep --quiet --no-messages --fixed-strings --line-regexp "$1" "$nix_config" && return
+    mkdir --parents "${nix_config%/*}" || fail "Cannot create ${nix_config%/*}."
+    printf '\n%s\n' "$1" >>"$nix_config" || fail "Cannot write $nix_config."
+}
 
+enable_flakes() {
     nix --extra-experimental-features nix-command config show experimental-features >/dev/null \
         || fail 'Cannot read the Nix configuration.'
+    add_nix_setting 'extra-experimental-features = nix-command flakes'
+    flakes_enabled || fail "Check that Nix reads $nix_config."
+}
 
-    mkdir --parents "$config_dir" || fail "Cannot create $config_dir."
-    if [[ ! -f $config ]] || ! grep --quiet --fixed-strings --line-regexp "$setting" "$config"; then
-        printf '\n%s\n' "$setting" >>"$config" \
-            || fail "Cannot enable flakes in $config."
+# Nix runs one build at a time by default. Every build can use all cores, so a quarter of them
+# is nearly as fast as one build per core and needs less memory.
+enable_parallel_builds() {
+    local current cores builds
+    current=$(nix config show max-jobs) || fail 'Cannot read the Nix configuration.'
+    if [[ $current != 1 ]] \
+        || grep --quiet --no-messages '^ *max-jobs *=' /etc/nix/nix.conf "$nix_config"; then
+        return 0
     fi
-    flakes_enabled || fail "Check that Nix reads $config."
+
+    cores=$(nproc) || fail 'Cannot count the processor cores.'
+    # Round up, so the result is never zero.
+    builds=$(((cores + 3) / 4))
+    ((builds == 1)) || add_nix_setting "max-jobs = $builds"
 }
 
 init_repository() (
@@ -95,7 +109,7 @@ main() {
 
     ((EUID != 0)) || fail 'Run bootstrap as a regular user.'
     [[ $HOME == /* && -w $HOME ]] || fail 'HOME must be a writable absolute directory.'
-    require_tools dirname grep mkdir mktemp mv rm sed uname
+    require_tools dirname grep mkdir mktemp mv nproc rm sed uname
 
     # shellcheck disable=SC1091
     source /etc/os-release || fail 'Cannot read /etc/os-release.'
@@ -118,6 +132,7 @@ main() {
     if ! flakes_enabled 2>/dev/null; then
         enable_flakes
     fi
+    enable_parallel_builds
     nix store ping || fail 'Check the Nix daemon and your access to the Nix store.'
 
     init_repository "$1" || exit 1

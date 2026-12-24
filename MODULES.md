@@ -176,6 +176,8 @@ Other sudo policies remain in effect.
 Bootstrap sets `platform` in `user.nix` to match the host (for example, `"ubuntu-22.04"`).
 The default is `"ubuntu-26.04"`.
 After a distribution upgrade, change this setting and rerun `nix run .#apply`.
+Bootstrap also lets Nix run several builds at once, one for every four processor cores. To change
+that, edit `max-jobs` in `~/.config/nix/nix.conf`.
 Nix selects the CPU architecture and rejects incompatible modules. Apply verifies the host.
 
 Before it changes anything, apply checks that every file it installs is missing or already
