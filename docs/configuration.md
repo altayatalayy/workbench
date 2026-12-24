@@ -89,6 +89,8 @@ git --git-dir="$repo" worktree add -b my-feature ~/projects/work/my-feature orig
 - Git uses delta for interactive diffs. Run `git --no-pager diff` for plain output. Git remembers
   conflict resolutions and enables autosquash and autostash for rebases.
 - A new Git branch only tracks a remote branch of the same name. The first `git push` creates it.
+- `git push --force-with-lease` stops when the remote branch has commits that you never had
+  locally, even if a background fetch already updated `origin/`.
 - The tmux plugins come from Nix. To change them, list every package that you want:
   `programs.tmux.plugins = with pkgs.tmuxPlugins; [ sensible yank resurrect ];`.
 - Apply installs missing Neovim plugins and parsers. To update them, run
