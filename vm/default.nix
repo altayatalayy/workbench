@@ -2,6 +2,7 @@
   pkgs,
   settings,
   evaluate,
+  platforms,
 }:
 let
   inherit (pkgs) lib;
@@ -18,7 +19,8 @@ let
       ];
     };
   evaluated = evaluate (settings // { modules = settings.modules ++ [ guest ]; });
-  version = lib.removePrefix "ubuntu-" evaluated.config.platform;
+  inherit (evaluated.config) platform;
+  image = (import ./images.nix { inherit pkgs platforms; }).${platform};
   generation = pkgs.linkFarm "workbench-vm" (
     { "guest.sh" = ./guest.sh; } // import ./bundle.nix { inherit pkgs evaluated; }
   );
@@ -36,7 +38,7 @@ let
           [[ -f flake.nix ]] || fail 'Run from the configuration flake root.'
           ${requirement}
           vm_dir=${./.}
-          run_vm ${name} online ${version} ${generation}
+          run_vm ${name} online ${platform} ${generation} ${image}
         '';
       };
     in

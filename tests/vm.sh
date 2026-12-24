@@ -19,9 +19,16 @@ elif [[ -n ${1-} && $1 != --all ]]; then
     [[ -d ${selected[0]} ]] || fail 'Usage: nix run .#test -- [--full] [--all|RELEASE]'
 fi
 
-export vm_dir=$PWD/vm
-export -f fail require_tools run_vm
+test_generation() {
+    local generation=$1 platform=${1##*/} image
+    image=$(nix build --no-eval-cache --no-link --print-out-paths \
+        ".#legacyPackages.x86_64-linux.vmImages.\"$platform\"")
+    run_vm "$mode" "$network" "$platform" "$generation" "$image"
+}
+
+export mode network vm_dir=$PWD/vm
+export -f fail require_tools run_vm test_generation
 # The quotes delay expansion until each child shell runs.
 # shellcheck disable=SC2016
 printf '%s\0' "${selected[@]}" | xargs --null --max-args=1 --max-procs=4 \
-    bash -eo pipefail -c 'run_vm "$1" "$2" "${3##*-}" "$3"' bash "$mode" "$network"
+    bash -eo pipefail -c 'test_generation "$1"' bash

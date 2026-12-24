@@ -467,6 +467,7 @@ session and matches the release's GNOME version. Recall's repository tests its d
 The runner requires x86-64 Linux, read and write access to `/dev/kvm` and Nix under
 `/nix/store`. It shares the host store read-only with a guest-local writable layer.
 The first run needs internet access for missing Nix dependencies and pinned Ubuntu images.
+Nix keeps the images in its store until you collect garbage.
 Releases run at the same time, each with 4 GB of memory.
-Images and serial logs live under `$XDG_CACHE_HOME/workbench-vm`
+Serial logs live under `$XDG_CACHE_HOME/workbench-vm`
 (default `~/.cache/workbench-vm`).

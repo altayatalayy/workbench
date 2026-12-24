@@ -56,6 +56,14 @@
         }
       );
 
+      # Checks skip these outputs, so only the VM tests download the images.
+      legacyPackages = forPkgs (pkgs: {
+        vmImages = import ./vm/images.nix {
+          inherit pkgs;
+          inherit (framework) platforms;
+        };
+      });
+
       templates = {
         desktop = {
           path = ./templates/desktop;
