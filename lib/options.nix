@@ -110,8 +110,7 @@ in
 
   config.hookOrder = sorted.result or [ ];
   config.errors =
-    lib.optional (config.hooks ? secrets) "The hook name secrets is reserved for provisioning."
-    ++ systemOptions.validateNames "hook names" identifier config.hooks
+    systemOptions.validateNames "hook names" identifier config.hooks
     ++ map (name: "Hook ${name} depends on itself.") self
     ++ lib.optional (missing != [ ]) "Missing hooks: ${lib.concatStringsSep ", " missing}"
     ++ lib.optional (

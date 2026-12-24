@@ -31,7 +31,12 @@ let
   };
 
   position =
-    name: lib.lists.findFirstIndex (hook: hook == name) (throw "Missing hook ${name}") custom.order;
+    name:
+    lib.lists.findFirstIndex (
+      hook: hook == name
+    ) (throw "Missing hook ${name}") custom.config.hookOrder;
+
+  asksForSecrets = evaluated: evaluated.config.secretScripts.automatic != "";
 
   # Instantiating the bundle builds every wrapper and hook, which checks each reference.
   rejected = module: !(builtins.tryEval (profile module).outputs.packages.default.drvPath).success;
@@ -177,13 +182,10 @@ let
           programs.netbird.profiles.default.secrets.NETBIRD_SETUP_KEY.keyring.name = "enroll";
         };
       in
-      enrollment.outputs.apps ? secret && enrollment.order == [ "netbird" ];
-    testDefaultSecret = builtins.elem "secrets" secrets.fallback.order;
+      enrollment.outputs.apps ? secret && !asksForSecrets enrollment;
+    testDefaultSecret = asksForSecrets secrets.fallback;
     testProfileDirectory = builtins.elem "client projects" custom.config.directories;
-    testProviderOrder =
-      position "secrets" < position "netbird" && position "secrets" < position "client";
-    testConsumerOrder = position "netbird" < position "client";
-    testReservedHook = rejected { hooks.secrets = hook [ ]; };
+    testHookOrder = position "netbird" < position "client";
     testMissingHook = rejected {
       hooks.a = hook [ "missing" ];
     };
@@ -270,12 +272,10 @@ let
     testInvalidId = invalidToken (fromBws { bws = "work"; } "plain-text");
     testAmbiguousProvider = invalidToken (fromBws { bws = "work"; } id // { keyring.name = "a"; });
     testUnsafeKey = invalidToken { keyring.name = "../unsafe"; };
-    testStandaloneKeyring =
-      builtins.elem "secrets"
-        (profile {
-          imports = [ framework.modules.github ];
-          programs.github.profiles.default.secrets.GH_TOKEN.keyring.name = "gh";
-        }).order;
+    testStandaloneKeyring = asksForSecrets (profile {
+      imports = [ framework.modules.github ];
+      programs.github.profiles.default.secrets.GH_TOKEN.keyring.name = "gh";
+    });
 
     testWrapper = wrapped custom && !(wrapped integrations);
     testDisabledWrapper =

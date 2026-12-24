@@ -1,31 +1,15 @@
 { config, pkgs }:
 let
   inherit (pkgs) lib;
-  inherit (config.secretScripts) automatic provision;
+  inherit (config.secretScripts) provision;
   common = builtins.readFile ./common.sh;
-
-  provisioning = lib.optionalAttrs (automatic != "") {
-    secrets = {
-      script = ''
-        ${automatic}
-        install() { ensure_secrets; }
-      '';
-      runtimeInputs = [ ];
-    };
-  };
-  hooks = config.hooks // provisioning;
-  order = builtins.attrNames provisioning ++ config.hookOrder;
 
   executable =
     name:
     { script, runtimeInputs, ... }:
     let
       # Plain values reach every action. Clean never reads secrets.
-      profile =
-        config.secretScripts.hooks.${name} or {
-          environment = "";
-          secrets = "";
-        };
+      profile = config.secretScripts.hooks.${name};
     in
     lib.getExe (
       pkgs.writeShellApplication {
@@ -56,10 +40,9 @@ let
     );
 in
 {
-  inherit order;
-  files = lib.genAttrs' order (
-    name: lib.nameValuePair "share/workbench/lifecycle/${name}" (executable name hooks.${name})
-  );
+  files = lib.mapAttrs' (
+    name: hook: lib.nameValuePair "share/workbench/lifecycle/${name}" (executable name hook)
+  ) config.hooks;
   commands = lib.optionalAttrs (provision != "") {
     secret = pkgs.writeShellApplication {
       name = "secret";

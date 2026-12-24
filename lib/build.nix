@@ -30,7 +30,6 @@ in
 builtins.deepSeq config.directories {
   inherit config dotfiles;
   inherit (lifecycle) generation;
-  inherit (hooks) order;
   outputs = {
     packages.default = bundle;
     apps = lib.mapAttrs (action: program: {

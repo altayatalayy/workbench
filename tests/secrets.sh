@@ -7,6 +7,7 @@ require_tools cat chmod ln mkdir mv rm script sort touch
 export HOME="$TMPDIR/home" BWS_ACCESS_TOKEN=ambient-token
 unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN PROBE_TOKEN
 hooks="$bundle/share/workbench/lifecycle"
+ensure_secrets="$bundle/share/workbench/secrets"
 keyring="$HOME/keyring"
 mkdir --parents "$keyring" "$HOME/client projects/home/deep" "$HOME/client projects-old" \
     "$HOME/elsewhere" || exit 1
@@ -84,16 +85,16 @@ test_provisioning() {
     store bws-mirror mirror-token
     store github-personal private-value
 
-    "$hooks/secrets" install </dev/null || fail 'Prompted for existing secrets.'
+    "$ensure_secrets" </dev/null || fail 'Prompted for existing secrets.'
     [[ $(sort --unique "$HOME/lookups") == $'bws-mirror\nbws-work\ngithub-personal' ]] \
         || fail 'Provisioning read the wrong entries.'
-    LOCKED=1 expect_failure 'Unlock the keyring' "$hooks/secrets" install </dev/null
+    LOCKED=1 expect_failure 'Unlock the keyring' "$ensure_secrets" </dev/null
     expect_failure 'Unknown secret bws/work' "$provision" provision "bws/work/$clientId"
     expect_failure 'Usage' "$provision" rotate keyring/bws-work
 
     rm "$keyring/bws-work" || exit 1
-    expect_failure 'interactive terminal' "$hooks/secrets" install </dev/null
-    interactive "$hooks/secrets" install <<<company-token >/dev/null \
+    expect_failure 'interactive terminal' "$ensure_secrets" </dev/null
+    interactive "$ensure_secrets" <<<company-token >/dev/null \
         || fail 'Cannot provision only the missing secret.'
     [[ $(<"$keyring/bws-work") == company-token ]] || fail 'Did not store the BWS token.'
 

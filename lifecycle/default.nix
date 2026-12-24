@@ -6,6 +6,7 @@
 }:
 let
   inherit (pkgs) lib;
+  inherit (config.secretScripts) automatic;
 
   command =
     name: runtimeInputs: text:
@@ -25,9 +26,15 @@ let
 
   runHooks = command "hooks" [ ] ''
     order=(${lib.escapeShellArgs config.hookOrder})
-    reverse_order=(${lib.escapeShellArgs (lib.reverseList hooks.order)})
+    reverse_order=(${lib.escapeShellArgs (lib.reverseList config.hookOrder)})
     ${builtins.readFile ./hooks.sh}
     run_hooks "$@"
+  '';
+
+  # Ask for missing secrets.
+  provision = command "secrets" [ ] ''
+    ${automatic}
+    ensure_secrets
   '';
 
   generation =
@@ -44,7 +51,7 @@ let
         ${config.systemScript}
 
         ${lib.toShellVars {
-          hook_names = hooks.order;
+          hook_names = config.hookOrder;
           inherit (config) directories;
           sources = lib.attrValues dotfiles;
           layers = lib.unique (
@@ -69,6 +76,9 @@ in
     // {
       "share/workbench/generation" = lib.getExe generation;
       "share/workbench/hooks" = lib.getExe runHooks;
+    }
+    // lib.optionalAttrs (automatic != "") {
+      "share/workbench/secrets" = lib.getExe provision;
     }
   );
 }
