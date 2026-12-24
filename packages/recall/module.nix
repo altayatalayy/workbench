@@ -23,7 +23,7 @@ in
     programs.tmux.enable = true;
     ubuntu.apt.packages = [ "gjs" ];
 
-    backups.recall = {
+    backups.recall.scripts = {
       save = ./save.sh;
       restore = ./restore.sh;
       runtimeInputs = [ pkgs.sqlite ];

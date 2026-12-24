@@ -13,15 +13,16 @@ let
   jobs = config.backups;
   names = builtins.attrNames jobs;
 
+  pathsOf = job: job.paths or [ ];
+
   script =
     description:
     mkOption {
-      type = types.nullOr (types.coercedTo types.path builtins.readFile types.lines);
-      default = null;
+      type = utils.bashCode;
       inherit description;
     };
 
-  # Map each package with this kind of script to its executable.
+  # Map each package with scripts to the executable of this kind.
   scripts =
     kind:
     lib.mapAttrs (
@@ -29,12 +30,12 @@ let
       lib.getExe (
         utils.program {
           name = "${kind}-${name}";
-          inherit (job) runtimeInputs;
-          text = job.${kind};
+          inherit (job.scripts) runtimeInputs;
+          text = job.scripts.${kind};
           strict = true;
         }
       )
-    ) (lib.filterAttrs (_: job: job.${kind} != null) jobs);
+    ) (lib.filterAttrs (_: job: job ? scripts) jobs);
 
   tool = secretOptions.command {
     name = "workbench-backup";
@@ -50,7 +51,7 @@ let
     text = ''
       ${lib.toShellVars {
         inherit directory names;
-        paths = lib.mapAttrs (_: job: lib.concatStringsSep "\n" job.paths) jobs;
+        paths = lib.mapAttrs (_: job: lib.concatStringsSep "\n" (pathsOf job)) jobs;
         save_scripts = scripts "save";
         restore_scripts = scripts "restore";
       }}
@@ -121,28 +122,28 @@ let
   jobErrors =
     name: job:
     let
-      scripted = job.save != null || job.restore != null;
       contains = path: lib.hasPrefix "${path}/" "${directory}/";
     in
     lib.optional (builtins.elem name reserved) "The backup name ${name} is reserved."
-    ++ lib.optional (
-      (job.paths != [ ]) == scripted || (job.save == null) != (job.restore == null)
-    ) "Set either paths or both save and restore in backups.${name}."
-    ++ lib.optional (lib.any contains job.paths) "backups.${name} contains the backup folder.";
+    ++ lib.optional (lib.any contains (pathsOf job)) "backups.${name} contains the backup folder.";
 in
 {
   options = {
     backups = utils.omittable "Data to back up by package. Null omits a package." (
-      types.submodule {
-        options = {
-          paths = mkOption {
-            type = types.listOf homePath;
-            default = [ ];
-            description = "Home-relative files and directories.";
+      types.attrTag {
+        paths = mkOption {
+          type = types.listOf homePath;
+          description = "Home-relative files and directories.";
+        };
+        scripts = mkOption {
+          type = types.submodule {
+            options = {
+              save = script "Writes the data to the empty current directory.";
+              restore = script "Loads the data that save wrote from the current directory.";
+              inherit (utils.scriptOptions) runtimeInputs;
+            };
           };
-          save = script "Writes the data to the empty current directory.";
-          restore = script "Loads the data that save wrote from the current directory.";
-          inherit (utils.scriptOptions) runtimeInputs;
+          description = "Scripts for data that a program can change during a backup.";
         };
       }
     );

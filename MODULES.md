@@ -448,9 +448,9 @@ shell before you restore its files. A failed backup sends a desktop notification
 - `paths` lists files and directories relative to home. Missing ones are skipped. Paths for the
   same package add up.
 - Disabling a package also disables its backup. Existing copies stay in the folder.
-- For data that a program changes while Workbench reads it, set `save` and `restore` scripts
+- For data that a program can change during a backup, set `scripts.save` and `scripts.restore`
   instead. `save` writes files to its empty current directory. `restore` finds the same files in
-  its current directory. Add tools with `runtimeInputs`. See the
+  its current directory. Add tools with `scripts.runtimeInputs`. See the
   [Recall module](packages/recall/module.nix).
 - Keep credentials out of backups. Apply asks for them on a new computer.
 - To use another secret provider, set

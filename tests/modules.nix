@@ -251,16 +251,19 @@ let
 
     testBackupKind = onlyAccepts {
       setting = job: { backups.a = job; };
-      valid = {
-        paths = [ "notes" ];
+      valid.scripts = {
+        save = "exit 0";
+        restore = "exit 0";
       };
       invalid = [
         { }
-        { save = "exit 0"; }
+        { scripts.save = "exit 0"; }
         {
           paths = [ "notes" ];
-          save = "exit 0";
-          restore = "exit 0";
+          scripts = {
+            save = "exit 0";
+            restore = "exit 0";
+          };
         }
       ];
     };

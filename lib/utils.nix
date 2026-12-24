@@ -2,9 +2,11 @@
 { lib, pkgs }:
 let
   inherit (lib) mkOption types;
+  bashCode = types.coercedTo types.path builtins.readFile types.lines;
   validPart = part: part != "." && part != ".." && builtins.match "[a-zA-Z0-9_. +@-]+" part != null;
 in
 {
+  inherit bashCode;
   identifier = types.strMatching "[a-zA-Z][a-zA-Z0-9_-]*";
   variable = types.strMatching "[a-zA-Z_][a-zA-Z0-9_]*";
   unit = types.strMatching "[a-zA-Z0-9_@-]+[.](service|timer|socket|target|path)";
@@ -35,7 +37,7 @@ in
   # Options of a module that brings its own Bash code.
   scriptOptions = {
     script = mkOption {
-      type = types.coercedTo types.path builtins.readFile types.lines;
+      type = bashCode;
       description = "Bash code or the path of a script.";
     };
     runtimeInputs = mkOption {

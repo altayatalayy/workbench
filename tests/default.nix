@@ -108,7 +108,7 @@ in
               "my notes"
               "todo"
             ];
-            backups.broken = {
+            backups.broken.scripts = {
               save = "[[ -z \${BREAK_SAVE:-} ]]";
               restore = "exit 1";
             };
