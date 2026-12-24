@@ -39,10 +39,9 @@ in
       hotkey
     ];
 
-    dotfiles.recall = pkgs.runCommand "recall-dotfiles" { } ''
-      mkdir --parents "$out/.local/share"
-      cp --recursive ${share}/gnome-shell "$out/.local/share/"
-    '';
+    dotfiles.recall = pkgs.linkFarm "recall-dotfiles" {
+      ".local/share/gnome-shell" = "${share}/gnome-shell";
+    };
 
     systemd.user = {
       packages = [ recall ];

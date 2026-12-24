@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 : "${state:?}" "${profile:?}" "${repo:?}"
-declare -a sources units hook_names
+declare -a units hook_names
 
 join_groups() {
     local user memberships group
@@ -23,7 +23,7 @@ case ${1:-} in
         "$profile/share/workbench/hooks" clean "${2:-}" || exit 1
         stop_units "${3:-}"
         if [[ $1 == uninstall ]]; then
-            remove_stale_links
+            unlink_dotfiles --all
             ((${#units[@]} == 0)) || systemctl --user daemon-reload \
                 || fail 'Cannot reload systemd user units.'
         fi
@@ -39,8 +39,7 @@ esac
 # Find every conflict before changing anything. The steps after this rely on the result.
 failed=0
 check_system || failed=1
-read_configs "${sources[@]}"
-(check_configs) || failed=1
+(check_dotfiles "$next/share/workbench/dotfiles") || failed=1
 ((failed == 0)) || fail 'Nothing was installed. Resolve the conflicts above and retry.'
 if [[ $1 == check ]]; then
     echo 'This configuration can be applied.'
@@ -59,12 +58,10 @@ fi
 
 printf '%s\n' "$repo" >"$state/checkout" || fail 'Cannot record the configuration checkout.'
 
-# Unlink departing units while the active generation can still stop them after an interruption.
 read_units
-remove_stale_links
 nix build "$next" --no-link --profile "$profile" || fail 'Cannot activate the Nix profile.'
 
-link_configs
+link_dotfiles
 report_changed_units
 start_units
 "$profile/share/workbench/hooks" install || exit 1

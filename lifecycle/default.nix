@@ -83,21 +83,7 @@ let
         ${builtins.readFile ./checks.sh}
         ${config.systemScript}
 
-        ${lib.toShellVars {
-          hook_names = config.hookOrder;
-          inherit (config) directories;
-          sources = lib.attrValues dotfiles;
-          layers = lib.unique (
-            map (
-              path:
-              builtins.path {
-                inherit path;
-                name = "overrides";
-              }
-            ) config.overrides
-          );
-        }}
-
+        ${lib.toShellVar "hook_names" config.hookOrder}
         ${builtins.readFile ./generation.sh}
       '';
 
@@ -107,6 +93,11 @@ in
   generation = pkgs.linkFarm "workbench-generation" (
     hooks.files
     // {
+      "share/workbench/dotfiles" = import ./dotfiles.nix {
+        inherit pkgs;
+        inherit (config) directories overrides;
+        groups = dotfiles;
+      };
       "share/workbench/generation" = lib.getExe generation;
       "share/workbench/healthcheck" = lib.getExe runHealthchecks;
       "share/workbench/hooks" = lib.getExe runHooks;

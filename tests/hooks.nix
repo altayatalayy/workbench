@@ -26,4 +26,7 @@ in
   chromium = profile [ "chromium" ] { programs.chromium.defaultBrowser = true; };
   recall = profile [ "recall" ] { };
   neovim = profile [ "neovim" ] { };
+  trust = profile [ "direnv" ] {
+    programs.direnv.trustedDirectories = [ "client projects/team" ];
+  };
 }

@@ -7,197 +7,156 @@ root=$(mktemp --directory) || fail 'Cannot create the test directory.'
 trap 'rm --recursive --force -- "$root"' EXIT
 
 run_test() {
-    local tmp="$root/$1"
+    tmp="$root/$1"
     export HOME="$tmp/home"
     repo="$tmp/repo"
     state="$HOME/.local/state/workbench"
+    profile="$state/profile"
     config="$HOME/.config"
-    packages="$tmp/packages"
-    directories=()
-    layers=()
+    defaults="$profile/share/workbench/dotfiles"
 
-    mkdir --parents "$repo" "$state" "$config" \
-        "$packages/first/.config/example" "$packages/second" || fail 'Cannot prepare dotfiles.'
-    touch "$packages/first/.config/example/"{config,ignore} \
-        "$packages/second/.example" || fail 'Cannot create example files.'
+    mkdir --parents "$repo" "$config" "$defaults/.config/example" "$defaults/projects/example" \
+        || fail 'Cannot prepare dotfiles.'
+    echo default >"$defaults/.config/example/config" || fail 'Cannot create a default.'
+    touch "$defaults/.config/example/ignore" "$defaults/.example" \
+        || fail 'Cannot create the defaults.'
 
     source lifecycle/dotfiles.sh || exit 1
-    source lifecycle/checks.sh || exit 1
-
-    read_configs "$packages"/*
     echo "Running $1"
-    "$1" || fail "$1 failed."
+    ("$1") || fail "$1 failed."
 }
 
 relink() {
-    remove_stale_links
-    link_configs
+    check_dotfiles "$defaults" || fail 'Rejected valid dotfiles.'
+    link_dotfiles
+}
+
+test_merge() {
+    [[ $(<"${merged:?}/.first") == first && $(<"$merged/.shared/second") == second ]] \
+        || fail 'Lost a file of a module.'
+    [[ $(<"$merged/.shared/first") == work && $(<"$merged/.personal") == personal ]] \
+        || fail 'Wrong order of overrides.'
+    [[ -x $merged/.shared/first && ! -L $merged/.shared/first ]] || fail 'Changed the file type.'
+    [[ -d $merged/projects/example ]] || fail 'Missing directory.'
+
+    local message='dotfiles.second conflicts'
+    [[ $(<"${duplicate:?}/testBuildFailure.log") == *"$message"* ]] || fail 'Unclear duplicate.'
 }
 
 test_all_conflicts_are_reported() {
     local report conflict
-    directories=(blocked/sub .config/example/ignore/child)
-    touch "$HOME/blocked" || fail 'Cannot create project conflicts.'
+    touch "$HOME/projects" "$HOME/.example" || fail 'Cannot create conflicting files.'
     mkdir "$config/example" || fail 'Cannot create a config directory.'
     echo original >"$config/example/config" || fail 'Cannot create the original config.'
-    echo local >"$HOME/.example" || fail 'Cannot create a conflicting file.'
 
-    if report=$(check_configs 2>&1); then
+    if report=$(check_dotfiles "$defaults" 2>&1); then
         fail 'Validation accepted existing configurations.'
     fi
 
-    for conflict in .config/example/config .example blocked/sub .config/example/ignore/child; do
-        [[ $report == *"$conflict"* ]] || fail "Missing conflict for $conflict in $report"
+    for conflict in .config/example/config .example projects; do
+        [[ $report == *"target $conflict "* ]] || fail "Missing conflict for $conflict in $report"
     done
     [[ $(<"$config/example/config") == original ]] || fail 'Validation changed the config.'
     [[ ! -L $config/example/ignore ]] || fail 'Validation linked a file.'
-    [[ -d $config/example && ! -L $config/example ]] || fail 'Changed directory.'
 }
 
 test_existing_directory_link_is_preserved() {
     mkdir "$tmp/old" || fail 'Cannot create the old config directory.'
     ln --symbolic "$tmp/old" "$config/example" || fail 'Cannot link the old config directory.'
 
-    expect_failure '.config/example' check_configs
+    expect_failure '.config/example' check_dotfiles "$defaults"
 
     [[ $(readlink "$config/example") == "$tmp/old" ]] || fail 'Replaced the existing link.'
     [[ ! -e $tmp/old/config ]] || fail 'Wrote into the existing directory.'
 }
 
 test_install() {
-    local source="$packages/first/.config/example"
-
-    check_configs
     relink
-
-    [[ ! -L $config/example && $config/example/config -ef $source/config ]] \
+    [[ ! -L $config/example && $config/example/config -ef $defaults/.config/example/config ]] \
         || fail 'Expected an individual link for config.'
+    [[ -d $HOME/projects/example ]] || fail 'Missing directory.'
 }
 
-test_retry_after_partial_restow() {
-    check_configs
+test_update() {
     relink
-    touch "$packages/first/.new" || fail 'Cannot add a dotfile.'
-    check_configs
+    echo state >"$config/example/state" || fail 'Cannot write application state.'
+    mv "$defaults/.example" "$defaults/.renamed" || fail 'Cannot rename a default.'
+    unlink "$defaults/.config/example/ignore" || fail 'Cannot remove a default.'
+    # A file can become a directory.
+    mkdir "$defaults/.config/example/ignore" || fail 'Cannot create a directory.'
+    touch "$defaults/.config/example/ignore/child" || fail 'Cannot create a default.'
 
-    # The second package fails after the first has linked its new file.
-    echo local >"$HOME/.conflict" || fail 'Cannot create a local file.'
-    touch "$packages/second/.conflict" || fail 'Cannot create the late conflict.'
-    expect_failure '.conflict' relink
-
-    [[ -L $HOME/.new ]] || fail 'Expected the first package to be partially linked.'
-
-    # Removing the package prevents Stow from cleaning up the pending link itself.
-    mv "$packages/first" "$tmp/first" || fail 'Cannot simulate package removal.'
-    read_configs "$packages"/*
-    rm "$HOME/.conflict" || fail 'Cannot clear the late conflict.'
-    check_configs
-    [[ -L $HOME/.new ]] || fail 'Validation removed a stale link.'
     relink
+    [[ ! -L $HOME/.example && -L $HOME/.renamed ]] || fail 'Left the old name linked.'
+    [[ -L $config/example/ignore/child ]] || fail 'Did not replace a file with a directory.'
+    [[ $(<"$config/example/state") == state ]] || fail 'Changed application state.'
+}
 
-    [[ ! -L $HOME/.new ]] || fail 'Retry left a link from the failed restow.'
-    [[ ! -L $config/example/ignore ]] || fail 'Retry left the old link.'
+test_retry_after_failed_link() {
+    relink
+    unlink "$defaults/.example" || fail 'Cannot remove a default.'
+    touch "$defaults/.new" "$HOME/.new" || fail 'Cannot create a late conflict.'
+    expect_failure '.new' link_dotfiles
+
+    unlink "$HOME/.new" || fail 'Cannot clear the late conflict.'
+    relink
+    [[ ! -L $HOME/.example && -L $HOME/.new ]] || fail 'Retry left the old links.'
 }
 
 test_uninstall_preserves_user_files() {
-    mkdir "$config/example" || fail 'Cannot prepare user settings.'
-    echo private >"$config/example/personal.config" || fail 'Cannot create private settings.'
-    check_configs
+    echo private >"$HOME/private" || fail 'Cannot create a private file.'
     relink
-    mv "$packages/first" "$tmp/first" || fail 'Cannot remove the first package.'
-    ln --symbolic --force "$tmp/local" "$config/example/ignore" || fail 'Cannot replace link.'
+    touch "$config/example/personal.config" || fail 'Cannot create private settings.'
+    ln --symbolic --force "$HOME/private" "$config/example/ignore" || fail 'Cannot replace a link.'
 
-    configs=()
-    remove_stale_links
+    unlink_dotfiles --all
 
-    [[ $(<"$config/example/personal.config") == private ]] || fail 'Private settings changed.'
-    [[ $(readlink "$config/example/ignore") == "$tmp/local" ]] || fail 'Removed a user-owned link.'
-    [[ ! -L $HOME/.example ]] || fail 'Left the second package linked.'
-    [[ ! -L $config/example/config ]] || fail 'Left a link from the removed first package.'
+    [[ -f $config/example/personal.config ]] || fail 'Removed private settings.'
+    [[ $(<"$config/example/ignore") == private ]] || fail 'Removed a user-owned link.'
+    [[ ! -L $HOME/.example && ! -L $config/example/config ]] || fail 'Left a file linked.'
 }
 
 test_overrides() {
-    local local_dir="$repo/overrides" example="$config/example" lock="$config/example/state"
-    check_configs
+    local overrides="$repo/overrides"
     relink
-    echo local >"$lock" || fail 'Cannot write application state.'
 
-    mkdir --parents "$local_dir/.config/example" || fail 'Cannot create overrides.'
-    echo custom >"$local_dir/.config/example/config" || fail 'Cannot override a file.'
-    echo extra >"$local_dir/.extra" || fail 'Cannot add a dotfile.'
-    read_configs "$packages"/*
-    check_configs
+    mkdir --parents "$overrides/.config/example" || fail 'Cannot create overrides.'
+    echo custom >"$overrides/.config/example/config" || fail 'Cannot override a file.'
+    touch "$overrides/.extra" || fail 'Cannot add a dotfile.'
     relink
-    [[ $example/config -ef $local_dir/.config/example/config ]] || fail 'Missing override.'
-    [[ $example/ignore -ef $packages/first/.config/example/ignore ]] || fail 'Lost a default.'
-    [[ $HOME/.extra -ef $local_dir/.extra ]] || fail 'Missing extra file.'
+    [[ $(<"$config/example/config") == custom ]] || fail 'Missing override.'
+    [[ $config/example/ignore -ef $defaults/.config/example/ignore ]] || fail 'Lost a default.'
+    [[ $HOME/.extra -ef $overrides/.extra ]] || fail 'Missing extra file.'
 
-    mv "$packages/first" "$packages/first-next" || fail 'Cannot change generation.'
-    echo newer >"$packages/first-next/.config/example/ignore" || fail 'Cannot change a default.'
-    read_configs "$packages"/*
-    check_configs
+    unlink "$overrides/.config/example/config" || fail 'Cannot remove the override.'
     relink
-    [[ $(<"$example/config") == custom && $(<"$example/ignore") == newer ]] \
-        || fail 'Update did not preserve precedence.'
+    [[ $(<"$config/example/config") == default ]] || fail 'Default lost.'
 
-    unlink "$local_dir/.config/example/config" || fail 'Cannot remove the override.'
-    read_configs "$packages"/*
-    check_configs
-    relink
-    [[ $example/config -ef $packages/first-next/.config/example/config ]] || fail 'Default lost.'
-
-    mv "$local_dir" "$tmp/removed" || fail 'Cannot remove overrides.'
-    read_configs "$packages"/*
-    check_configs
+    rm --recursive "$overrides" || fail 'Cannot remove overrides.'
     relink
     [[ ! -L $HOME/.extra ]] || fail 'Left an override linked.'
-    [[ $(<"$lock") == local ]] || fail 'Changed application state.'
-}
-
-test_layers() {
-    local personal="$tmp/personal" work="$repo/overrides"
-    mkdir "$personal" "$work" || exit 1
-    echo personal >"$personal/.example" || exit 1
-    echo retained >"$personal/.other" || exit 1
-    echo work >"$work/.example" || exit 1
-
-    layers=("$personal")
-    read_configs "$packages"/*
-    check_configs
-    relink
-    [[ $(<"$HOME/.example") == work && $(<"$HOME/.other") == retained ]] \
-        || fail 'Failed to compose overrides.'
-
-    unlink "$work/.example" || exit 1
-    read_configs "$packages"/*
-    check_configs
-    relink
-    [[ $(<"$HOME/.example") == personal ]] || fail 'Missing fallback to personal override.'
 }
 
 test_override_conflicts() {
     mkdir "$repo/overrides" || fail 'Cannot create overrides.'
     touch "$repo/overrides/.config" || fail 'Cannot mask a directory.'
-    read_configs "$packages"/*
-    expect_failure '.config' check_configs
+    expect_failure '.config' check_dotfiles "$defaults"
 
-    mv "$repo/overrides/.config" "$repo/overrides/.example" || fail 'Cannot move the override.'
-    echo private >"$HOME/.example" || fail 'Cannot create an unmanaged file.'
-    expect_failure '.example' check_configs
-    [[ $(<"$HOME/.example") == private ]] || fail 'Changed an unmanaged file.'
+    unlink "$repo/overrides/.config" || fail 'Cannot remove the override.'
+    mkdir "$repo/overrides/.example" || fail 'Cannot mask a file.'
+    expect_failure 'overrides/.example cannot replace' check_dotfiles "$defaults"
+
+    rmdir "$repo/overrides/.example" "$repo/overrides" || fail 'Cannot remove overrides.'
+    touch "$repo/overrides" || fail 'Cannot create a file.'
+    expect_failure 'Expected a directory' check_dotfiles "$defaults"
 }
 
-test_duplicate_modules() {
-    touch "$packages/first/.example" || fail 'Cannot create a duplicate.'
-    expect_failure '.example' check_configs
-}
-
-run_test test_layers
-run_test test_overrides
-run_test test_override_conflicts
-run_test test_duplicate_modules
+test_merge
 run_test test_all_conflicts_are_reported
 run_test test_existing_directory_link_is_preserved
 run_test test_install
-run_test test_retry_after_partial_restow
+run_test test_update
+run_test test_retry_after_failed_link
 run_test test_uninstall_preserves_user_files
+run_test test_overrides
+run_test test_override_conflicts

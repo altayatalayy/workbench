@@ -58,7 +58,7 @@ in
     dotfiles = mkOption {
       type = types.attrsOf (types.nullOr (types.either types.path types.package));
       default = { };
-      description = "Stow directory or executable renderer. Set a group to null to omit it.";
+      description = "Directories that mirror the home directory. Null omits a group.";
     };
 
     directories = mkOption {

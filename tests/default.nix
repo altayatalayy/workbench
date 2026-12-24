@@ -83,9 +83,6 @@ let
         programs.shell.extraConfig = [ "personal.sh" ];
         programs.tmux.extraConfig = [ "personal.conf" ];
         programs.alacritty.extraConfig = [ "personal.toml" ];
-
-        programs.direnv.trustedDirectories = [ "client projects" ];
-        directories = [ "client projects/team" ];
       }
     ];
   };
@@ -158,8 +155,22 @@ in
       '';
 
   style = run "style" ../. { nativeBuildInputs = styleTools; };
-  dotfiles = run "dotfiles" ../lifecycle { nativeBuildInputs = [ pkgs.stow ]; };
-  hooks = run "hooks" ./fixtures/vendor.sh (import ./hooks.nix { inherit framework lib; });
+  dotfiles = run "dotfiles" ../lifecycle (
+    {
+      nativeBuildInputs = [ pkgs.stow ];
+    }
+    // import ./dotfiles.nix { inherit pkgs; }
+  );
+  hooks = run "hooks" ./fixtures/vendor.sh (
+    {
+      nativeBuildInputs = [
+        pkgs.direnv
+        pkgs.jq
+        pkgs.stow
+      ];
+    }
+    // import ./hooks.nix { inherit framework lib; }
+  );
 
   configurations = run "configurations" (lib.fileset.union ../lifecycle ./fixtures) {
     nativeBuildInputs = [
@@ -167,8 +178,6 @@ in
       pkgs.taplo
       pkgs.util-linux
     ];
-    required = lib.concatStringsSep "\n" consumer.config.directories;
-    groups = lib.concatMapStringsSep "\n" (path: "${path}") (lib.attrValues consumer.dotfiles);
     bundle = consumer.outputs.packages.default;
   };
 

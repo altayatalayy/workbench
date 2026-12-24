@@ -6,21 +6,12 @@
 }:
 let
   trusted = lib.unique config.programs.direnv.trustedDirectories;
-
-  # direnv cleans ~/ paths and loses the trailing slash that excludes sibling prefixes.
-  render = pkgs.writeShellScript "direnv-dotfiles" ''
-    target="$1/.config/direnv"
-    mkdir --parents "$target" || exit 1
-    cp ${./dotfiles/.config/direnv/direnvrc} "$target/direnvrc" || exit 1
-    ${lib.getExe pkgs.jq} --raw-output '
-      map(env.HOME + "/" + . + "/") | "[whitelist]\nprefix = \(.)"
-    ' <<<${lib.escapeShellArg (builtins.toJSON trusted)} >"$target/direnv.toml"
-  '';
 in
 {
   options.programs.direnv.trustedDirectories = lib.mkOption {
     type = lib.types.listOf lib.types.str;
     default = [ ];
+    description = "Home-relative directories whose .envrc files run without approval.";
   };
 
   config = lib.mkIf config.programs.direnv.enable {
@@ -30,6 +21,24 @@ in
       pkgs.direnv
       pkgs.nix-direnv
     ];
-    dotfiles.direnv = lib.mkDefault (if trusted == [ ] then ./dotfiles else render);
+    dotfiles.direnv = lib.mkDefault ./dotfiles;
+
+    checks = lib.mkIf (trusted != [ ]) [
+      ''
+        settings="$HOME/.config/direnv/direnv.toml"
+        [[ ! -e $settings && ! -L $settings ]] \
+            || [[ $(readlink "$settings") == */workbench/* ]] \
+            || fail "Move $settings to overrides/ or remove it."
+      ''
+    ];
+
+    hooks.direnv = lib.mkIf (trusted != [ ]) {
+      script = ./lifecycle.sh;
+      runtimeInputs = [
+        pkgs.jq
+        pkgs.stow
+      ];
+      profiles.default.environment.TRUSTED = builtins.toJSON trusted;
+    };
   };
 }

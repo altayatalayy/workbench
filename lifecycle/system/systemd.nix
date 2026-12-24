@@ -19,14 +19,13 @@ let
     pathsToLink = [ "/lib/systemd/user" ];
   };
 
-  # Keep enablement links relative so they follow new generations without --force.
-  installUnit = name: target: ''
-    install -D --mode=0644 ${sources}/lib/systemd/user/${name} "$units/${name}"
-    ${lib.optionalString (target != null) ''
-      mkdir --parents "$units/${target}.wants"
-      ln --symbolic ../${name} "$units/${target}.wants/${name}"
-    ''}
-  '';
+  # systemd enables a unit through a link in the directory of its target.
+  installUnit =
+    name: target:
+    lib.genAttrs (
+      [ ".config/systemd/user/${name}" ]
+      ++ lib.optional (target != null) ".config/systemd/user/${target}.wants/${name}"
+    ) (_: "${sources}/lib/systemd/user/${name}");
 in
 {
   options.systemd = {
@@ -54,9 +53,6 @@ in
   '';
 
   config.dotfiles.systemd = lib.mkIf (units != { }) (
-    pkgs.runCommand "workbench-user-units" { } ''
-      units="$out/.config/systemd/user"
-      ${lib.concatMapAttrsStringSep "\n" installUnit units}
-    ''
+    pkgs.linkFarm "workbench-user-units" (lib.concatMapAttrs installUnit units)
   );
 }

@@ -2,15 +2,6 @@
 let
   inherit (lib) mkOption types;
 
-  # Stow rejects absolute source symlinks. Materialize regular files in one group.
-  group =
-    name: files:
-    pkgs.runCommand "workbench-${name}-dotfiles" { } (
-      lib.concatMapAttrsStringSep "\n" (target: source: ''
-        install -D --mode=0444 ${source} "$out"/${lib.escapeShellArg target}
-      '') files
-    );
-
   filename = types.strMatching "[a-zA-Z0-9_][-a-zA-Z0-9_.]*";
 in
 {
@@ -48,6 +39,8 @@ in
         };
       };
 
-      package = lib.mkDefault (group name (files // lib.mapAttrs' target configFiles));
+      package = lib.mkDefault (
+        pkgs.linkFarm "workbench-${name}-dotfiles" (files // lib.mapAttrs' target configFiles)
+      );
     };
 }

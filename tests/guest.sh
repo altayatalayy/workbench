@@ -113,7 +113,7 @@ test_install() {
     apt-config dump >settings
     grep -Fx 'APT::Periodic::Update-Package-Lists "1";' settings
     grep -Fx 'Unattended-Upgrade::Automatic-Reboot "false";' settings
-    [[ -x $profile/bin/gh ]]
+    [[ -x $profile/bin/gh && -L $HOME/.config/direnv/direnv.toml ]]
     [[ ${mode:?} != full ]] || id -nG ubuntu | grep -w docker
 
     mkdir "$HOME/other"
@@ -245,7 +245,7 @@ test_update() {
     [[ $(<"$HOME/actions") == $'second clean\nfirst install\nthird install' ]]
     "$profile/bin/tmux" has-session -t smoke
     [[ ! -e $profile/bin/gh && -L $HOME/.zshenv ]]
-    [[ -d $HOME/projects/changed ]]
+    [[ -d $HOME/projects/changed && ! -L $HOME/.config/direnv/direnv.toml ]]
     if [[ $mode == full ]]; then
         # Workbench removes its links and leaves directories in place.
         [[ -d $extension && -z $(find "$extension" -mindepth 1) ]] \

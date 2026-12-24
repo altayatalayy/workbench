@@ -52,9 +52,7 @@ if [[ $action == uninstall ]]; then
 fi
 
 if [[ $action == check ]]; then
-    # Simulate Stow in a private tree, even on a machine without a Workbench profile.
     tmp=$(mktemp --directory) || fail 'Cannot create a temporary directory.'
-    state=$tmp
 else
     # Keep staged files on the state filesystem for atomic replacement.
     tmp="$state/tmp"

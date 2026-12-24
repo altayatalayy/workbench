@@ -48,7 +48,6 @@ let
         ++ [
           {
             inherit platform;
-            directories = [ "projects/example" ];
             healthchecks.fixture.script = "[[ ! -e $HOME/broken ]] || fail 'Broken fixture.'";
           }
           # Their downloads take longer than the rest of the suite.
@@ -73,6 +72,8 @@ let
     hooks.first = hook "first" [ ];
     hooks.second = hook "second" [ "first" ];
     programs.github.profiles.default.secrets.GH_TOKEN.keyring.name = "login";
+    programs.direnv.enable = true;
+    programs.direnv.trustedDirectories = [ "projects/example" ];
   };
 
   changed = build {
@@ -80,6 +81,7 @@ let
     systemd.user.units."kept.service" = "default.target";
     programs.github.enable = false;
     programs.recall.enable = false;
+    programs.direnv.enable = false;
     programs.docker.enable = false;
     programs.netbird.enable = false;
     directories = [ "projects/changed" ];

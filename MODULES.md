@@ -262,9 +262,9 @@ only what the application needs. This example uses the BWS module.
 }
 ```
 
-Module dotfiles mirror `$HOME` and enter the Nix store. Two modules cannot claim the same file.
-For settings that require `$HOME`, a [renderer](packages/direnv/module.nix) can write a Stow
-group to its first argument. Keep credentials out of both forms.
+Module dotfiles mirror `$HOME`, so keep credentials out of them. Nix merges the groups of all
+modules and rejects two modules that claim the same file. For a file that needs an absolute home
+path, use a [script](packages/direnv/lifecycle.sh).
 Hooks have only a `default` profile. To select profiles for a command, declare
 `programs.<name>.profiles` with `secretOptions.profiles` and add a `wrappers.<name>` entry, as
 [GitHub CLI](packages/github/module.nix) does.

@@ -27,7 +27,7 @@ let
 
   commands = lifecycle.commands // hooks.commands // config.commands;
 in
-builtins.deepSeq config.directories {
+{
   inherit config dotfiles;
   inherit (lifecycle) generation;
   outputs = {

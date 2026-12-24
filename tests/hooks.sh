@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 source tests/common.sh || exit 1
-require_tools cat chmod env find ln mkdir mktemp rm sort timeout
+require_tools cat chmod direnv env find jq ln mkdir mktemp rm sort stow timeout
 
 root=$(mktemp --directory) || fail 'Cannot create the test directory.'
 trap 'rm --recursive --force -- "$root"' EXIT
@@ -153,8 +153,26 @@ XDG
     expect_log
 }
 
+test_direnv_trust() {
+    local trusted="$HOME/client projects/team" other="$HOME/client projects/team-old" path
+    for path in "$trusted" "$other"; do
+        mkdir --parents "$path" || fail 'Cannot create a project.'
+        echo 'export TRUST_TEST=yes' >"$path/.envrc" || fail 'Cannot create an .envrc.'
+    done
+
+    run_hooks install
+    run_hooks install
+    # shellcheck disable=SC2016
+    direnv exec "$trusted" bash -c '[[ $TRUST_TEST == yes ]]' || fail 'Trusted project blocked.'
+    ! direnv exec "$other" true || fail 'Trusted a sibling with a similar name.'
+
+    run_hooks clean
+    ! direnv exec "$trusted" true || fail 'Trust persisted after uninstall.'
+}
+
 run_test test_chromium "${chromium:?}"
 run_test test_ai_tools "${ai:?}"
 run_test test_recall "${recall:?}"
 run_test test_neovim "${neovim:?}"
 run_test test_lock "${neovim:?}"
+run_test test_direnv_trust "${trust:?}"
