@@ -47,7 +47,7 @@ Keep your configuration directory in place and run commands from it.
 - `nix run .#test` installs and checks your configuration in a
   [disposable Ubuntu VM](docs/configuration.md#test-in-a-virtual-machine).
 - `nix run .#backup` and `nix run .#restore` save and restore application data. Workbench also backs
-  up every day to `~/workbench-backups`. See [backups](docs/backups.md).
+  up every day to `~/.local/share/workbench/backups`. See [backups](docs/backups.md).
 - `nix flake update --refresh` fetches new versions. Apply them with `nix run .#apply`. See
   [updates](docs/updates.md). Apply drops versions older than 30 days. To free their disk space, run
   `nix store gc`.

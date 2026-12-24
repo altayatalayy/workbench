@@ -112,7 +112,7 @@ test_copy() {
 }
 
 test_folder() {
-    mkdir --parents "$HOME/workbench-backups/other" || exit 1
+    mkdir --parents "$HOME/.local/share/workbench/backups/other" || exit 1
     expect_failure 'contains other files' "$backup"
     expect_failure 'No backup in' "$restore"
 }
@@ -135,7 +135,7 @@ test_lock() {
 start_test() {
     local name=$1
     export HOME="$root/$name"
-    folder="$HOME/workbench-backups"
+    folder="$HOME/.local/share/workbench/backups"
     mkdir "$HOME" || fail 'Cannot create the test home.'
     ("$name") >"$root/$name.log" 2>&1 &
     tests[$name]=$!

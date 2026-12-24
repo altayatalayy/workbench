@@ -1,8 +1,8 @@
 # Backups
 
 Workbench backs up application data every day at noon with [restic](https://restic.net) into
-`~/workbench-backups`. It keeps every copy from the last 7 days, then 4 weekly and 12 monthly
-copies. A failed backup sends a desktop notification.
+`~/.local/share/workbench/backups`. It keeps every copy from the last 7 days, then 4 weekly and 12
+monthly copies. A failed backup sends a desktop notification.
 
 The first apply asks for a password and stores it in your keyring as `keyring/backup`. **Keep this
 password somewhere else too.** Another computer needs it to read the backup.
@@ -58,7 +58,7 @@ The backup folder and your keyring both store the password. Change it in both, o
 backup fails. The first command asks for the old password and then for the new one.
 
 ```bash
-nix run nixpkgs#restic -- --repo ~/workbench-backups key passwd
+nix run nixpkgs#restic -- --repo ~/.local/share/workbench/backups key passwd
 nix run .#secret -- provision keyring/backup
 ```
 

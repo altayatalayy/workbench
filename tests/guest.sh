@@ -211,7 +211,8 @@ test_recall() {
 
 test_backup() {
     local history="$data/zsh/history-test" name=workbench-backup.service
-    [[ ! -e $HOME/workbench-backups ]] || fail 'Backed up before the first scheduled run.'
+    [[ ! -e $HOME/.local/share/workbench/backups ]] \
+        || fail 'Backed up before the first scheduled run.'
     mkdir --parents "${history%/*}"
     echo before >"$history"
     systemctl --user start "$name"
@@ -285,7 +286,8 @@ test_uninstall() {
         systemctl is-active docker.service
         [[ -s $data/recall/recall.db ]]
     fi
-    [[ -d $HOME/projects/example && -f $HOME/workbench-backups/config && ! -L $HOME/.zshenv ]]
+    [[ -d $HOME/projects/example && ! -L $HOME/.zshenv ]]
+    [[ -f $HOME/.local/share/workbench/backups/config ]]
     [[ ! -e $state && ! -L $HOME/.config/nvim/init.lua && ! -L /run/opengl-driver ]]
     [[ ! -e /etc/tmpfiles.d/workbench-graphics.conf ]]
     [[ ! -e /etc/apt/apt.conf.d/90workbench ]]

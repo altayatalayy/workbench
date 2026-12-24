@@ -138,10 +138,10 @@ test_backup() {
     output=$(GIT_CONFIG_GLOBAL="$tmp/anonymous" "$backup")
     [[ $output == *'repository-old: saved'* && $output == *'repository-new: nothing'* ]] \
         || fail "Expected only the repository with local work: $output"
-    [[ $(find "$HOME" -type f ! -path '*/lfs/*' ! -path "$HOME/workbench-backups/*" \
+    [[ $(find "$HOME" -type f ! -path '*/lfs/*' ! -path "$HOME/.local/share/workbench/backups/*" \
         -exec sha256sum {} + | sort) == "$files" ]] || fail 'The backup changed a repository.'
 
-    cp --recursive "$HOME/workbench-backups" "$tmp/copy"
+    cp --recursive "$HOME/.local/share/workbench/backups" "$tmp/copy"
     use_computer desktop
     expect_failure 'nix run .#apply first' "$restore" "$tmp/copy" all <<<y
     apply

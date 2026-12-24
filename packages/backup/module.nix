@@ -152,7 +152,7 @@ in
       profiles = secretOptions.defaultProfile;
       directory = mkOption {
         type = types.either homePath (types.strMatching "(/[a-zA-Z0-9_. +@-]+)+");
-        default = "workbench-backups";
+        default = ".local/share/workbench/backups";
         description = "Backup folder, relative to home or absolute.";
       };
     };
