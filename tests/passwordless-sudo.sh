@@ -2,6 +2,7 @@
 
 source tests/common.sh || exit 1
 source packages/passwordless-sudo/policy.sh || exit 1
+: "${generation:?}"
 directory=$(mktemp -d) || exit 1
 trap 'rm -rf -- "$directory"' EXIT
 target="$directory/99-workbench"
@@ -51,17 +52,15 @@ expect_failure 'Unexpected' policy install
 expect_failure 'Unexpected' policy remove
 [[ -L $target ]] || fail 'Removed a symlink.'
 
-# Nix supplies the generated hook. Never invoke a real sudo from this test.
-if [[ -n ${generation:-} ]]; then
-    echo "#!$BASH" >"$directory/sudo" || exit 1
-    cat >>"$directory/sudo" <<'STUB'
+# Run the generated hook with a stand-in for sudo.
+echo "#!$BASH" >"$directory/sudo" || exit 1
+cat >>"$directory/sudo" <<'STUB'
 [[ $1 == -- && -x $2 && $2 == */bin/workbench-sudo-policy ]] || exit 1
 echo "$3" >>"$log"
 STUB
-    chmod +x "$directory/sudo" || exit 1
-    export log="$directory/actions" profile="$generation" state="$directory"
-    for action in install install clean; do
-        PATH="$directory:$PATH" "$profile/share/workbench/hooks" "$action" || exit 1
-    done
-    [[ $(<"$log") == $'install\ninstall\nremove' ]] || fail 'Unexpected sudo lifecycle.'
-fi
+chmod +x "$directory/sudo" || exit 1
+export log="$directory/actions" state="$directory"
+for action in install install clean; do
+    PATH="$directory:$PATH" "$generation/share/workbench/hooks" "$action" || exit 1
+done
+[[ $(<"$log") == $'install\ninstall\nremove' ]] || fail 'Unexpected sudo lifecycle.'
