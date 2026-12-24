@@ -36,11 +36,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797941910,
-        "narHash": "sha256-/O63iUVY41N1CLgLbQJ8KotbrNHkJ8SQaPqgdb5gIjQ=",
+        "lastModified": 1798064449,
+        "narHash": "sha256-MBKLLrviY+UxlKVsHUztWJG7oHVsKw2XJ8HDEFZ6fVc=",
         "ref": "refs/heads/main",
-        "rev": "ad932e0856fc0f66173d4a0935e30e7a7d67c143",
-        "revCount": 23,
+        "rev": "814863cd8c10967d5a11caaf7023580ceb37e61f",
+        "revCount": 31,
         "type": "git",
         "url": "https://github.com/altayatalayy/recall.git"
       },

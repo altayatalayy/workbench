@@ -76,8 +76,8 @@ SUDO
 [[ $1 == -v && -f ${3%/*}/staged.cap && -z $LOST_CAP ]]
 SETCAP
     write_command "$stubs/gjs" <<'GJS'
-[[ $1 == --module && -f $2 ]] || exit 1
-echo "$3" >>"$log"
+[[ -f $1 && $3 == "$WORKBENCH_RECORDS/extension" ]] || exit 1
+echo "$2" >>"$log"
 GJS
 
     run_hooks install

@@ -2,12 +2,16 @@
   lib,
   config,
   pkgs,
+  platform,
   platforms,
   inputs,
   ...
 }:
 let
   recall = inputs.recall.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  # GNOME Shell loads extensions as ES modules since version 45.
+  legacy = lib.versionOlder platform.version "24.04";
+  share = "${recall}/share" + lib.optionalString legacy "/recall/legacy";
   hotkey = pkgs.writeShellScriptBin "recall-hotkey" ''
     exec "''${XDG_STATE_HOME:-$HOME/.local/state}/workbench/records/recall/recall-hotkey" "$@"
   '';
@@ -36,7 +40,7 @@ in
 
     dotfiles.recall = pkgs.runCommand "recall-dotfiles" { } ''
       mkdir --parents "$out/.local/share"
-      cp --recursive ${recall}/share/gnome-shell "$out/.local/share/"
+      cp --recursive ${share}/gnome-shell "$out/.local/share/"
     '';
 
     systemd.user = {
@@ -56,7 +60,7 @@ in
       ];
       profiles.default.environment = {
         RECALL_HOTKEY = "${recall}/bin/recall-hotkey";
-        RECALL_SETTINGS = "${./extension.js}";
+        RECALL_SETTINGS = "${inputs.recall}/gnome-extension/settings.js";
       };
     };
   };

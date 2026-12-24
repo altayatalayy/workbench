@@ -21,9 +21,11 @@ install_hotkey() {
 install() {
     require_tools gjs
     install_hotkey
-    gjs --module "$RECALL_SETTINGS" install || fail 'Cannot enable Recall Focus.'
+    gjs "$RECALL_SETTINGS" install "$WORKBENCH_RECORDS/extension" \
+        || fail 'Cannot enable Recall Focus.'
 }
 
 clean() {
-    gjs --module "$RECALL_SETTINGS" uninstall || fail 'Cannot remove Recall Focus settings.'
+    gjs "$RECALL_SETTINGS" uninstall "$WORKBENCH_RECORDS/extension" \
+        || fail 'Cannot remove Recall Focus settings.'
 }
