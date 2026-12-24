@@ -28,10 +28,35 @@ A backup folder on the same disk does not survive a disk failure. Copy it to ano
 - To restore from another folder, put its path first, for example
   `nix run .#restore -- /media/usb/workbench-backups all`. The path must contain a slash.
 
+## Git repositories
+
+Every [repository in your configuration](configuration.md#git-repositories) has its own backup, for
+example `repository-tool`. It contains what only exists on your computer:
+
+- commits that you have not pushed, on any branch, and stashes
+- new and changed files in every worktree below your home directory
+- Git LFS files that these commits and files need
+
+It leaves out files that Git ignores. Restored files are no longer staged.
+
+On a new computer, run `nix run .#apply` first, so that Workbench clones the repositories. Then
+restore the backup to recreate the worktrees in the same directories. This needs access to the
+remote repository, because the backup does not contain pushed commits.
+
+Restore never replaces existing worktrees, branches or stashes. It puts the saved version under
+`refs/restored/` in the repository instead and prints the exact name.
+
+```bash
+repo=~/projects/work/repos/tool.git
+git --git-dir="$repo" for-each-ref refs/restored
+git --git-dir="$repo" log refs/restored/heads/my-feature
+```
+
 ## Settings
 
-By default Workbench saves the Recall database, Zsh history and Neovim undo and shada files. A
-package that you disable is no longer backed up. Its existing copies stay.
+By default Workbench saves the Recall database, Zsh history, Neovim undo and shada files and local
+work in your repositories. A package that you disable is no longer backed up. Its existing copies
+stay.
 
 ```nix
 { lib, ... }:

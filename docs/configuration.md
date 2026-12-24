@@ -80,6 +80,7 @@ git --git-dir="$repo" worktree add -b my-feature ~/projects/work/my-feature orig
 - Apply sets the URL of `origin` and adds the `origin/` branches that `git clone --bare` leaves
   out. It does not touch local branches or worktrees.
 - A repository that leaves the list stays on disk.
+- [Backups](backups.md#git-repositories) save the work that you have not pushed.
 
 ## Terminal tools
 

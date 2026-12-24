@@ -63,6 +63,18 @@ let
     ];
   };
 
+  # The backup tests choose the password themselves.
+  backupPassword = {
+    programs.backup.profiles.default.secrets.RESTIC_PASSWORD.fixture = "backup";
+    secretProviders.fixture = {
+      type = lib.types.str;
+      resolve = name: {
+        inherit name;
+        get = [ "${pkgs.writeShellScript "password" ''printf '%s' "$PASSWORD"''}" ];
+      };
+    };
+  };
+
   consumer = framework.evaluate {
     modules = [
       framework.profiles.developer
@@ -95,15 +107,8 @@ in
       profile = framework.evaluate {
         modules = [
           framework.modules.recall
+          backupPassword
           {
-            programs.backup.profiles.default.secrets.RESTIC_PASSWORD.fixture = "backup";
-            secretProviders.fixture = {
-              type = lib.types.str;
-              resolve = name: {
-                inherit name;
-                get = [ "${pkgs.writeShellScript "password" ''printf '%s' "$PASSWORD"''}" ];
-              };
-            };
             backups.notes.paths = [
               "my notes"
               "todo"
@@ -167,12 +172,12 @@ in
     // import ./hooks.nix { inherit framework lib; }
   );
 
-  repositories = run "repositories" lib.fileset.empty {
-    nativeBuildInputs = [ pkgs.git ];
-    generation =
-      (framework.evaluate {
+  repositories = run "repositories" lib.fileset.empty (
+    let
+      profile = framework.evaluate {
         modules = [
           framework.modules.repositories
+          backupPassword
           {
             programs.security-updates.enable = false;
             programs.repositories.bare."client projects/repos" = [
@@ -181,8 +186,19 @@ in
             ];
           }
         ];
-      }).lifecycle.generation;
-  };
+      };
+      inherit (profile.outputs) apps;
+    in
+    {
+      nativeBuildInputs = [
+        pkgs.git
+        pkgs.git-lfs
+      ];
+      inherit (profile.lifecycle) generation;
+      backup = apps.backup.program;
+      restore = apps.restore.program;
+    }
+  );
 
   configurations = run "configurations" (lib.fileset.union ../modules/dotfiles ./fixtures) {
     nativeBuildInputs = [

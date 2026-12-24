@@ -182,6 +182,10 @@ let
             "https://example.com/fork/tool.git"
           ];
         }
+        {
+          "projects/repos" = [ "https://example.com/team/tool.git" ];
+          "projects/forks" = [ "https://example.com/fork/tool.git" ];
+        }
       ];
     };
     testUnitName = onlyAccepts {
