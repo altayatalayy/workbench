@@ -18,5 +18,9 @@ in
       '';
       creates = [ link ];
     };
+
+    healthchecks.graphics.script = ''
+      [[ -d ${link}/lib/dri ]] || fail 'Cannot find the Mesa drivers in ${link}.'
+    '';
   };
 }

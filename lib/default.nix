@@ -82,15 +82,13 @@ in
   lib.mkWorkbench =
     settings:
     let
-      base = removeAttrs settings [ "testing" ];
-      outputs = eachSystem (system: (evaluate system base).outputs);
+      outputs = eachSystem (system: (evaluate system settings).outputs);
       vm =
         system:
         import ../vm {
-          inherit base;
+          inherit settings;
           evaluate = evaluate system;
           pkgs = inputs.nixpkgs.legacyPackages.${system};
-          testing = settings.testing or { };
         };
     in
     {

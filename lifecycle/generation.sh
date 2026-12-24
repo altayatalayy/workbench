@@ -69,4 +69,7 @@ report_changed_units
 start_units
 "$profile/share/workbench/hooks" install || exit 1
 
+"$profile/share/workbench/healthcheck" 9<&- \
+    || fail 'Workbench is installed, but not everything works.' \
+        'Fix the errors above and run nix run .#healthcheck.'
 echo 'Workbench is ready. Start a new login session.'

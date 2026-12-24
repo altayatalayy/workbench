@@ -29,6 +29,8 @@ in
       runtimeInputs = [ pkgs.sqlite ];
     };
 
+    healthchecks.recall.script = "recall list >/dev/null";
+
     packages = [
       (pkgs.linkFarm "workbench-recall" {
         "bin/recall" = "${recall}/bin/recall";

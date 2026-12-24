@@ -348,6 +348,27 @@ systemFiles."NetworkManager/dispatcher.d/90-example" = {
 - Removal reverses `after` ordering. Use `onRemove` for repeatable cleanup after stopping
   a unit and before removing its file. It runs as the desktop user and may invoke sudo.
 
+## Healthchecks
+
+Apply and `nix run .#healthcheck` check that the enabled packages work. A failed healthcheck
+keeps the installation and does not stop the others. Workbench checks every declared service on
+its own. For anything else, declare a script next to the package's other settings.
+
+```nix
+{ lib, ... }:
+{
+  healthchecks.notes.script = "notes --version";
+  healthchecks.recall = lib.mkForce null;
+}
+```
+
+- A script fails when any of its commands fails. Use `fail 'message'` to explain the problem and
+  `runtimeInputs` to add tools.
+- It runs again and again on real machines, so it must not change anything.
+- It must pass right after the first apply, before the next login. Leave out remote logins and
+  anything that needs a new desktop session.
+- Definitions of the same script add up. Use `lib.mkForce` to replace one, or `null` to omit it.
+
 ## Backups
 
 Workbench backs up application data every day at noon with [restic](https://restic.net) into
@@ -403,52 +424,45 @@ shell before you restore its files. A failed backup sends a desktop notification
 ## Testing your configuration
 
 Run these from the root of your configuration flake on x86-64 Linux with KVM access.
-The first run may download Nix dependencies and the pinned cloud image for your platform.
 
-- `nix run .#test` runs preflight with external guest networking blocked.
-- `nix run .#test -- --full` applies twice, reboots, checks again, runs your optional
-  assertions and uninstalls. This can download several gigabytes.
-- `nix run .#vm` opens a guest shell with `check`, `apply` and `uninstall` commands.
-  Exit to discard the VM. Press Ctrl-A, then X to stop a guest that hangs.
+- `nix run .#test` applies your configuration twice, reboots, runs the healthchecks and
+  uninstalls. This can download several gigabytes.
+- `nix run .#vm` opens a guest shell with `check`, `apply`, `healthcheck` and `uninstall`
+  commands. Exit to discard the VM. Press Ctrl-A, then X to stop a guest that hangs.
 
-Each run uses a fresh Ubuntu user, the built configuration and a copy of `overrides/`.
-The VM can read the host Nix store. Only run trusted configurations. Keep secrets out
-of the store, overrides and serial logs. Host keyrings and graphical sessions are unavailable, so
-backups are off.
-
-Pass optional test settings alongside `modules` in `mkWorkbench`. These apply only to VMs.
-For example, disable a tool that needs desktop credentials and run a Bash script after reboot.
+To test something else, add a [healthcheck](#healthchecks). To save time, leave out programs that
+take long to download. This setting only affects the VM.
 
 ```nix
-testing = {
-  modules = [
-    ({ lib, ... }: { programs.github.enable = lib.mkForce false; })
-  ];
-  script = ./tests.sh;
-};
+testing.disabledPrograms = [ "chromium" "codex" ];
 ```
+
+Each run uses a fresh Ubuntu user, the built configuration and a copy of `overrides/`. The VM has
+its own keyring with a dummy value for each `keyring` secret, so logins fail there, and NetBird
+stays disconnected. There is no graphical session. The VM can read the host Nix store. Only run
+trusted configurations. Keep secrets out of the store, overrides and serial logs.
 
 ## Testing Workbench
 
 Run `nix flake check` for local checks. In the Workbench checkout, `test` runs framework
-integration tests instead of the configuration checks described above.
+integration tests instead of a single configuration.
 
 | Command | Coverage |
 | --- | --- |
-| `nix run .#test` | Standard suite on Ubuntu 20.04, 22.04, 24.04 and 26.04 |
+| `nix run .#test` | Standard suite on all releases |
 | `nix run .#test -- 24.04` | Standard suite on one release |
-| `nix run .#test -- --full` | Full suite on Ubuntu 26.04 |
+| `nix run .#test -- --full` | Full suite on the newest release |
 | `nix run .#test -- --full 22.04` | Full suite on one release |
 | `nix run .#test -- --full --all` | Full suite on all releases |
 
-Both suites test bootstrap, preflight, credential ordering, activation, retries, reboot,
-profile changes, backups and uninstall. They use real sudo and systemd, a test credential provider
-and a fresh disk for each release. The standard suite uses GitHub CLI, Git, tmux, Zsh
+Both suites test bootstrap, conflicts, credential ordering, activation, healthchecks, retries,
+reboot, profile changes, backups and uninstall. They use real sudo, systemd and a GNOME keyring
+on a fresh disk for each release. The standard suite uses GitHub CLI, Git, tmux, Zsh
 and Ubuntu's unattended upgrades with external guest networking blocked.
 
-The full suite adds all profiles, including Docker, NetBird, Chromium, AI tools and Neovim
-plugins. It checks that Recall saves a tmux session and matches the release's GNOME version.
-Recall's repository tests its desktop behavior. Allow several gigabytes of downloads per release.
+The full suite adds all profiles, including Docker, NetBird and Neovim plugins. It leaves out
+Chromium and the coding agents, which take long to download. It checks that Recall saves a tmux
+session and matches the release's GNOME version. Recall's repository tests its desktop behavior.
 
 The runner requires x86-64 Linux, read and write access to `/dev/kvm` and Nix under
 `/nix/store`. It shares the host store read-only with a guest-local writable layer.

@@ -36,6 +36,8 @@ in
       lib.mkDefault (pkgs.writeTextDir instructions content)
     );
 
+    healthchecks.${name}.script = "${name} --version";
+
     hooks.${name} = {
       script = ./lifecycle.sh;
       profiles.default.environment = {

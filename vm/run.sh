@@ -68,7 +68,7 @@ run_vm() (
         -virtfs "local,path=$share,mount_tag=vm,security_model=none,readonly=on"
         -nic "$nic" -display none
     )
-    if [[ $mode == shell ]]; then
+    if [[ $mode == vm ]]; then
         # The monitor multiplexer passes Ctrl-C to the guest. Ctrl-A X still ends the VM.
         qemu-system-x86_64 "${args[@]}" -serial mon:stdio | tee "$log"
     else

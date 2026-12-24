@@ -12,7 +12,15 @@ export state="$HOME/.local/state/workbench"
 export profile="$state/profile"
 export apply="${generation:?}/bin/apply"
 export check="$generation/bin/check"
+export healthcheck="$generation/bin/healthcheck"
 export uninstall="$generation/bin/uninstall"
+export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR:?}/bus"
+
+# A desktop session starts and unlocks the keyring at login. Run this after every boot.
+start_keyring() {
+    printf password | "$generation/bin/gnome-keyring-daemon" --unlock --components=secrets \
+        --daemonize
+}
 
 # Activate a bundle through the same Nix profile commands as a real configuration.
 select_generation() {

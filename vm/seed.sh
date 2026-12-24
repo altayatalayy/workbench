@@ -24,7 +24,7 @@ source /vm/env
 uid=$(id -u ubuntu)
 systemctl start "user@$uid.service"
 guest=(sudo -u ubuntu env "XDG_RUNTIME_DIR=/run/user/$uid" bash "${generation:?}/guest.sh")
-if [[ ${mode:?} == shell ]]; then
+if [[ ${mode:?} == vm ]]; then
     systemctl mask --runtime --now serial-getty@ttyS0.service
     setsid --wait --ctty "${guest[@]}" </dev/ttyS0 >/dev/ttyS0 2>&1
 else

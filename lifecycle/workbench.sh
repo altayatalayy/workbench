@@ -35,6 +35,11 @@ if [[ -f $state/checkout ]]; then
 fi
 export state profile repo
 
+if [[ $action == healthcheck ]]; then
+    [[ -e $profile ]] || fail 'Nothing is installed. Run nix run .#apply first.'
+    exec "$profile/share/workbench/healthcheck"
+fi
+
 if [[ $action == uninstall ]]; then
     if [[ -e $profile ]]; then
         "$profile/share/workbench/generation" uninstall \

@@ -17,13 +17,16 @@ let
   self = lib.filter (name: builtins.elem name config.hooks.${name}.after) names;
   sorted = lib.toposort (a: b: builtins.elem a config.hooks.${b}.after) names;
 
+  scripted = {
+    script = mkOption { type = types.coercedTo types.path builtins.readFile types.lines; };
+    runtimeInputs = mkOption {
+      type = types.listOf types.package;
+      default = [ ];
+    };
+  };
+
   hook = types.submodule {
-    options = {
-      script = mkOption { type = types.coercedTo types.path builtins.readFile types.lines; };
-      runtimeInputs = mkOption {
-        type = types.listOf types.package;
-        default = [ ];
-      };
+    options = scripted // {
       after = mkOption {
         type = types.listOf identifier;
         default = [ ];
@@ -87,6 +90,18 @@ in
       default = { };
     };
 
+    healthchecks = mkOption {
+      type = types.attrsOf (types.nullOr (types.submodule { options = scripted; }));
+      default = { };
+      description = "Read-only scripts that fail when a package does not work. Null omits one.";
+    };
+
+    testing.disabledPrograms = mkOption {
+      type = types.listOf (types.enum (builtins.attrNames config.programs));
+      default = [ ];
+      description = "Programs that VM tests leave out, for example because of large downloads.";
+    };
+
     platform = mkOption {
       type = types.enum (builtins.attrNames platforms.releases);
       default = platforms.default;
@@ -105,7 +120,8 @@ in
 
   config.hookOrder = sorted.result or [ ];
   config.errors =
-    systemOptions.validateNames "hook names" identifier config.hooks
+    systemOptions.validateNames "healthcheck names" identifier config.healthchecks
+    ++ systemOptions.validateNames "hook names" identifier config.hooks
     ++ map (name: "Hook ${name} depends on itself.") self
     ++ lib.optional (missing != [ ]) "Missing hooks: ${lib.concatStringsSep ", " missing}"
     ++ lib.optional (

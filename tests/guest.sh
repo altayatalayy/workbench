@@ -53,12 +53,11 @@ test_editor() {
         '+lua assert(vim.fn.exepath("stylua") == vim.env.HOME .. "/project/stylua")' \
         "+lua assert(vim.fn.exepath('shfmt') == '$profile/bin/shfmt')" \
         '+lua assert(#vim.pack.get() > 0)' \
-        '+if !empty(v:errmsg) | cquit 1 | endif' +qa || fail 'Editor startup or PATH check failed.'
+        '+if !empty(v:errmsg) | cquit 1 | endif' +qa || fail 'The editor hides project tools.'
 }
 
 test_desktop_login() (
-    local generator settings setting tool term entry font
-    export FONTCONFIG_FILE="$generation/fonts.conf"
+    local generator settings setting tool term entry
     generator=/usr/lib/systemd/user-environment-generators/30-systemd-environment-d-generator
     settings=$(XDG_DATA_DIRS=/usr/share/gnome:/usr/share "$generator") \
         || fail 'Cannot generate the desktop environment.'
@@ -82,15 +81,12 @@ test_desktop_login() (
     done
 
     /usr/bin/python3 "$checkout/tests/desktop.py" || fail 'Cannot discover Alacritty and its icon.'
-
-    font=$("${generation:?}/bin/fc-match" --format='%{file}' 'Hack Nerd Font') \
-        || fail 'Font lookup failed.'
-    [[ $font == "$profile/share/fonts/"* ]] || fail "Unexpected font match: $font."
 )
 
 test_conflicts() {
     local command report policy=/etc/apt/apt.conf.d/90workbench
     expect_failure 'Usage: nix run .#apply' "$apply" --dry-run
+    expect_failure 'Nothing is installed' "$healthcheck"
 
     mkdir -p "$HOME/.codex" "$data/nvim/harpoon"
     echo private >"$HOME/.codex/auth.json"
@@ -112,52 +108,46 @@ test_conflicts() {
 }
 
 test_install() {
-    local unit
     apt-config dump >settings
-    grep -Fx 'APT::Periodic::Unattended-Upgrade "1";' settings
     grep -Fx 'APT::Periodic::Update-Package-Lists "1";' settings
     grep -Fx 'Unattended-Upgrade::Automatic-Reboot "false";' settings
-    for unit in apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service; do
-        systemctl is-enabled "$unit"
-        systemctl is-active "$unit"
-    done
     [[ -x $profile/bin/gh ]]
+    [[ ${mode:?} != full ]] || id -nG ubuntu | grep -w docker
 
     mkdir "$HOME/other"
     touch "$HOME/other/flake.nix"
     (cd "$HOME/other" && expect_failure "Run Workbench in $HOME/config" "$apply")
 }
 
-test_vendors() {
-    local unit tool
-    snap list chromium
-    for unit in docker.service containerd.service netbird.service; do
-        systemctl is-enabled "$unit"
-        systemctl is-active "$unit"
-    done
-    id -nG ubuntu | grep -w docker
-    [[ -L /run/opengl-driver ]]
-    for tool in claude codex copilot; do
-        "$HOME/.local/bin/$tool" --version
-    done
-    for tool in .profile .bashrc; do
-        cmp "$HOME/$tool" "/etc/skel/$tool" || fail "An installer changed $tool."
-    done
+test_healthcheck() {
+    local report
+    touch "$HOME/broken"
+    systemctl --user stop kept.service
+    if report=$("$healthcheck" 2>&1); then
+        fail 'Accepted a stopped service.'
+    fi
+    [[ $report == *'FAILED  kept.service'* && $report == *'Broken fixture.'* ]] \
+        || fail "Incomplete healthcheck: $report"
+
+    # Apply starts the service again. A failed healthcheck keeps the installation.
+    expect_failure 'not everything works' "$apply"
+    [[ -L $profile && -L $HOME/.zshenv ]]
+    rm "$HOME/broken"
+    "$healthcheck"
 }
 
 list_downloads() {
-    find "$data/nvim/site/pack/core/opt" "$data/nvim/site/parser" "$HOME/.local/bin" \
-        -mindepth 1 -maxdepth 1 | sort
+    find "$data/nvim/site/pack/core/opt" "$data/nvim/site/parser" -mindepth 1 -maxdepth 1 | sort
 }
 
 test_retry() {
     local repository=/etc/apt/sources.list.d/docker.sources downloads
-    if [[ ${mode:?} == full ]]; then
+    if [[ $mode == full ]]; then
         downloads=$(list_downloads)
         cp "$repository" original.sources
         echo '# local changes' | sudo tee --append "$repository"
         expect_failure "Review $repository" "$apply"
-        if [[ $platform == ubuntu-26.04 ]]; then
+        if [[ ${platform:?} == ubuntu-26.04 ]]; then
             # A pristine source from before an Ubuntu upgrade is safe to replace.
             sed 's/^Suites: resolute$/Suites: noble/' original.sources | sudo tee "$repository"
         else
@@ -173,13 +163,11 @@ test_retry() {
         systemctl is-enabled docker.service
         [[ $(list_downloads) == "$downloads" ]] || fail 'Repeated apply changed the downloads.'
     fi
-    "$check"
 }
 
 test_reboot() {
     local keys
-    expect_units active tmux.socket kept.service departing.service workbench-backup.timer
-    [[ $mode != full || -L /run/opengl-driver ]]
+    "$healthcheck"
     "$profile/bin/tmux" new-session -d -s smoke
     expect_units active tmux.service
     # The server may still be loading plugin bindings when the session opens.
@@ -204,7 +192,6 @@ test_recall() {
         || fail "Recall Focus does not support GNOME Shell $shell."
     /usr/sbin/getcap "$state/records/recall/recall-hotkey" | grep cap_sys_ptrace
 
-    expect_units active recall-daemon.service recall-tickets.timer
     # The daemon saves each host every 30 seconds.
     for _ in {1..60}; do
         ! "$profile/bin/recall" list | grep --word-regexp smoke || return 0
@@ -227,15 +214,15 @@ test_backup() {
     if [[ $mode == full ]]; then
         # Recall keeps running and reads the restored database.
         "$profile/bin/workbench-backup" restore recall <<<''
-        expect_units active recall-daemon.service
+        "$healthcheck"
         test_recall
     fi
 
     # The unit retries before it reports a failure.
-    mv "$HOME/backup.secret" "$HOME/backup.lost"
+    pkill --full gnome-keyring-daemon
     ! systemctl --user start "$name" || fail 'Backed up without a password.'
     expect_units activating "$name"
-    mv "$HOME/backup.lost" "$HOME/backup.secret"
+    start_keyring
     systemctl --user stop "$name"
     systemctl --user start "$name"
 }
@@ -278,8 +265,7 @@ test_uninstall() {
     "$uninstall"
     if [[ $mode == full ]]; then
         systemctl is-active docker.service
-        snap list chromium
-        [[ -x $HOME/.local/bin/codex && -s $data/recall/recall.db ]]
+        [[ -s $data/recall/recall.db ]]
     fi
     [[ -d $HOME/projects/example && -f $HOME/workbench-backups/config && ! -L $HOME/.zshenv ]]
     [[ ! -e $state && ! -L $HOME/.config/nvim/init.lua && ! -L /run/opengl-driver ]]
@@ -288,20 +274,20 @@ test_uninstall() {
     [[ $(<"$HOME/.codex/auth.json") == private && $(<"$data/nvim/harpoon/marks") == private ]]
 }
 
+start_keyring
 if [[ ! -f /rebooted ]]; then
     test_bootstrap
     test_conflicts
-    echo password >"$HOME/backup.secret"
-    expect_failure 'Cannot check fixture/login' "$apply"
+    expect_failure 'provision keyring/backup' "$apply"
     [[ ! -L $profile && ! -e /etc/apt/sources.list.d/docker.sources ]]
-    echo token >"$HOME/login.secret"
+    "$generation/bin/fill-keyring"
     "$apply"
     test_install
     if [[ $mode == full ]]; then
-        test_vendors
         test_editor
         test_desktop_login
     fi
+    test_healthcheck
     test_retry
     request_reboot
     exit 0

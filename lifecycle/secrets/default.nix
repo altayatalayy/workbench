@@ -200,6 +200,7 @@ let
     builtins.attrNames active
   );
   hookProfiles = map (hook: hook.profiles.default) (builtins.attrValues config.hooks);
+  all = provision (consumers ++ hookProfiles);
 
   # Validation
 
@@ -330,6 +331,12 @@ in
         internal = true;
         readOnly = true;
       };
+      stores = mkOption {
+        type = types.listOf types.attrs;
+        internal = true;
+        readOnly = true;
+        description = "Names and store commands of the secrets that this configuration needs.";
+      };
     };
   };
 
@@ -363,7 +370,7 @@ in
         _: hook:
         let
           inherit (hook.profiles.default) secrets environment;
-          prepare = provision [ hook.profiles.default ];
+          prepare = (provision [ hook.profiles.default ]).script;
         in
         {
           environment = exports environment;
@@ -376,8 +383,9 @@ in
           '';
         }
       ) config.hooks;
-      automatic = provision consumers;
-      provision = provision (consumers ++ hookProfiles);
+      automatic = (provision consumers).script;
+      provision = all.script;
+      stores = map (secret: { inherit (secret) name store; }) all.storable;
     };
   };
 }

@@ -149,6 +149,19 @@ let
       programs.backup.directory = "disk/backups";
     };
 
+    testHealthchecks = desktop.config.healthchecks ? recall;
+    testDisabledPackage =
+      let
+        inherit (extended { programs.recall.enable = false; }) healthchecks backups;
+      in
+      !(healthchecks ? recall || backups ? recall);
+    testReplaceHealthcheck =
+      (extended { healthchecks.recall.script = lib.mkForce "true"; }).healthchecks.recall.script
+      == "true";
+    testOmitHealthcheck =
+      (extended { healthchecks.recall = lib.mkForce null; }).healthchecks.recall == null;
+    testInvalidHealthcheck = rejected { healthchecks."../unsafe".script = "true"; };
+
     testMinimal = minimal.config.programs.zsh.enable;
     testMinimalWithoutDocker = !minimal.config.programs.docker.enable;
     testDeveloper = developer.config.programs.docker.enable && developer.dotfiles ? neovim;

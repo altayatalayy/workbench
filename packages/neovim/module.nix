@@ -44,6 +44,9 @@ in
       ".local/state/nvim/undo"
       ".local/state/nvim/shada"
     ];
+    healthchecks.neovim.script = ''
+      nvim --headless -i NONE '+if !empty(v:errmsg) | cquit 1 | endif' +qa
+    '';
 
     hooks.neovim = {
       script = ./lifecycle.sh;

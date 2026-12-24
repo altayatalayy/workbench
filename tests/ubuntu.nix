@@ -34,7 +34,7 @@ let
 
   build =
     settings:
-    (framework.evaluate {
+    framework.evaluate {
       modules =
         (
           if full then
@@ -49,22 +49,17 @@ let
           {
             inherit platform;
             directories = [ "projects/example" ];
-            programs.backup.profiles.default.secrets.RESTIC_PASSWORD.fixture = "backup";
-            secretProviders.fixture = {
-              type = lib.types.str;
-              resolve = name: {
-                inherit name;
-                get = [
-                  "/bin/cat"
-                  "/home/ubuntu/${name}.secret"
-                ];
-                store = [ "/bin/false" ];
-              };
-            };
+            healthchecks.fixture.script = "[[ ! -e $HOME/broken ]] || fail 'Broken fixture.'";
+          }
+          # Their downloads take longer than the rest of the suite.
+          {
+            programs = lib.genAttrs [ "chromium" "claude" "codex" "copilot" ] (_: {
+              enable = false;
+            });
           }
           settings
         ];
-    }).outputs;
+    };
 
   initial = build {
     systemd.user.packages = [
@@ -77,7 +72,7 @@ let
     };
     hooks.first = hook "first" [ ];
     hooks.second = hook "second" [ "first" ];
-    programs.github.profiles.default.secrets.GH_TOKEN.fixture = "login";
+    programs.github.profiles.default.secrets.GH_TOKEN.keyring.name = "login";
   };
 
   changed = build {
@@ -93,13 +88,13 @@ let
   };
 
 in
-pkgs.linkFarm "workbench-test-generations" {
-  "guest.sh" = "${source}/tests/guest.sh";
-  initial = initial.packages.default;
-  changed = changed.packages.default;
-  "bin/apply" = initial.apps.apply.program;
-  "bin/check" = initial.apps.check.program;
-  "bin/uninstall" = initial.apps.uninstall.program;
-  "bin/fc-match" = lib.getExe' pkgs.fontconfig "fc-match";
-  "fonts.conf" = "${pkgs.fontconfig.out}/etc/fonts/fonts.conf";
-}
+pkgs.linkFarm "workbench-test-generations" (
+  import ../vm/bundle.nix {
+    inherit pkgs;
+    evaluated = initial;
+  }
+  // {
+    "guest.sh" = "${source}/tests/guest.sh";
+    changed = changed.outputs.packages.default;
+  }
+)
