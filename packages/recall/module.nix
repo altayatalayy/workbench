@@ -30,6 +30,12 @@ in
           || fail 'Recall requires the default XDG_DATA_HOME for its GNOME extension.'
     '';
 
+    backups.recall = {
+      save = ./save.sh;
+      restore = ./restore.sh;
+      runtimeInputs = [ pkgs.sqlite ];
+    };
+
     packages = [
       (pkgs.linkFarm "workbench-recall" {
         "bin/recall" = "${recall}/bin/recall";

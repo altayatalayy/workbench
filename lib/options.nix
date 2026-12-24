@@ -3,11 +3,12 @@
   lib,
   platforms,
   secretOptions,
+  systemOptions,
   ...
 }:
 let
   inherit (lib) mkOption types;
-  identifier = types.strMatching "[a-zA-Z][a-zA-Z0-9_-]*";
+  inherit (systemOptions) identifier;
   validPart = part: part != "." && part != ".." && builtins.match "[a-zA-Z0-9_. +@-]+" part != null;
 
   names = builtins.attrNames config.hooks;
@@ -33,6 +34,13 @@ let
 in
 {
   options = {
+    commands = mkOption {
+      type = types.attrsOf types.package;
+      default = { };
+      internal = true;
+      description = "Programs to run from the configuration flake.";
+    };
+
     packages = mkOption {
       type = types.listOf types.package;
       default = [ ];
@@ -103,7 +111,7 @@ in
   config.hookOrder = sorted.result or [ ];
   config.errors =
     lib.optional (config.hooks ? secrets) "The hook name secrets is reserved for provisioning."
-    ++ map (name: "Invalid hook name: ${name}") (lib.filter (name: !identifier.check name) names)
+    ++ systemOptions.validateNames "hook names" identifier config.hooks
     ++ map (name: "Hook ${name} depends on itself.") self
     ++ lib.optional (missing != [ ]) "Missing hooks: ${lib.concatStringsSep ", " missing}"
     ++ lib.optional (

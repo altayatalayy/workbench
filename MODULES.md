@@ -344,6 +344,58 @@ systemFiles."NetworkManager/dispatcher.d/90-example" = {
 - Removal reverses `after` ordering. Use `onRemove` for repeatable cleanup after stopping
   a unit and before removing its file. It runs as the desktop user and may invoke sudo.
 
+## Backups
+
+Workbench backs up application data every day at noon with [restic](https://restic.net) into
+`~/workbench-backups`. It keeps every copy from the last 7 days, then 4 weekly and 12 monthly
+copies. The first apply asks for a password and stores it in your keyring as `keyring/backup`.
+Another computer needs the same password to read the backup.
+
+| Command | Effect |
+| --- | --- |
+| `nix run .#backup` | Back up now |
+| `nix run .#backup -- /media/usb/workbench-backups` | Back up, then write a checked copy there |
+| `nix run .#restore` | List the newest copy of each package |
+| `nix run .#restore -- zsh` | Choose a copy of one package |
+| `nix run .#restore -- all` | Restore the newest copy of every package |
+
+To restore from another folder, put its path first, for example
+`nix run .#restore -- /media/usb/workbench-backups all`. A path must contain a slash.
+
+A backup folder on the same disk does not survive a disk failure, so copy it to another disk.
+Use the command above, because a copy made by hand during a backup can be incomplete.
+Restore overwrites files but keeps newer ones that the copy lacks. It first saves the current data
+to your backup folder, where the list marks it `before restore`.
+
+By default Workbench saves the Recall database, Zsh history and Neovim undo and shada files. Shells
+write their history at their own pace, so the latest commands can be missing. Close an editor or
+shell before you restore its files. A failed backup sends a desktop notification.
+
+```nix
+{ lib, ... }:
+{
+  programs.backup.directory = "/mnt/data/backups";
+  backups.notes.paths = [ "notes" ];
+  backups.zsh.paths = [ ".zsh_history" ];
+  backups.neovim = lib.mkForce null;
+}
+```
+
+- The backup folder can be relative to home or absolute. Create an absolute folder yourself, so
+  that Workbench notices when its disk is not mounted. Changing the setting does not move
+  existing copies.
+- `paths` lists files and directories relative to home. Missing ones are skipped. Paths for the
+  same package add up.
+- Disabling a package also disables its backup. Existing copies stay in the folder.
+- For data that a program changes while Workbench reads it, set `save` and `restore` scripts
+  instead. `save` writes files to its empty current directory. `restore` finds the same files in
+  its current directory. Add tools with `runtimeInputs`. See the
+  [Recall module](packages/recall/module.nix).
+- Keep credentials out of backups. Apply asks for them on a new computer.
+- To use another secret provider, set
+  `programs.backup.profiles.default.secrets.RESTIC_PASSWORD`. To turn backups off, set
+  `programs.backup.enable = false;`.
+
 ## Testing your configuration
 
 Run these from the root of your configuration flake on x86-64 Linux with KVM access.
@@ -357,7 +409,8 @@ The first run may download Nix dependencies and the pinned cloud image for your 
 
 Each run uses a fresh Ubuntu user, the built configuration and a copy of `overrides/`.
 The VM can read the host Nix store. Only run trusted configurations. Keep secrets out
-of the store, overrides and serial logs. Host keyrings and graphical sessions are unavailable.
+of the store, overrides and serial logs. Host keyrings and graphical sessions are unavailable, so
+backups are off.
 
 Pass optional test settings alongside `modules` in `mkWorkbench`. These apply only to VMs.
 For example, disable a tool that needs desktop credentials and run a Bash script after reboot.
@@ -385,7 +438,7 @@ integration tests instead of the configuration checks described above.
 | `nix run .#test -- --full --all` | Full suite on all releases |
 
 Both suites test bootstrap, preflight, credential ordering, activation, retries, reboot,
-profile changes and uninstall. They use real sudo and systemd, a test credential provider
+profile changes, backups and uninstall. They use real sudo and systemd, a test credential provider
 and a fresh disk for each release. The standard suite uses GitHub CLI, Git, tmux, Zsh
 and Ubuntu's unattended upgrades with external guest networking blocked.
 

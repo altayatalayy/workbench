@@ -95,6 +95,44 @@ in
   ubuntu-full = ubuntu true;
   modules = import ./modules.nix { inherit pkgs framework secrets; };
 
+  backups = run "backup" lib.fileset.empty (
+    let
+      profile = framework.evaluate {
+        modules = [
+          framework.modules.recall
+          {
+            programs.backup.profiles.default.secrets.RESTIC_PASSWORD.fixture = "backup";
+            secretProviders.fixture = {
+              type = lib.types.str;
+              resolve = name: {
+                inherit name;
+                get = [ "${pkgs.writeShellScript "password" ''printf '%s' "$PASSWORD"''}" ];
+              };
+            };
+            backups.notes.paths = [
+              "my notes"
+              "todo"
+            ];
+            backups.broken = {
+              save = "[[ -z \${BREAK_SAVE:-} ]]";
+              restore = "exit 1";
+            };
+          }
+        ];
+      };
+      inherit (profile.outputs) apps;
+    in
+    {
+      nativeBuildInputs = [
+        pkgs.jq
+        pkgs.sqlite
+        pkgs.util-linux
+      ];
+      backup = apps.backup.program;
+      restore = apps.restore.program;
+    }
+  );
+
   passwordless-sudo = run "passwordless-sudo" ../packages/passwordless-sudo {
     nativeBuildInputs = [ pkgs.util-linux ];
     inherit (framework.evaluate { modules = [ framework.modules.passwordless-sudo ]; }) generation;

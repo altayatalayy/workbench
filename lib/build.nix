@@ -25,7 +25,7 @@ let
     extraOutputsToInstall = [ "man" ];
   };
 
-  commands = lifecycle.commands // hooks.commands;
+  commands = lifecycle.commands // hooks.commands // config.commands;
 in
 builtins.deepSeq config.directories {
   inherit config dotfiles;

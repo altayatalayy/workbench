@@ -13,6 +13,14 @@ let
   developer = profile profiles.developer;
   codex = profile framework.modules.codex;
   desktop = profile profiles.desktop;
+  extended =
+    settings:
+    (profile {
+      imports = [
+        profiles.desktop
+        settings
+      ];
+    }).config;
   integrations = profile profiles.integrations;
 
   overrides = profile {
@@ -101,6 +109,35 @@ let
     testSudoConflict = rejected {
       programs.passwordless-sudo.enable = true;
       systemFiles."sudoers.d/99-workbench".source = ./fixtures/client.sh;
+    };
+
+    testBackup = minimal.outputs.apps ? restore && !(integrations.outputs.apps ? restore);
+    testDisableBackup =
+      !(
+        (profile {
+          imports = [ profiles.minimal ];
+          backups.zsh = lib.mkForce null;
+        }).outputs.apps
+          ? backup
+      );
+    testBackupKind = rejected {
+      backups.a = {
+        paths = [ "notes" ];
+        save = "exit 0";
+        restore = "exit 0";
+      };
+    };
+    testBackupWithoutRestore = rejected { backups.a.save = "exit 0"; };
+    testEmptyBackup = rejected { backups.a = { }; };
+    testExtendBackup =
+      let
+        inherit (extended { backups.zsh.paths = [ "extra" ]; }) backups;
+      in
+      builtins.elem "extra" backups.zsh.paths && builtins.length backups.zsh.paths > 1;
+    testReservedBackup = rejected { backups.all.paths = [ "notes" ]; };
+    testBackupOfBackups = rejected {
+      backups.a.paths = [ "disk" ];
+      programs.backup.directory = "disk/backups";
     };
 
     testMinimal = minimal.config.programs.zsh.enable;

@@ -50,7 +50,10 @@ let
           ./options.nix
           ../lifecycle/system
           ../lifecycle/secrets
-          { programs.security-updates.enable = lib.mkDefault true; }
+          {
+            programs.backup.enable = lib.mkDefault true;
+            programs.security-updates.enable = lib.mkDefault true;
+          }
         ]
         ++ modules;
       };

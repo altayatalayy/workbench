@@ -49,6 +49,18 @@ let
           {
             inherit platform;
             directories = [ "projects/example" ];
+            programs.backup.profiles.default.secrets.RESTIC_PASSWORD.fixture = "backup";
+            secretProviders.fixture = {
+              type = lib.types.str;
+              resolve = name: {
+                inherit name;
+                get = [
+                  "/bin/cat"
+                  "/home/ubuntu/${name}.secret"
+                ];
+                store = [ "/bin/false" ];
+              };
+            };
           }
           settings
         ];
@@ -66,18 +78,6 @@ let
     hooks.first = hook "first" [ ];
     hooks.second = hook "second" [ "first" ];
     programs.github.profiles.default.secrets.GH_TOKEN.fixture = "login";
-    secretProviders.fixture = {
-      type = lib.types.str;
-      resolve = name: {
-        inherit name;
-        get = [
-          "/usr/bin/test"
-          "-f"
-          "/tmp/available"
-        ];
-        store = [ "/bin/false" ];
-      };
-    };
   };
 
   changed = build {

@@ -12,7 +12,9 @@ let
       script ? null,
     }:
     let
-      result = evaluate (base // { modules = base.modules ++ modules; });
+      # Guests have no desktop keyring for the backup password.
+      guest.programs.backup.enable = lib.mkForce false;
+      result = evaluate (base // { modules = base.modules ++ [ guest ] ++ modules; });
       inherit (result.outputs) apps packages;
       version = lib.removePrefix "ubuntu-" result.config.platform;
       generation = pkgs.linkFarm "workbench-vm" (

@@ -40,6 +40,10 @@ in
       neovim
     ];
     dotfiles.neovim = lib.mkDefault ./dotfiles;
+    backups.neovim.paths = [
+      ".local/state/nvim/undo"
+      ".local/state/nvim/shada"
+    ];
 
     hooks.neovim = {
       script = ./lifecycle.sh;

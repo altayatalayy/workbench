@@ -183,7 +183,7 @@ test_retry() {
 
 test_reboot() {
     local keys
-    expect_units active tmux.socket kept.service departing.service
+    expect_units active tmux.socket kept.service departing.service workbench-backup.timer
     [[ $mode != full || -L /run/opengl-driver ]]
     "$profile/bin/tmux" new-session -d -s smoke
     expect_units active tmux.service
@@ -216,6 +216,33 @@ test_recall() {
         sleep 1
     done
     fail 'Recall did not save the tmux session.'
+}
+
+test_backup() {
+    local history="$data/zsh/history-test" name=workbench-backup.service
+    [[ ! -e $HOME/workbench-backups ]] || fail 'Backed up before the first scheduled run.'
+    mkdir --parents "${history%/*}"
+    echo before >"$history"
+    systemctl --user start "$name"
+
+    echo after >"$history"
+    "$profile/bin/workbench-backup" restore zsh <<<''
+    [[ $(<"$history") == before ]] || fail 'Did not restore the Zsh history.'
+
+    if [[ $mode == full ]]; then
+        # Recall keeps running and reads the restored database.
+        "$profile/bin/workbench-backup" restore recall <<<''
+        expect_units active recall-daemon.service
+        test_recall
+    fi
+
+    # The unit retries before it reports a failure.
+    mv "$HOME/backup.secret" "$HOME/backup.lost"
+    ! systemctl --user start "$name" || fail 'Backed up without a password.'
+    expect_units activating "$name"
+    mv "$HOME/backup.lost" "$HOME/backup.secret"
+    systemctl --user stop "$name"
+    systemctl --user start "$name"
 }
 
 test_update() {
@@ -259,7 +286,7 @@ test_uninstall() {
         snap list chromium
         [[ -x $HOME/.local/bin/codex && -s $data/recall/recall.db ]]
     fi
-    [[ -d $HOME/projects/example && ! -L $HOME/.zshenv ]]
+    [[ -d $HOME/projects/example && -f $HOME/workbench-backups/config && ! -L $HOME/.zshenv ]]
     [[ ! -e $state && ! -L $HOME/.config/nvim/init.lua && ! -L /run/opengl-driver ]]
     [[ ! -e /etc/tmpfiles.d/workbench-graphics.conf ]]
     [[ $(<"$HOME/.codex/auth.json") == private && $(<"$data/nvim/harpoon/marks") == private ]]
@@ -268,9 +295,10 @@ test_uninstall() {
 if [[ ! -f /rebooted ]]; then
     test_bootstrap
     test_conflicts
+    echo password >"$HOME/backup.secret"
     expect_failure 'Cannot check fixture/login' "$apply"
     [[ ! -L $profile && ! -e /etc/apt/sources.list.d/docker.sources ]]
-    touch /tmp/available
+    echo token >"$HOME/login.secret"
     "$apply"
     test_install
     if [[ $mode == full ]]; then
@@ -285,6 +313,7 @@ fi
 
 test_reboot
 [[ $mode != full ]] || test_recall
+test_backup
 select_generation changed
 test_update
 test_uninstall

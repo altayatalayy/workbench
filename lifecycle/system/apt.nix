@@ -10,7 +10,7 @@
 let
   inherit (lib) mkOption types;
   inherit (config) apt;
-  identifier = types.strMatching "[a-zA-Z][a-zA-Z0-9_-]*";
+  inherit (systemOptions) identifier;
   architecture = platforms.systems.${pkgs.stdenv.hostPlatform.system}.debianArchitecture;
 
   checkRepo =

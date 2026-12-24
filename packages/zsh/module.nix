@@ -37,6 +37,8 @@ in
   config = lib.mkIf config.programs.zsh.enable {
     programs.shell.enable = true;
 
+    backups.zsh.paths = [ ".local/share/zsh" ];
+
     packages = with pkgs; [
       zsh
       zsh-autosuggestions

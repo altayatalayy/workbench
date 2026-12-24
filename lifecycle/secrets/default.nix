@@ -8,7 +8,7 @@
 }:
 let
   inherit (lib) mkOption types;
-  identifier = types.strMatching "[a-zA-Z][a-zA-Z0-9_-]*";
+  inherit (systemOptions) identifier;
   variable = types.strMatching "[a-zA-Z_][a-zA-Z0-9_]*";
   directory = options.directories.type.nestedTypes.elemType;
   library = builtins.readFile ../common.sh + builtins.readFile ./secrets.sh;
@@ -343,6 +343,7 @@ in
         load
         command
         ;
+      wrapper = name: wrapper name config.wrappers.${name};
     };
 
     errors = lib.flatten [

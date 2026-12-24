@@ -31,6 +31,7 @@ Edit [your settings](MODULES.md) in `user.nix` and set your Git identity in
 nix run .#apply
 ```
 
+The first run asks for a password that protects your [backups](MODULES.md#backups).
 Sign out and back in to apply group and desktop changes.
 
 ## Manage
@@ -42,6 +43,8 @@ Keep your configuration directory in place and run commands from it.
   See [VM tests](MODULES.md#testing-your-configuration) for full installation and interactive use.
 - `nix run .#check` builds the configuration and checks host prerequisites and dotfile
   conflicts without activating it. It does not test credentials or run install hooks.
+- `nix run .#backup` and `nix run .#restore` save and restore application data. Workbench also backs
+  up every day to `~/workbench-backups`. See [backups](MODULES.md#backups).
 - `nix run .#apply` makes the machine match your configuration. If it stops with an error,
   fix the cause and run it again.
 - `nix flake update --refresh` fetches new versions. Apply them with `nix run .#apply`.

@@ -7,6 +7,7 @@
 let
   inherit (lib) mkOption types;
   inherit (config) groups;
+  identifier = types.strMatching "[a-zA-Z][a-zA-Z0-9_-]*";
   package = types.strMatching "[a-z0-9][a-z0-9+.-]+";
   checks = [
     "check_platform ${config.platform} ${pkgs.stdenv.hostPlatform.uname.processor}"
@@ -54,6 +55,7 @@ in
         list
         validateNames
         call
+        identifier
         package
         ;
     };
