@@ -230,7 +230,16 @@ test_backup() {
 }
 
 test_update() {
-    local pid output
+    local pid output fixture=/etc/workbench-fixture command
+    # A module that leaves the configuration must not stop apply halfway.
+    cp "$fixture" original.fixture
+    echo edited | sudo tee --append "$fixture"
+    for command in "$check" "$apply"; do
+        expect_failure "modified file at $fixture" "$command"
+    done
+    expect_units active departing.service
+    sudo cp original.fixture "$fixture"
+
     pid=$(systemctl --user show --property=MainPID --value kept.service)
     : >"$HOME/actions"
     FAIL_HOOK=second expect_failure 'The second clean hook failed' "$apply"

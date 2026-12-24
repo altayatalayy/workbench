@@ -59,7 +59,8 @@ else
     rm --recursive --force -- "$tmp" || fail "Cannot remove $tmp."
     mkdir "$tmp" || fail "Cannot create $tmp."
 fi
+export tmp
 trap 'rm --recursive --force -- "$tmp"' EXIT
 next=$(nix build .#default --out-link "$tmp/next" --print-out-paths) \
     || fail 'Cannot build Workbench.'
-"$next/share/workbench/generation" "$action" "$next" "$tmp" || exit 1
+"$next/share/workbench/generation" "$action" "$next" || exit 1

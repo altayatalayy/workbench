@@ -52,8 +52,12 @@ activate_unit() {
     fi
 }
 
+check_clean() {
+    check_system_file "$target" "$root"
+}
+
 clean() {
-    check_system_file "$target" "$root" || exit 1
+    check_clean || exit 1
     [[ -L $root || -L $root.pending ]] || return 0
 
     if [[ -n $activation && -f $target ]]; then

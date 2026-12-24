@@ -276,12 +276,15 @@ an optional `store` command and any `requires` checks. `get` exits 3 only for a 
 ### Lifecycle scripts
 
 Workbench manages packages, dotfiles, `/etc` files and services from their declarations. For
-anything else, a module provides a script with an `install()` function and an optional `clean()`.
+anything else, a module provides a script with an `install()` function. `clean()` and
+`check_clean()` are optional.
 
 - `install()` runs on every apply, after packages, links and user services are ready. Return
   early when nothing is missing, and recover when an earlier run stopped halfway.
 - `clean()` runs once when the module leaves the configuration or you uninstall Workbench.
   It comes from the previous generation. Remove only what `install()` added.
+- `check_clean()` runs before apply or uninstall changes anything. Fail when `clean()` could not
+  finish, and change nothing.
 - Scripts run in dependency order. Set `after = [ "name" ];` to run after another module's
   script. Cleanup runs in reverse.
 - Workbench does not undo changes that a script made before it failed. When a new version of a

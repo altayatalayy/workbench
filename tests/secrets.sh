@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 
 source tests/common.sh || exit 1
-: "${bundle:?}" "${fallback:?}" "${provision:?}" "${clientId:?}" "${setupId:?}"
+: "${bundle:?}" "${fallback:?}" "${provision:?}" "${clientId:?}" "${setupId:?}" \
+    "${netbird:?}" "${client:?}"
 require_tools cat chmod ln mkdir mv rm script sort touch
 
 export HOME="$TMPDIR/home" BWS_ACCESS_TOKEN=ambient-token
 unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN PROBE_TOKEN
-hooks="$bundle/share/workbench/lifecycle"
 ensure_secrets="$bundle/share/workbench/secrets"
 keyring="$HOME/keyring"
 mkdir --parents "$keyring" "$HOME/client projects/home/deep" "$HOME/client projects-old" \
@@ -123,15 +123,15 @@ STUB
     chmod +x "$HOME/sudo" || exit 1
     ln --symbolic "$HOME/sudo" "$HOME/netbird" || exit 1
 
-    WORKBENCH_RECORDS="$HOME" PATH="$HOME:$PATH" "$hooks/netbird" install \
+    WORKBENCH_RECORDS="$HOME" PATH="$HOME:$PATH" "$netbird" install \
         || fail 'NetBird enrollment failed.'
-    LOCKED=1 INVALID=1 WORKBENCH_RECORDS="$HOME" "$hooks/netbird" install \
+    LOCKED=1 INVALID=1 WORKBENCH_RECORDS="$HOME" "$netbird" install \
         || fail 'Repeated NetBird enrollment.'
 
-    "$hooks/client" install || fail 'The custom hook did not receive its secrets.'
-    INVALID=1 expect_failure 'Cannot read secret bws/work' "$hooks/client" install
+    "$client" install || fail 'The custom hook did not receive its secrets.'
+    INVALID=1 expect_failure 'Cannot read secret bws/work' "$client" install
     before=$(<"$HOME/lookups")
-    LOCKED=1 "$hooks/client" clean || fail 'Cleanup changed its environment or needed secrets.'
+    LOCKED=1 "$client" clean || fail 'Cleanup changed its environment or needed secrets.'
     [[ $(<"$HOME/lookups") == "$before" ]] || fail 'Cleanup read secrets.'
 }
 

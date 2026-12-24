@@ -69,6 +69,7 @@ let
       "kept.service" = "default.target";
       "departing.service" = "default.target";
     };
+    systemFiles."workbench-fixture".source = pkgs.writeText "fixture" "fixture";
     hooks.first = hook "first" [ ];
     hooks.second = hook "second" [ "first" ];
     programs.github.profiles.default.secrets.GH_TOKEN.keyring.name = "login";

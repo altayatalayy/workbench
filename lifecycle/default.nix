@@ -25,8 +25,11 @@ let
     '';
 
   runHooks = command "hooks" [ ] ''
-    order=(${lib.escapeShellArgs config.hookOrder})
-    reverse_order=(${lib.escapeShellArgs (lib.reverseList config.hookOrder)})
+    ${lib.toShellVars {
+      order = config.hookOrder;
+      reverse_order = lib.reverseList config.hookOrder;
+      inherit (hooks) scripts;
+    }}
     ${builtins.readFile ./hooks.sh}
     run_hooks "$@"
   '';
@@ -80,7 +83,6 @@ let
       ])
       ''
         ${builtins.readFile ./dotfiles.sh}
-        ${builtins.readFile ./checks.sh}
         ${config.systemScript}
 
         ${lib.toShellVar "hook_names" config.hookOrder}
@@ -91,8 +93,7 @@ in
 {
   commands = lib.genAttrs [ "apply" "check" "healthcheck" "uninstall" ] entry;
   generation = pkgs.linkFarm "workbench-generation" (
-    hooks.files
-    // {
+    {
       "share/workbench/dotfiles" = import ./dotfiles.nix {
         inherit pkgs;
         inherit (config) directories overrides;

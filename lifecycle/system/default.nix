@@ -67,6 +67,7 @@ in
     ];
 
     systemScript = ''
+      ${builtins.readFile ./host.sh}
       ${lib.optionalString (snaps != [ ]) (builtins.readFile ./snap.sh)}
 
       # Report every conflict instead of stopping at the first.

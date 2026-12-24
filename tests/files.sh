@@ -53,6 +53,7 @@ install || exit 1
 [[ $root -ef $source && $(<"$target") == updated ]] || fail 'Retry lost an update.'
 
 echo edited >"$target" || exit 1
+expect_failure 'modified' check_clean
 expect_failure 'modified' clean
 [[ $(<"$target") == edited ]] || fail 'Removed a modified file.'
 cp "$source" "$target" || exit 1

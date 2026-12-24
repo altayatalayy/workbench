@@ -30,6 +30,10 @@ let
       )
     );
   secrets = import ./secrets.nix { inherit framework pkgs; };
+  hooks = import ../lifecycle/hook.nix {
+    inherit (secrets.custom) config;
+    inherit pkgs;
+  };
 
   run =
     name: files: attrs:
@@ -188,5 +192,6 @@ in
     bundle = secrets.custom.outputs.packages.default;
     fallback = secrets.fallback.outputs.packages.default;
     provision = secrets.custom.outputs.apps.secret.program;
+    inherit (hooks.scripts) client netbird;
   };
 }
