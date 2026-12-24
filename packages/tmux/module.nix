@@ -3,6 +3,7 @@
   config,
   pkgs,
   lib,
+  utils,
   ...
 }:
 let
@@ -28,32 +29,6 @@ let
       wrapProgram "$out/bin/tmux" --suffix PATH : ${pkgs.lib.makeBinPath tools}
     '';
   };
-
-  # The first client starts the server through systemd, so the server gets the session
-  # environment instead of the environment of whichever program connected first.
-  socket = pkgs.writeTextDir "lib/systemd/user/tmux.socket" ''
-    [Unit]
-    Description=tmux server socket
-
-    [Socket]
-    # The default socket path while TMUX_TMPDIR is unset.
-    ListenStream=/tmp/tmux-%U/default
-    # tmux rejects a socket directory that other users can access.
-    DirectoryMode=0700
-    SocketMode=0600
-
-    [Install]
-    WantedBy=sockets.target
-  '';
-
-  service = pkgs.writeTextDir "lib/systemd/user/tmux.service" ''
-    [Unit]
-    Description=tmux server
-
-    [Service]
-    # -D keeps the server in the foreground and running without sessions.
-    ExecStart=${tmux}/bin/tmux -D
-  '';
 
   # The profile path keeps key bindings of a running server valid after an upgrade.
   loadPlugin = plugin: ''
@@ -100,11 +75,10 @@ in
     packages = [ tmux ] ++ plugins;
     dotfiles.tmux = dotfiles.package;
 
+    # The first client starts the server through systemd, so the server gets the session
+    # environment instead of the environment of whichever program connected first.
     systemd.user = {
-      packages = [
-        socket
-        service
-      ];
+      packages = [ (utils.userUnits ./systemd { tmux = "${tmux}/bin/tmux"; }) ];
       units = {
         "tmux.socket" = "sockets.target";
         "tmux.service" = null;

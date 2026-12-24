@@ -35,15 +35,12 @@ let
     name: repo:
     let
       key = pkgs.fetchurl repo.key;
-      template = builtins.readFile repo.source;
       render =
         release:
-        pkgs.replaceVars repo.source (
-          lib.filterAttrs (key: _: lib.hasInfix "@${key}@" template) {
-            inherit architecture;
-            inherit (release) codename;
-          }
-        );
+        utils.template repo.source {
+          inherit architecture;
+          inherit (release) codename;
+        };
 
       # An Ubuntu upgrade leaves the source of the previous release behind.
       sources = map (name: render platforms.releases.${name}) platforms.ubuntu;

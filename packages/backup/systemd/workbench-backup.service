@@ -1,0 +1,12 @@
+[Unit]
+Description=Back up application data
+StartLimitIntervalSec=1h
+StartLimitBurst=3
+OnFailure=workbench-backup-failed.service
+
+[Service]
+Type=oneshot
+ExecStart=@backup@ backup
+# A run that catches up at login can find the keyring still locked.
+Restart=on-failure
+RestartSec=5min

@@ -1,0 +1,8 @@
+[Unit]
+Description=Back up application data every day
+
+[Timer]
+# At noon a laptop is usually on, with its keyring unlocked.
+OnCalendar=12:00
+# Catch up after the computer was off.
+Persistent=true

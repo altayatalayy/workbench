@@ -68,51 +68,6 @@ let
   };
   command = lib.getExe config.wrappers.backup.program;
 
-  units = pkgs.linkFarm "workbench-backup-units" (
-    lib.mapAttrs'
-      (name: text: {
-        name = "lib/systemd/user/${name}";
-        value = pkgs.writeText name text;
-      })
-      {
-        "workbench-backup.timer" = ''
-          [Unit]
-          Description=Back up application data every day
-
-          [Timer]
-          # At noon a laptop is usually on, with its keyring unlocked.
-          OnCalendar=12:00
-          # Catch up after the computer was off.
-          Persistent=true
-        '';
-        "workbench-backup.service" = ''
-          [Unit]
-          Description=Back up application data
-          StartLimitIntervalSec=1h
-          StartLimitBurst=3
-          OnFailure=workbench-backup-failed.service
-
-          [Service]
-          Type=oneshot
-          ExecStart=${command} backup
-          # A run that catches up at login can find the keyring still locked.
-          Restart=on-failure
-          RestartSec=5min
-        '';
-        "workbench-backup-failed.service" = ''
-          [Unit]
-          Description=Report a failed backup
-
-          [Service]
-          Type=oneshot
-          # systemd also starts this unit before each retry.
-          ExecCondition=/bin/systemctl --user --quiet is-failed workbench-backup.service
-          ExecStart=${lib.getExe' pkgs.libnotify "notify-send"} --urgency=critical "Backup failed" \
-              "Run nix run .#backup in your configuration to see the error."
-        '';
-      }
-  );
-
   # The commands give "all" and "before-restore" their own meaning.
   reserved = [
     "all"
@@ -173,7 +128,12 @@ in
     );
 
     systemd.user = {
-      packages = [ units ];
+      packages = [
+        (utils.userUnits ./systemd {
+          backup = command;
+          notify = lib.getExe' pkgs.libnotify "notify-send";
+        })
+      ];
       units = {
         "workbench-backup.timer" = "timers.target";
         "workbench-backup.service" = null;

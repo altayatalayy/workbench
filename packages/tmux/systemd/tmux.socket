@@ -1,0 +1,12 @@
+[Unit]
+Description=tmux server socket
+
+[Socket]
+# The default socket path while TMUX_TMPDIR is unset.
+ListenStream=/tmp/tmux-%U/default
+# tmux rejects a socket directory that other users can access.
+DirectoryMode=0700
+SocketMode=0600
+
+[Install]
+WantedBy=sockets.target

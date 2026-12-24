@@ -1,0 +1,9 @@
+[Unit]
+Description=Report a failed backup
+
+[Service]
+Type=oneshot
+# systemd also starts this unit before each retry.
+ExecCondition=/bin/systemctl --user --quiet is-failed workbench-backup.service
+ExecStart=@notify@ --urgency=critical "Backup failed" \
+    "Run nix run .#backup in your configuration to see the error."

@@ -84,6 +84,10 @@ Add packages that contain `lib/systemd/user/` to `systemd.user.packages`. Map ea
 `systemd.user.units` to its target, or to `null` if something else starts it.
 [Recall](../packages/recall/module.nix) shows both forms.
 
+To write units yourself, put them in a `systemd/` directory next to the module.
+`utils.userUnits ./systemd { tool = lib.getExe pkgs.hello; }` packages them and replaces `@tool@` in
+each file. The [backup module](../packages/backup/module.nix) is a complete example.
+
 Apply starts units that have a target and stops units that leave the configuration. It never
 restarts a running unit, because that could end your terminal. A changed unit switches after a
 reboot. For anything but a socket, apply also prints the command that restarts it now.

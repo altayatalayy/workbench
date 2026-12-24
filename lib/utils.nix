@@ -3,10 +3,16 @@
 let
   inherit (lib) mkOption types;
   bashCode = types.coercedTo types.path builtins.readFile types.lines;
+  # Replace each @name@ in a file. The build fails when a placeholder has no value.
+  template =
+    file: values:
+    pkgs.replaceVars file (
+      lib.filterAttrs (name: _: lib.hasInfix "@${name}@" (builtins.readFile file)) values
+    );
   validPart = part: part != "." && part != ".." && builtins.match "[a-zA-Z0-9_. +@-]+" part != null;
 in
 {
-  inherit bashCode;
+  inherit bashCode template;
   identifier = types.strMatching "[a-zA-Z][a-zA-Z0-9_-]*";
   variable = types.strMatching "[a-zA-Z_][a-zA-Z0-9_]*";
   unit = types.strMatching "[a-zA-Z0-9_@-]+[.](service|timer|socket|target|path)";
@@ -56,6 +62,17 @@ in
 
   # Bash code that calls a function, or nothing without arguments.
   call = name: args: lib.optionalString (args != [ ]) "${name} ${lib.escapeShellArgs args}";
+
+  # Package a directory of systemd user units. Each unit can use any of the values as @name@.
+  userUnits =
+    directory: values:
+    let
+      unit = name: _: {
+        name = "lib/systemd/user/${name}";
+        value = template (directory + "/${name}") values;
+      };
+    in
+    pkgs.linkFarm "user-units" (lib.mapAttrs' unit (builtins.readDir directory));
 
   # Build a program with the shared functions. A strict one stops at the first failing command.
   program =
