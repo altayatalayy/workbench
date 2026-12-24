@@ -65,7 +65,7 @@ let
       esac
     '';
   };
-  command = lib.getExe (secretOptions.wrapper "backup");
+  command = lib.getExe config.wrappers.backup.program;
 
   units = pkgs.linkFarm "workbench-backup-units" (
     lib.mapAttrs'

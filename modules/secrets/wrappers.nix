@@ -1,11 +1,15 @@
 {
-  lib,
   config,
-  command,
-  load,
+  lib,
+  secretOptions,
+  utils,
+  ...
 }:
 let
-  # Wrappers
+  inherit (lib) mkOption types;
+  inherit (config) wrappers;
+  names = builtins.attrNames wrappers;
+  profilesOf = name: config.programs.${name}.profiles;
 
   overrideVariable =
     name: "WORKBENCH_${lib.toUpper (builtins.replaceStrings [ "-" ] [ "_" ] name)}_PROFILE";
@@ -34,10 +38,10 @@ let
 
   wrapper =
     name:
-    { package, passthrough }:
+    { package, passthrough, ... }:
     let
-      selectable = config.programs.${name}.profiles;
-      names = builtins.attrNames selectable;
+      selectable = profilesOf name;
+      profiles = builtins.attrNames selectable;
       override = overrideVariable name;
       directories = lib.sort (a: b: depth a.path > depth b.path) (claims selectable);
       fallback = if selectable ? default then "profile=default" else ''exec "$program" "$@"'';
@@ -46,9 +50,9 @@ let
       excluded = lib.optionalString (
         passthrough.except != [ ]
       ) "! { ${matches passthrough.except}; } && ";
-      choices = "${override}. Use: ${lib.concatStringsSep ", " names}.";
+      choices = "${override}. Use: ${lib.concatStringsSep ", " profiles}.";
     in
-    command {
+    secretOptions.command {
       name = package.meta.mainProgram or name;
       text = ''
         program=${lib.getExe package}
@@ -59,7 +63,7 @@ let
         ''}
         profile=''${${override}:-}
         case $profile in
-            "" | ${lib.concatMapStringsSep " | " lib.escapeShellArg names}) ;;
+            "" | ${lib.concatMapStringsSep " | " lib.escapeShellArg profiles}) ;;
             *) fail "Unknown profile $profile in "${lib.escapeShellArg choices} ;;
         esac
 
@@ -87,7 +91,7 @@ let
         case $profile in
             ${lib.concatMapAttrsStringSep "" (profile: settings: ''
               ${lib.escapeShellArg profile})
-                  ${load { inherit (settings) secrets environment; }}
+                  ${secretOptions.load { inherit (settings) secrets environment; }}
                   ;;
             '') selectable}
         esac
@@ -95,7 +99,70 @@ let
       '';
     };
 
+  duplicates = groups: lib.filterAttrs (_: entries: builtins.length entries > 1) groups;
+
+  directoryErrors = lib.concatMap (
+    name:
+    lib.mapAttrsToList (
+      path: entries:
+      "programs.${name}.profiles ${
+        lib.concatMapStringsSep " and " (entry: entry.profile) entries
+      } both claim ${path}."
+    ) (duplicates (lib.groupBy (claim: claim.path) (claims (profilesOf name))))
+  ) names;
+
+  overrideErrors = lib.mapAttrsToList (
+    variable: names: "Wrappers ${toString names} share ${variable}."
+  ) (duplicates (lib.groupBy overrideVariable names));
+
+  active = lib.filterAttrs (name: _: profilesOf name != { }) wrappers;
 in
 {
-  inherit claims overrideVariable wrapper;
+  options.wrappers = mkOption {
+    type = types.attrsOf (
+      types.submodule (
+        { name, config, ... }:
+        {
+          options = {
+            program = mkOption {
+              type = types.package;
+              internal = true;
+              readOnly = true;
+              description = "Program that selects a profile and runs the original.";
+            };
+            package = mkOption {
+              type = types.package;
+              description = "Original program.";
+            };
+            passthrough = {
+              variables = mkOption {
+                type = types.listOf utils.variable;
+                default = [ ];
+                description = "Credentials that run the original program when set.";
+              };
+              arguments = mkOption {
+                type = types.listOf (types.nonEmptyListOf types.str);
+                default = [ ];
+                description = "Leading arguments that run the original program.";
+              };
+              except = mkOption {
+                type = types.listOf (types.nonEmptyListOf types.str);
+                default = [ ];
+                description = "Leading arguments that select a profile despite arguments.";
+              };
+            };
+          };
+          config.program = wrapper name config;
+        }
+      )
+    );
+    default = { };
+    description = "Profile selection for programs.<name>.profiles.";
+  };
+
+  config = {
+    errors = directoryErrors ++ overrideErrors;
+    packages = lib.mapAttrsToList (_: settings: lib.hiPrio settings.program) active;
+    directories = lib.concatMap (name: map (claim: claim.path) (claims (profilesOf name))) names;
+  };
 }

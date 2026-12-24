@@ -6,8 +6,7 @@
 }:
 let
   inherit (lib) mkOption types;
-  inherit (utils) homePath identifier;
-  variable = types.strMatching "[a-zA-Z_][a-zA-Z0-9_]*";
+  inherit (utils) homePath identifier variable;
 
   # Providers
 
@@ -197,27 +196,11 @@ let
       }
     '';
 
-  inherit
-    (import ./wrappers.nix {
-      inherit
-        lib
-        config
-        command
-        load
-        ;
-    })
-    claims
-    overrideVariable
-    wrapper
-    ;
-
-  active = lib.filterAttrs (name: _: config.programs.${name}.profiles != { }) config.wrappers;
-
   # Provisioning
 
   provision = import ./provision.nix { inherit lib resolve; };
   consumers = lib.concatMap (name: builtins.attrValues config.programs.${name}.profiles) (
-    builtins.attrNames active
+    builtins.attrNames config.wrappers
   );
   automatic = (provision consumers).script;
   all = provision (consumers ++ builtins.attrValues config.hooks);
@@ -261,25 +244,10 @@ let
       lib.intersectLists credentials (builtins.attrNames profile.environment)
     );
 
-  duplicates = groups: lib.filterAttrs (_: entries: builtins.length entries > 1) groups;
-
-  directoryErrors = lib.concatLists (
-    lib.mapAttrsToList (
-      owner: selectable:
-      lib.mapAttrsToList (
-        path: entries:
-        "programs.${owner}.profiles ${
-          lib.concatMapStringsSep " and " (entry: entry.profile) entries
-        } both claim ${path}."
-      ) (duplicates (lib.groupBy (claim: claim.path) (claims selectable)))
-    ) owners
-  );
-
-  overrideErrors = lib.mapAttrsToList (
-    variable: names: "Wrappers ${toString names} share ${variable}."
-  ) (duplicates (lib.groupBy overrideVariable (builtins.attrNames config.wrappers)));
 in
 {
+  imports = [ ./wrappers.nix ];
+
   options = {
     secretProviders = mkOption {
       type = types.attrsOf (
@@ -298,38 +266,6 @@ in
       );
       default = { };
       description = "Stores that secrets can name, such as keyring and bws.";
-    };
-
-    wrappers = mkOption {
-      type = types.attrsOf (
-        types.submodule {
-          options = {
-            package = mkOption {
-              type = types.package;
-              description = "Original program.";
-            };
-            passthrough = {
-              variables = mkOption {
-                type = types.listOf variable;
-                default = [ ];
-                description = "Credentials that run the original program when set.";
-              };
-              arguments = mkOption {
-                type = types.listOf (types.nonEmptyListOf types.str);
-                default = [ ];
-                description = "Leading arguments that run the original program.";
-              };
-              except = mkOption {
-                type = types.listOf (types.nonEmptyListOf types.str);
-                default = [ ];
-                description = "Leading arguments that select a profile despite arguments.";
-              };
-            };
-          };
-        }
-      );
-      default = { };
-      description = "Profile selection for programs.<name>.profiles.";
     };
 
     storedSecrets = mkOption {
@@ -363,20 +299,9 @@ in
         command
         forHook
         ;
-      wrapper = name: wrapper name config.wrappers.${name};
     };
 
-    errors = lib.flatten [
-      nameErrors
-      (lib.concatMap profileErrors allProfiles)
-      directoryErrors
-      overrideErrors
-    ];
-
-    packages = lib.mapAttrsToList (name: settings: lib.hiPrio (wrapper name settings)) active;
-    directories = lib.concatMap (
-      name: map (claim: claim.path) (claims config.programs.${name}.profiles)
-    ) (builtins.attrNames active);
+    errors = nameErrors ++ lib.concatMap profileErrors allProfiles;
 
     storedSecrets = map (secret: { inherit (secret) name store; }) all.storable;
 

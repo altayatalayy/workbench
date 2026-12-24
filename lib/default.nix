@@ -76,9 +76,8 @@ in
       vm =
         system:
         import ../vm {
-          inherit settings;
+          inherit platforms settings;
           evaluate = evaluate system;
-          inherit platforms;
           pkgs = inputs.nixpkgs.legacyPackages.${system};
         };
     in

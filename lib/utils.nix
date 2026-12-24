@@ -6,6 +6,7 @@ let
 in
 {
   identifier = types.strMatching "[a-zA-Z][a-zA-Z0-9_-]*";
+  variable = types.strMatching "[a-zA-Z_][a-zA-Z0-9_]*";
   unit = types.strMatching "[a-zA-Z0-9_@-]+[.](service|timer|socket|target|path)";
   homePath = types.addCheck types.str (path: lib.all validPart (lib.splitString "/" path)) // {
     description = "home-relative path";
