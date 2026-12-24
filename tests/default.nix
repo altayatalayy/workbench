@@ -1,6 +1,5 @@
 {
   pkgs,
-  styleTools,
   inputs,
 }:
 let
@@ -158,7 +157,6 @@ in
         test ! -e "$bundle/bin/git"
       '';
 
-  style = run "style" ../. { nativeBuildInputs = styleTools; };
   dotfiles = run "dotfiles" ../lifecycle (
     {
       nativeBuildInputs = [ pkgs.stow ];

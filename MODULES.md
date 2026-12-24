@@ -457,8 +457,8 @@ trusted configurations. Keep secrets out of the store, overrides and serial logs
 
 ## Testing Workbench
 
-Run `nix flake check` for local checks. In the Workbench checkout, `test` runs framework
-integration tests instead of a single configuration.
+Run `nix fmt` to format and lint the sources, and `nix flake check` for all local checks. In the
+Workbench checkout, `test` runs framework integration tests instead of a single configuration.
 
 | Command | Coverage |
 | --- | --- |

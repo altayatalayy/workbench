@@ -13,22 +13,9 @@
   outputs =
     { nixpkgs, ... }@inputs:
     let
-      styleTools =
-        pkgs: with pkgs; [
-          deadnix
-          markdownlint-cli2
-          nixfmt
-          pre-commit
-          shellcheck
-          shfmt
-          stylua
-          taplo
-          yamllint
-          zsh
-        ];
-
       framework = import ./lib { inherit inputs; };
       forPkgs = f: framework.eachSystem (system: f nixpkgs.legacyPackages.${system});
+      style = pkgs: (pkgs.treefmt.evalConfig ./treefmt.nix).config;
       workstation = framework.lib.mkWorkbench {
         modules = builtins.attrValues framework.profiles;
       };
@@ -90,22 +77,25 @@
       checks = forPkgs (
         pkgs:
         workstation.checks.${pkgs.stdenv.hostPlatform.system}
-        // import ./tests {
-          inherit pkgs inputs;
-          styleTools = styleTools pkgs;
+        // import ./tests { inherit pkgs inputs; }
+        // {
+          style = (style pkgs).result.check ./.;
         }
       );
+
+      formatter = forPkgs (pkgs: (style pkgs).result);
 
       devShells = forPkgs (pkgs: {
         default = pkgs.mkShellNoCC {
           packages =
             with pkgs;
-            styleTools pkgs
+            (style pkgs).runtimeInputs
             ++ import ./vm/tools.nix pkgs
             ++ [
               bash-language-server
               lua-language-server
               nixd
+              pre-commit
               stow
               yaml-language-server
             ];
