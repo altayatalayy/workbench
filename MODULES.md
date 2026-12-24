@@ -66,6 +66,7 @@ fd and previews files with bat. Use `ll` and `la` for detailed eza listings.
 
 Git uses delta for interactive diffs, remembers conflict resolutions and enables
 autosquash and autostash for rebases. Use `git --no-pager diff` for plain output.
+A new branch only tracks a remote branch of the same name. The first `git push` creates it.
 
 ## Language tools
 
