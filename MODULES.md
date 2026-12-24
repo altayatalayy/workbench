@@ -344,8 +344,58 @@ systemFiles."NetworkManager/dispatcher.d/90-example" = {
 - Removal reverses `after` ordering. Use `onRemove` for repeatable cleanup after stopping
   a unit and before removing its file. It runs as the desktop user and may invoke sudo.
 
-### Testing
+## Testing your configuration
 
-Run `nix flake check` and `bash tests/container.sh` from the Workbench checkout.
-The offline suite tests each supported Ubuntu release and simulates privileged operations.
-The optional `bash tests/container.sh online` downloads vendor tools, including Claude Code.
+Run these from the root of your configuration flake on x86-64 Linux with KVM access.
+The first run may download Nix dependencies and the pinned cloud image for your platform.
+
+- `nix run .#test` runs preflight with external guest networking blocked.
+- `nix run .#test -- --full` applies twice, reboots, checks again, runs your optional
+  assertions and uninstalls. This can download several gigabytes.
+- `nix run .#vm` opens a guest shell with `check`, `apply` and `uninstall` commands.
+  Exit to discard the VM. Press Ctrl-A, then X to stop a guest that hangs.
+
+Each run uses a fresh Ubuntu user, the built configuration and a copy of `overrides/`.
+The VM can read the host Nix store. Only run trusted configurations. Keep secrets out
+of the store, overrides and serial logs. Host keyrings and graphical sessions are unavailable.
+
+Pass optional test settings alongside `modules` in `mkWorkbench`. These apply only to VMs.
+For example, disable a tool that needs desktop credentials and run a Bash script after reboot.
+
+```nix
+testing = {
+  modules = [
+    ({ lib, ... }: { programs.github.enable = lib.mkForce false; })
+  ];
+  script = ./tests.sh;
+};
+```
+
+## Testing Workbench
+
+Run `nix flake check` for local checks. In the Workbench checkout, `test` runs framework
+integration tests instead of the configuration checks described above.
+
+| Command | Coverage |
+| --- | --- |
+| `nix run .#test` | Standard suite on Ubuntu 20.04, 22.04, 24.04 and 26.04 |
+| `nix run .#test -- 24.04` | Standard suite on one release |
+| `nix run .#test -- --full` | Full suite on Ubuntu 26.04 |
+| `nix run .#test -- --full 22.04` | Full suite on one release |
+| `nix run .#test -- --full --all` | Full suite on all releases |
+
+Both suites test bootstrap, preflight, credential ordering, activation, retries, reboot,
+profile changes and uninstall. They use real sudo and systemd, a test credential provider
+and a fresh disk for each release. The standard suite uses GitHub CLI, Git, tmux, Zsh
+and Ubuntu's unattended upgrades with external guest networking blocked.
+
+The full suite adds all profiles, including Docker, NetBird, Chromium, AI tools and Neovim
+plugins. It checks that Recall saves a tmux session and matches the release's GNOME version.
+Recall's repository tests its desktop behavior. Allow several gigabytes of downloads per release.
+
+The runner requires x86-64 Linux, read and write access to `/dev/kvm` and Nix under
+`/nix/store`. It shares the host store read-only with a guest-local writable layer.
+The first run needs internet access for missing Nix dependencies and pinned Ubuntu images.
+Releases run at the same time, each with 4 GB of memory.
+Images and serial logs live under `$XDG_CACHE_HOME/workbench-vm`
+(default `~/.cache/workbench-vm`).

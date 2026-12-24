@@ -37,6 +37,25 @@
     // {
       inherit (framework) lib modules profiles;
 
+      apps = forPkgs (
+        pkgs:
+        let
+          runner = pkgs.writeShellApplication {
+            name = "workbench-tests";
+            runtimeInputs = import ./vm/tools.nix pkgs;
+            text = ''exec bash tests/vm.sh "$@"'';
+          };
+        in
+        workstation.apps.${pkgs.stdenv.hostPlatform.system}
+        // {
+          test = {
+            type = "app";
+            program = pkgs.lib.getExe runner;
+            meta.description = "Run Workbench lifecycle tests in disposable Ubuntu VMs";
+          };
+        }
+      );
+
       templates = {
         desktop = {
           path = ./templates/desktop;
@@ -74,6 +93,7 @@
           packages =
             with pkgs;
             styleTools pkgs
+            ++ import ./vm/tools.nix pkgs
             ++ [
               bash-language-server
               lua-language-server

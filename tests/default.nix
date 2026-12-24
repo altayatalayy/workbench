@@ -14,6 +14,21 @@ let
   framework = base // {
     evaluate = base.evaluate pkgs.stdenv.hostPlatform.system;
   };
+  ubuntu =
+    full:
+    pkgs.linkFarm "workbench-ubuntu-tests" (
+      lib.genAttrs framework.platforms.ubuntu (
+        platform:
+        import ./ubuntu.nix {
+          inherit
+            framework
+            pkgs
+            platform
+            full
+            ;
+        }
+      )
+    );
   secrets = import ./secrets.nix { inherit framework pkgs; };
 
   run =
@@ -76,11 +91,8 @@ let
   };
 in
 {
-  ubuntu = pkgs.linkFarm "workbench-ubuntu-tests" (
-    lib.genAttrs framework.platforms.ubuntu (
-      platform: import ./ubuntu.nix { inherit framework pkgs platform; }
-    )
-  );
+  ubuntu = ubuntu false;
+  ubuntu-full = ubuntu true;
   modules = import ./modules.nix { inherit pkgs framework secrets; };
 
   passwordless-sudo = run "passwordless-sudo" ../packages/passwordless-sudo {

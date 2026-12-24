@@ -1,0 +1,12 @@
+#cloud-config
+bootcmd:
+  - mkdir -p /vm
+  - mount -t 9p -o trans=virtio,version=9p2000.L,ro vm /vm
+  # Older Ubuntu images can wait for the Snap store before cloud-config runs.
+  - |
+    . /vm/env
+    if [ "$network" = offline ]; then
+      systemctl mask --runtime snapd.service snapd.socket snapd.seeded.service
+    fi
+  - systemd-run --no-block --property=After=cloud-config.service
+    --property=StandardOutput=journal+console /bin/bash /vm/seed.sh

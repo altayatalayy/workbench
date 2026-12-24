@@ -37,6 +37,9 @@ Sign out and back in to apply group and desktop changes.
 
 Keep your configuration directory in place and run commands from it.
 
+- `nix run .#test` checks your configuration in a clean Ubuntu VM.
+  In the Workbench checkout it runs the [lifecycle suite](MODULES.md#testing-workbench).
+  See [VM tests](MODULES.md#testing-your-configuration) for full installation and interactive use.
 - `nix run .#check` builds the configuration and checks host prerequisites and dotfile
   conflicts without activating it. It does not test credentials or run install hooks.
 - `nix run .#apply` makes the machine match your configuration. If it stops with an error,
