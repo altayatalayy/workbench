@@ -30,6 +30,14 @@ let
         '') (files ++ [ "plugins.zsh" ])
       );
   };
+
+  # The compiled module only loads in the Zsh from Nix. In Ubuntu's Zsh, fzf-tab would ask to
+  # rebuild it. Without the module, fzf-tab uses plain Zsh code everywhere.
+  fzf-tab = pkgs.runCommand "workbench-fzf-tab" { } ''
+    cp --recursive ${pkgs.zsh-fzf-tab} "$out"
+    chmod --recursive u+w "$out"
+    rm --recursive "$out/share/fzf-tab/modules"
+  '';
 in
 {
   options.programs.zsh = dotfiles.options;
@@ -39,15 +47,17 @@ in
 
     backups.zsh.paths = [ ".local/share/zsh" ];
 
-    packages = with pkgs; [
+    packages = [
+      fzf-tab
+    ]
+    ++ (with pkgs; [
       zsh
       zsh-autosuggestions
       zsh-completions
-      zsh-fzf-tab
       zsh-syntax-highlighting
       zsh-vi-mode
       fzf
-    ];
+    ]);
     dotfiles.zsh = dotfiles.package;
   };
 }
