@@ -48,8 +48,9 @@ Keep your configuration directory in place and run commands from it.
   [disposable Ubuntu VM](docs/configuration.md#test-in-a-virtual-machine).
 - `nix run .#backup` and `nix run .#restore` save and restore application data. Workbench also backs
   up every day to `~/workbench-backups`. See [backups](docs/backups.md).
-- `nix flake update --refresh` fetches new versions. Apply them with `nix run .#apply`.
-  Apply drops versions older than 30 days. To free their disk space, run `nix store gc`.
+- `nix flake update --refresh` fetches new versions. Apply them with `nix run .#apply`. See
+  [updates](docs/updates.md). Apply drops versions older than 30 days. To free their disk space, run
+  `nix store gc`.
 - `nix run .#uninstall` removes the profile, links and managed system files.
   Nix, system packages, coding agents, Neovim plugins and personal files remain.
 
@@ -60,6 +61,7 @@ For example, `overrides/.config/nvim/init.lua` replaces the default Neovim entry
 
 - [Configure Workbench](docs/configuration.md): programs, dotfiles, repositories and host settings
 - [Authentication](docs/authentication.md): tokens and accounts for GitHub, Bitwarden and NetBird
+- [Updates](docs/updates.md): get new versions, review them and undo an update
 - [Backups](docs/backups.md): save, copy and restore application data
 - [Write modules](docs/modules.md): your own packages, services, hooks and healthchecks
 - [Develop Workbench](docs/development.md): source layout and tests
