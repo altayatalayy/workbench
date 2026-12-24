@@ -48,6 +48,7 @@ Keep your configuration directory in place and run commands from it.
 - `nix run .#backup` and `nix run .#restore` save and restore application data. Workbench also backs
   up every day to `~/workbench-backups`. See [backups](MODULES.md#backups).
 - `nix flake update --refresh` fetches new versions. Apply them with `nix run .#apply`.
+  Apply drops versions older than 30 days. To free their disk space, run `nix store gc`.
 - `nix run .#uninstall` removes the profile, links and managed system files.
   Nix, system packages, coding agents, Neovim plugins and personal files remain.
 

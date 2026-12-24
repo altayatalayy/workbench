@@ -66,6 +66,10 @@ apply() {
     "$profile/share/workbench/healthcheck" 9<&- \
         || fail 'Workbench is installed, but not everything works.' \
             'Fix the errors above and run nix run .#healthcheck.'
+
+    # The garbage collector keeps the packages of every generation in the history.
+    nix profile wipe-history --profile "$profile" --older-than 30d \
+        || fail 'Cannot remove old generations.'
 }
 
 case ${1:-} in
