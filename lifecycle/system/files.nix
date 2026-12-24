@@ -90,13 +90,17 @@ in
     type = types.attrsOf (
       types.submodule {
         options = {
-          source = mkOption { type = types.either types.path types.package; };
+          source = mkOption {
+            type = types.either types.path types.package;
+            description = "File to install.";
+          };
           mode = mkOption {
             type = types.enum [
               "0644"
               "0755"
             ];
             default = "0644";
+            description = "File permissions.";
           };
           activation = mkOption {
             type = types.nullOr (
@@ -107,10 +111,12 @@ in
               ]
             );
             default = null;
+            description = "How to activate a systemd unit. Required for units only.";
           };
           after = mkOption {
             type = types.listOf target;
             default = [ ];
+            description = "Managed files to install before this one.";
           };
           creates = mkOption {
             type = types.listOf (types.strMatching "(/[a-zA-Z0-9_.@-]+)+");
@@ -120,6 +126,7 @@ in
           onRemove = mkOption {
             type = types.lines;
             default = "";
+            description = "Repeatable clean-up that runs before the file is removed.";
           };
         };
       }

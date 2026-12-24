@@ -41,7 +41,10 @@ let
       requires = mkOption {
         type = types.listOf (
           types.submodule {
-            options.secret = mkOption { type = reference; };
+            options.secret = mkOption {
+              type = reference;
+              description = "Required secret.";
+            };
             options.check = mkOption {
               type = argv;
               description = "Validates a candidate for the required secret on standard input.";
@@ -87,6 +90,7 @@ let
     types.attrTag {
       ${owner} = mkOption {
         type = types.enum (builtins.attrNames config.programs.${owner}.profiles);
+        description = "Name of a ${owner} profile.";
       };
     };
 
@@ -114,6 +118,7 @@ let
         )
       );
       default = { };
+      description = "Profiles that a wrapper selects by directory or variable.";
     };
 
   defaultProfile = mkOption {
@@ -121,9 +126,11 @@ let
       options.default = mkOption {
         type = types.submodule { options = fields; };
         default = { };
+        description = "The only profile.";
       };
     };
     default = { };
+    description = "Values and secrets of a program that needs a single profile.";
   };
 
   # Read every secret before exporting any, so providers never see another credential.
@@ -284,7 +291,10 @@ in
       type = types.attrsOf (
         types.submodule {
           options = {
-            package = mkOption { type = types.package; };
+            package = mkOption {
+              type = types.package;
+              description = "Original program.";
+            };
             passthrough = {
               variables = mkOption {
                 type = types.listOf variable;
@@ -313,28 +323,48 @@ in
       hooks = mkOption {
         type = types.attrsOf (
           types.submodule {
-            options.environment = mkOption { type = types.lines; };
-            options.secrets = mkOption { type = types.lines; };
+            options.environment = mkOption {
+              type = types.lines;
+              description = "Exports the plain values.";
+            };
+            options.secrets = mkOption {
+              type = types.lines;
+              description = "Asks for missing secrets and exports all of them.";
+            };
           }
         );
         internal = true;
         readOnly = true;
+        description = "Bash code for each hook.";
       };
       automatic = mkOption {
         type = types.lines;
         internal = true;
         readOnly = true;
+        description = "Bash functions for the secrets that apply asks for.";
       };
       provision = mkOption {
         type = types.lines;
         internal = true;
         readOnly = true;
+        description = "Bash functions for every secret, including those of hooks.";
       };
       stores = mkOption {
-        type = types.listOf types.attrs;
+        type = types.listOf (
+          types.submodule {
+            options.name = mkOption {
+              type = types.str;
+              description = "Provider and identity of the secret.";
+            };
+            options.store = mkOption {
+              type = argv;
+              description = "Replaces the value with standard input.";
+            };
+          }
+        );
         internal = true;
         readOnly = true;
-        description = "Names and store commands of the secrets that this configuration needs.";
+        description = "Secrets of this configuration that a command can store.";
       };
     };
   };

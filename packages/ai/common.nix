@@ -23,10 +23,12 @@ in
     disabledConfig = lib.mkOption {
       type = lib.types.listOf (lib.types.enum [ "AGENTS.md" ]);
       default = [ ];
+      description = "Default instructions to leave out.";
     };
     extraConfig = lib.mkOption {
       type = lib.types.listOf lib.types.path;
       default = [ ];
+      description = "Instruction files to append in order.";
     };
   };
 

@@ -22,7 +22,10 @@ in
     packages = lib.optional config.programs.keyring.enable pkgs.libsecret;
     secretProviders.keyring = {
       type = lib.types.submodule {
-        options.name = lib.mkOption { type = lib.types.strMatching "[a-zA-Z][a-zA-Z0-9_.-]*"; };
+        options.name = lib.mkOption {
+          type = lib.types.strMatching "[a-zA-Z][a-zA-Z0-9_.-]*";
+          description = "Name of the keyring entry.";
+        };
       };
       resolve =
         { name, ... }:

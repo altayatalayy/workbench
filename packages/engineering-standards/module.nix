@@ -13,6 +13,7 @@ in
   options.programs.engineering-standards.instructions = lib.mkOption {
     type = lib.types.str;
     internal = true;
+    description = "Shared agent instructions with absolute links to the guides.";
     readOnly = true;
     default = builtins.replaceStrings [ "](./" ] [ "](${source}/" ] (
       builtins.readFile "${source}/AGENTS.md"

@@ -149,6 +149,7 @@ in
               runtimeInputs = mkOption {
                 type = types.listOf types.package;
                 default = [ ];
+                description = "Packages whose commands the scripts call.";
               };
             };
           }

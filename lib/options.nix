@@ -18,10 +18,14 @@ let
   sorted = lib.toposort (a: b: builtins.elem a config.hooks.${b}.after) names;
 
   scripted = {
-    script = mkOption { type = types.coercedTo types.path builtins.readFile types.lines; };
+    script = mkOption {
+      type = types.coercedTo types.path builtins.readFile types.lines;
+      description = "Bash code or the path of a script.";
+    };
     runtimeInputs = mkOption {
       type = types.listOf types.package;
       default = [ ];
+      description = "Packages whose commands the script calls.";
     };
   };
 
@@ -50,6 +54,7 @@ in
     packages = mkOption {
       type = types.listOf types.package;
       default = [ ];
+      description = "Nix packages to install in the Workbench profile.";
     };
 
     overrides = mkOption {
@@ -80,12 +85,14 @@ in
       type = types.listOf types.str;
       default = [ ];
       internal = true;
+      description = "Problems that stop the build.";
     };
 
     hookOrder = mkOption {
       type = types.listOf identifier;
       internal = true;
       readOnly = true;
+      description = "Hook names, sorted by their dependencies.";
     };
 
     hooks = mkOption {
@@ -109,16 +116,19 @@ in
     platform = mkOption {
       type = types.enum (builtins.attrNames platforms.releases);
       default = platforms.default;
+      description = "Distribution and release of this machine.";
     };
 
     supportedPlatforms = mkOption {
       type = types.attrsOf (types.listOf types.str);
       default = { };
+      description = "Platforms that a module supports. Others reject the configuration.";
     };
 
     supportedSystems = mkOption {
       type = types.attrsOf (types.listOf types.str);
       default = { };
+      description = "Nix systems that a module supports, such as x86_64-linux.";
     };
   };
 

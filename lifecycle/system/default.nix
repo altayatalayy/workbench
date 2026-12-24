@@ -43,6 +43,7 @@ in
     systemScript = mkOption {
       type = types.lines;
       internal = true;
+      description = "Functions that check and install the system resources.";
     };
   };
 

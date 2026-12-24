@@ -55,9 +55,13 @@ in
       secretProviders.bws = {
         type = types.submodule {
           options = {
-            profile = mkOption { type = secretOptions.profileRef "bws"; };
+            profile = mkOption {
+              type = secretOptions.profileRef "bws";
+              description = "BWS profile whose token reads the secret.";
+            };
             id = mkOption {
               type = types.strMatching "[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}";
+              description = "UUID of the secret.";
             };
           };
         };

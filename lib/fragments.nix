@@ -32,10 +32,12 @@ in
         disabledConfig = mkOption {
           type = types.listOf (types.enum names);
           default = [ ];
+          description = "Default files to leave out.";
         };
         extraConfig = mkOption {
           type = types.listOf (types.addCheck filename extra);
           default = [ ];
+          description = "Files to load after the defaults, from overrides/.config/${name}.";
         };
       };
 
