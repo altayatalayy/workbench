@@ -9,8 +9,6 @@ commit_file() {
 }
 
 install() {
-    check_system_file "$target" "$root" || exit 1
-
     # An interrupted update may have installed an intermediate generation.
     if [[ -L $root.pending && ! $root.pending -ef $source ]]; then
         if cmp --silent "$target" "$root.pending"; then

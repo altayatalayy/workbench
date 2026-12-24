@@ -101,11 +101,6 @@ in
       type = types.attrsOf (types.listOf types.str);
       default = { };
     };
-
-    preflight = mkOption {
-      type = types.coercedTo types.str lib.singleton (types.listOf types.str);
-      default = [ ];
-    };
   };
 
   config.hookOrder = sorted.result or [ ];

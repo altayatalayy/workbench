@@ -41,15 +41,14 @@ Keep your configuration directory in place and run commands from it.
 - `nix run .#test` checks your configuration in a clean Ubuntu VM.
   In the Workbench checkout it runs the [lifecycle suite](MODULES.md#testing-workbench).
   See [VM tests](MODULES.md#testing-your-configuration) for full installation and interactive use.
-- `nix run .#check` builds the configuration and checks host prerequisites and dotfile
-  conflicts without activating it. It does not test credentials or run install hooks.
+- `nix run .#check` lists every conflict that would stop an apply and changes nothing.
 - `nix run .#backup` and `nix run .#restore` save and restore application data. Workbench also backs
   up every day to `~/workbench-backups`. See [backups](MODULES.md#backups).
 - `nix run .#apply` makes the machine match your configuration. If it stops with an error,
   fix the cause and run it again.
 - `nix flake update --refresh` fetches new versions. Apply them with `nix run .#apply`.
 - `nix run .#uninstall` removes the profile, links and managed system files.
-  Nix, system packages, host settings, coding agents, Neovim plugins and personal files remain.
+  Nix, system packages, coding agents, Neovim plugins and personal files remain.
 
 To override a dotfile, mirror its path under `overrides/` and apply again.
 For example, `overrides/.config/nvim/init.lua` replaces the default Neovim entry file.

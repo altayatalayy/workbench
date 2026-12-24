@@ -36,12 +36,14 @@ on_remove() {
 source lifecycle/system/files.sh || exit 1
 echo initial >"$source" || exit 1
 echo unrelated >"$target" || exit 1
-expect_failure 'unmanaged' install
-[[ $(<"$target") == unrelated ]] || fail 'Changed an existing file.'
+expect_failure 'unmanaged' check_system_file "$target" "$root"
 rm "$target" || exit 1
+expect_failure 'Another program manages' check_system_file "$target" "$root" "$source"
+check_system_file "$target" "$root" "$tmp/created" || fail 'Rejected a free path.'
 
 install || exit 1
 [[ $root -ef $source && $(<"$target") == initial ]] || fail 'Missing file or GC root.'
+check_system_file "$target" "$root" "$source" || fail 'Rejected a path that this file created.'
 grep --quiet 'enable example.path' "$tmp/actions" || fail 'Did not enable the path unit.'
 
 source=$tmp/next

@@ -19,7 +19,6 @@ install_hotkey() {
 }
 
 install() {
-    require_tools gjs
     install_hotkey
     gjs "$RECALL_SETTINGS" install "$WORKBENCH_RECORDS/extension" \
         || fail 'Cannot enable Recall Focus.'

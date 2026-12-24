@@ -9,11 +9,11 @@
 }:
 let
   inherit (lib) mkOption types;
-  inherit (config) apt;
   inherit (systemOptions) identifier;
   architecture = platforms.systems.${pkgs.stdenv.hostPlatform.system}.debianArchitecture;
 
-  checkRepo =
+  # Each file lists its content first, then older contents that apply may replace.
+  repositoryFiles =
     name: repo:
     let
       key = pkgs.fetchurl repo.key;
@@ -27,50 +27,55 @@ let
           }
         );
 
-      # Only an exact source from another supported release may be replaced.
+      # An Ubuntu upgrade leaves the source of the previous release behind.
       sources = map (name: render platforms.releases.${name}) platforms.ubuntu;
-      candidates = lib.unique ([ (render platform) ] ++ sources);
     in
-    "check_repo ${name} ${key} ${lib.escapeShellArgs candidates}";
+    [
+      {
+        target = "/etc/apt/keyrings/${name}.asc";
+        contents = [ key ];
+      }
+      {
+        target = "/etc/apt/sources.list.d/${name}.sources";
+        contents = lib.unique ([ (render platform) ] ++ sources);
+      }
+    ];
+  files = lib.concatLists (lib.mapAttrsToList repositoryFiles config.apt.repositories);
+  checkFile = file: systemOptions.call "check_apt_file" ([ file.target ] ++ file.contents);
+  installFile =
+    file:
+    systemOptions.call "install_apt_file" [
+      file.target
+      (builtins.head file.contents)
+    ];
 in
 {
-  options.apt = {
-    conflicts = systemOptions.list systemOptions.package;
-    repositories = mkOption {
-      type = types.attrsOf (
-        types.submodule {
-          options = {
-            key.url = mkOption { type = types.str; };
-            key.hash = mkOption { type = types.str; };
-            source = mkOption { type = types.path; };
-          };
-        }
-      );
-      default = { };
-    };
-
-    afterInstall = mkOption {
-      type = types.lines;
-      default = "";
-    };
+  options.apt.repositories = mkOption {
+    type = types.attrsOf (
+      types.submodule {
+        options = {
+          key.url = mkOption { type = types.str; };
+          key.hash = mkOption { type = types.str; };
+          source = mkOption { type = types.path; };
+        };
+      }
+    );
+    default = { };
   };
 
   config = lib.mkIf (platform.packageManager == "apt") {
-    errors = systemOptions.validateNames "APT repositories" identifier apt.repositories;
+    errors = systemOptions.validateNames "APT repositories" identifier config.apt.repositories;
 
-    preflight = lib.mkBefore (
-      [ "require_tools dpkg-query" ]
-      ++ lib.optional (apt.conflicts != [ ]) (systemOptions.call "check_conflicts" apt.conflicts)
-      ++ lib.mapAttrsToList checkRepo apt.repositories
-    );
+    checks = map checkFile files;
 
     systemScript = ''
       ${builtins.readFile ./apt.sh}
 
       install_system_packages() {
-          install_repositories
+          # APT needs the system trust store before contacting HTTPS repositories.
+          install_missing ca-certificates
+          ${lib.concatMapStringsSep "\n" installFile files}
           ${systemOptions.call "install_missing" config.systemPackages}
-          ${apt.afterInstall}
       }
     '';
   };

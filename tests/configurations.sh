@@ -12,7 +12,7 @@ repo="$tmp/repo"
 state="$HOME/.local/state/workbench"
 config="$HOME/.config"
 source lifecycle/dotfiles.sh || exit 1
-source lifecycle/preflight.sh || exit 1
+source lifecycle/checks.sh || exit 1
 
 prepare_configuration() {
     local extras="$repo/overrides/.config"

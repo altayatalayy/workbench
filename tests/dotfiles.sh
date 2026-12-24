@@ -22,7 +22,7 @@ run_test() {
         "$packages/second/.example" || fail 'Cannot create example files.'
 
     source lifecycle/dotfiles.sh || exit 1
-    source lifecycle/preflight.sh || exit 1
+    source lifecycle/checks.sh || exit 1
 
     read_configs "$packages"/*
     echo "Running $1"

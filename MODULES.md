@@ -176,12 +176,14 @@ Other sudo policies remain in effect.
 Bootstrap sets `platform` in `user.nix` to match the host (for example, `"ubuntu-22.04"`).
 The default is `"ubuntu-26.04"`.
 After a distribution upgrade, change this setting and rerun `nix run .#apply`.
-Nix selects the CPU architecture and rejects incompatible modules. Activation verifies the host.
-Workbench can switch an unchanged Docker source between supported releases. Review any local
-edits or conflicting repository keys before retrying.
+Nix selects the CPU architecture and rejects incompatible modules. Apply verifies the host.
+
+Before it changes anything, apply checks that every file it installs is missing or already
+managed by Workbench. It does not look for other installations of the same tools, so remove
+those first. For example, use one source for Docker and one for Recall.
 
 Apply repairs missing packages, group membership and inactive services.
-Uninstall leaves system packages, repositories, groups and security settings in place.
+Uninstall leaves system packages, repositories and groups in place.
 
 - [Security updates](packages/security-updates/module.nix) manages the APT policy by default.
 - Alacritty enables the [graphics module](packages/graphics/module.nix), which links Nix's Mesa
@@ -189,14 +191,14 @@ Uninstall leaves system packages, repositories, groups and security settings in 
   proprietary NVIDIA driver.
 - The Docker group grants root-equivalent access. Review the [Docker module](packages/docker).
 - The tmux server starts through the `tmux.socket` user unit and gets your login environment.
-  Before the first apply, end any tmux server started outside systemd. Apply leaves a running
-  server alone. If an upgraded tmux cannot attach to it, restart `tmux.service`. This ends its
-  sessions. Run Workbench outside tmux when you remove the tmux module or uninstall.
-- Recall requires a systemd user session and the default `XDG_DATA_HOME`. Keep an existing
-  standalone installation by setting `programs.recall.enable = false;` in `user.nix`.
-  Otherwise remove it with its own uninstaller first. Workbench uses sudo to grant
-  `CAP_SYS_PTRACE` to a private hotkey copy when needed. Sign out and back in for GNOME to
-  discover the extension.
+  Before the first apply, end any tmux server started outside systemd. Its sessions become
+  unreachable otherwise. If an upgraded tmux cannot attach to a running server, restart
+  `tmux.service`. This ends its sessions. Run Workbench outside tmux when you remove the tmux
+  module or uninstall.
+- Recall requires a systemd user session. To keep a standalone installation, set
+  `programs.recall.enable = false;`. Otherwise remove it with its own uninstaller first.
+  Workbench uses sudo to grant `CAP_SYS_PTRACE` to a private hotkey copy when needed. Sign out
+  and back in for GNOME to discover the extension.
 
 ## Compose configurations
 
@@ -286,8 +288,8 @@ anything else, a module provides a script with an `install()` function and an op
   module replaces older files, its `install()` removes them.
 
 Call `load_secrets` in `install()` after any early returns. It provisions missing entries and
-exports the script's secrets. Wrapper credentials are provisioned after
-preflight and before host installation, profile changes and user service startup.
+exports the script's secrets. Wrapper credentials are provisioned after the conflict check and
+before Workbench installs anything.
 Use `profiles.default.environment` for nonsecret strings, `WORKBENCH` for the profile path,
 `WORKBENCH_RECORDS` for ownership records and `fail 'message'` to stop on errors.
 
@@ -305,9 +307,10 @@ Declare host packages and services inside the enabled module. Restrict releases 
 }
 ```
 
-[Docker](packages/docker/module.nix) shows how to declare conflicts and a signed APT repository.
+[Docker](packages/docker/module.nix) shows how to declare a signed APT repository.
 Workbench fetches the key using its URL and hash. Source files can use `@codename@` and
-`@architecture@` for the release and Debian architecture.
+`@architecture@` for the release and Debian architecture. After a release upgrade, apply
+replaces the previous source unless you edited it.
 
 Declare snaps with `snap.packages = [ "chromium" ];`. Workbench installs snapd and missing
 snaps. Snapd handles refreshes. Uninstall leaves snaps installed.
@@ -340,7 +343,8 @@ systemFiles."NetworkManager/dispatcher.d/90-example" = {
   Nix GC roots retain the installed contents and their store references.
 - For systemd units, choose `enable` to enable and start, `start` to run at each activation,
   or `manual` to load the unit without starting it.
-- Files under `tmpfiles.d` take effect during apply and at every boot.
+- Files under `tmpfiles.d` take effect during apply and at every boot. List the paths that they
+  create in `creates`. Apply checks that those are free and uninstall removes them.
 - Removal reverses `after` ordering. Use `onRemove` for repeatable cleanup after stopping
   a unit and before removing its file. It runs as the desktop user and may invoke sudo.
 

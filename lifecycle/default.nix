@@ -47,7 +47,7 @@ let
       ])
       ''
         ${builtins.readFile ./dotfiles.sh}
-        ${builtins.readFile ./preflight.sh}
+        ${builtins.readFile ./checks.sh}
         ${config.systemScript}
 
         ${lib.toShellVars {

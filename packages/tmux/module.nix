@@ -110,15 +110,5 @@ in
         "tmux.service" = null;
       };
     };
-
-    # systemd takes over the socket path and would hide the sessions of a running server.
-    preflight = ''
-      tmux_socket=/tmp/tmux-$(id --user)/default
-      if ! systemctl --user is-active --quiet tmux.socket \
-          && ${lib.getExe' pkgs.netcat-openbsd "nc"} -zU "$tmux_socket" 2>/dev/null; then
-          fail 'A tmux server runs outside systemd. Outside tmux, stop services that start' \
-              'tmux, such as recall-daemon, then run tmux kill-server and retry.'
-      fi
-    '';
   };
 }

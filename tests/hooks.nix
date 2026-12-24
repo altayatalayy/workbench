@@ -9,6 +9,7 @@ let
     (framework.evaluate {
       modules = map (name: framework.modules.${name}) names ++ [
         {
+          programs.security-updates.enable = false;
           hooks = lib.genAttrs names (_: {
             runtimeInputs = lib.mkForce [ ];
           });

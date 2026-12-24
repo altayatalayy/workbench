@@ -13,16 +13,6 @@
       "docker.service"
     ];
 
-    apt.conflicts = [
-      "docker.io"
-      "docker-compose"
-      "docker-compose-v2"
-      "docker-doc"
-      "docker-buildx"
-      "podman-docker"
-      "containerd"
-      "runc"
-    ];
     systemPackages = [
       "docker-ce"
       "docker-ce-cli"

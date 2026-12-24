@@ -1,7 +1,5 @@
 # shellcheck shell=bash
 install_snaps() {
-    require_tools snap
-
     local package
     for package in "$@"; do
         snap list "$package" >/dev/null 2>&1 && continue

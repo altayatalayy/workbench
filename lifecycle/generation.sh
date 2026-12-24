@@ -29,28 +29,23 @@ case ${1:-} in
         fi
         exit 0
         ;;
-    check)
-        tmp=${3:?}
-        failed=0
-        check_host || failed=1
-        (
-            read_configs "${sources[@]}"
-            check_configs
-        ) || failed=1
-        ((failed == 0)) || fail 'Resolve the conflicts above and retry.'
-        echo 'Preflight passed.'
-        exit 0
-        ;;
-    apply)
+    check | apply)
         next=${2:?}
         export tmp=${3:?}
         ;;
     *) fail 'Invalid generation action.' ;;
 esac
 
-preflight
+# Find every conflict before changing anything. The steps after this rely on the result.
+failed=0
+check_system || failed=1
 read_configs "${sources[@]}"
-check_configs
+(check_configs) || failed=1
+((failed == 0)) || fail 'Nothing was installed. Resolve the conflicts above and retry.'
+if [[ $1 == check ]]; then
+    echo 'This configuration can be applied.'
+    exit 0
+fi
 
 if [[ -x $next/share/workbench/secrets ]]; then
     "$next/share/workbench/secrets" 9<&- || exit 1

@@ -1,6 +1,7 @@
 # shellcheck shell=bash
+# Usage: check_system_file TARGET GC_ROOT [PATH_CREATED_BY_THE_FILE...]
 check_system_file() {
-    local target=$1 root=$2 link
+    local target=$1 root=$2 link path
     if [[ $(realpath --canonicalize-missing -- "$target") != "$target" || -L $target ]]; then
         echo "Refusing a symlink in $target." >&2
         return 1
@@ -13,7 +14,15 @@ check_system_file() {
         fi
     done
 
-    [[ -e $target ]] || return 0
+    if [[ ! -e $target ]]; then
+        for path in "${@:3}"; do
+            if [[ -e $path || -L $path ]]; then
+                echo "Another program manages $path." >&2
+                return 1
+            fi
+        done
+        return 0
+    fi
     if [[ -f $target ]]; then
         for link in "$root" "$root.pending"; do
             if [[ -L $link ]] && cmp --silent "$target" "$link"; then

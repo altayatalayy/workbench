@@ -9,11 +9,6 @@ let
   inherit (config) groups;
   identifier = types.strMatching "[a-zA-Z][a-zA-Z0-9_-]*";
   package = types.strMatching "[a-z0-9][a-z0-9+.-]+";
-  checks = [
-    "check_platform ${config.platform} ${pkgs.stdenv.hostPlatform.uname.processor}"
-    "require_tools systemctl sudo"
-  ]
-  ++ config.preflight;
   snaps = config.snap.packages;
   call = name: args: lib.optionalString (args != [ ]) "${name} ${lib.escapeShellArgs args}";
 
@@ -43,6 +38,11 @@ in
     systemPackages = list package;
     snap.packages = list (types.strMatching "[a-z0-9]+(-[a-z0-9]+)*");
     groups = list (types.strMatching "[a-z_][a-z0-9_-]*");
+    checks = mkOption {
+      type = types.listOf types.str;
+      internal = true;
+      description = "Commands that fail when apply cannot install a declared resource.";
+    };
     systemScript = mkOption {
       type = types.lines;
       internal = true;
@@ -61,21 +61,18 @@ in
     };
     systemPackages = lib.mkIf (snaps != [ ]) [ "snapd" ];
 
+    checks = lib.mkBefore [
+      "check_platform ${config.platform} ${pkgs.stdenv.hostPlatform.uname.processor}"
+      "require_tools sudo"
+    ];
+
     systemScript = ''
       ${lib.optionalString (snaps != [ ]) (builtins.readFile ./snap.sh)}
 
-      preflight() {
-          ${lib.concatStringsSep "\n" checks}
-      }
-
-      # Apply retains shell state such as pending APT files. Check isolates failures.
-      check_host() {
+      # Report every conflict instead of stopping at the first.
+      check_system() {
           local failed=0
-          ${lib.concatMapStringsSep "\n" (script: ''
-            (
-              ${script}
-            ) || failed=1
-          '') checks}
+          ${lib.concatMapStringsSep "\n" (check: "(${check}) || failed=1") config.checks}
           return "$failed"
       }
 

@@ -89,30 +89,25 @@ test_desktop_login() (
 )
 
 test_conflicts() {
-    local report tmux="$generation/initial/bin/tmux"
+    local command report policy=/etc/apt/apt.conf.d/90workbench
     expect_failure 'Usage: nix run .#apply' "$apply" --dry-run
-    "$tmux" -f /dev/null new-session -d
-    expect_failure 'tmux server runs outside systemd' "$check"
-    "$tmux" kill-server
 
-    mkdir -p "$HOME/.local/state/recall" "$HOME/.codex" "$data/nvim/harpoon"
+    mkdir -p "$HOME/.codex" "$data/nvim/harpoon"
     echo private >"$HOME/.codex/auth.json"
     echo private >"$data/nvim/harpoon/marks"
-    if [[ ${mode:?} == full ]]; then
-        ln -s independent "$HOME/.local/state/recall/profile"
-    fi
+
+    # Both commands report every conflict and change nothing.
     touch "$HOME/.zshenv"
-    if report=$("$check" 2>&1); then
-        fail 'Preflight accepted known conflicts.'
-    fi
-    [[ $report == *'.zshenv'* && ! -e $state ]] \
-        || fail "Incomplete preflight: $report"
+    sudo touch "$policy"
+    for command in "$check" "$apply"; do
+        if report=$("$command" 2>&1); then
+            fail 'Accepted known conflicts.'
+        fi
+        [[ $report == *'.zshenv'* && $report == *"$policy"* && ! -L $profile ]] \
+            || fail "Incomplete report: $report"
+    done
     unlink "$HOME/.zshenv"
-    if [[ $mode == full ]]; then
-        [[ $report == *'standalone Recall'* ]]
-        expect_failure 'standalone Recall' "$apply"
-        unlink "$HOME/.local/state/recall/profile"
-    fi
+    sudo rm "$policy"
     "$check"
 }
 
@@ -157,7 +152,7 @@ list_downloads() {
 
 test_retry() {
     local repository=/etc/apt/sources.list.d/docker.sources downloads
-    if [[ $mode == full ]]; then
+    if [[ ${mode:?} == full ]]; then
         downloads=$(list_downloads)
         cp "$repository" original.sources
         echo '# local changes' | sudo tee --append "$repository"
@@ -289,6 +284,7 @@ test_uninstall() {
     [[ -d $HOME/projects/example && -f $HOME/workbench-backups/config && ! -L $HOME/.zshenv ]]
     [[ ! -e $state && ! -L $HOME/.config/nvim/init.lua && ! -L /run/opengl-driver ]]
     [[ ! -e /etc/tmpfiles.d/workbench-graphics.conf ]]
+    [[ ! -e /etc/apt/apt.conf.d/90workbench ]]
     [[ $(<"$HOME/.codex/auth.json") == private && $(<"$data/nvim/harpoon/marks") == private ]]
 }
 

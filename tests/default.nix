@@ -135,7 +135,15 @@ in
 
   passwordless-sudo = run "passwordless-sudo" ../packages/passwordless-sudo {
     nativeBuildInputs = [ pkgs.util-linux ];
-    inherit (framework.evaluate { modules = [ framework.modules.passwordless-sudo ]; }) generation;
+    inherit
+      (framework.evaluate {
+        modules = [
+          framework.modules.passwordless-sudo
+          { programs.security-updates.enable = false; }
+        ];
+      })
+      generation
+      ;
   };
 
   files = run "files" ../lifecycle/system { };

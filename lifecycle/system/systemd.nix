@@ -43,9 +43,7 @@ in
 
   config.errors = systemOptions.validateNames "systemd units" unit units;
 
-  config.preflight = lib.mkIf (units != { }) ''
-    systemctl --user show-environment >/dev/null || fail 'Sign in to a systemd user session.'
-  '';
+  config.checks = lib.mkIf (units != { }) [ "check_user_session" ];
 
   config.systemScript = ''
     ${builtins.readFile ./systemd.sh}

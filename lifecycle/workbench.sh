@@ -12,14 +12,14 @@ export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
 export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 export XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
-[[ $XDG_CONFIG_HOME == "$HOME/.config" ]] \
-    || fail "Unset XDG_CONFIG_HOME. Workbench links dotfiles in $HOME/.config."
+[[ $XDG_CONFIG_HOME == "$HOME/.config" && $XDG_DATA_HOME == "$HOME/.local/share" ]] \
+    || fail 'Unset XDG_CONFIG_HOME and XDG_DATA_HOME. Workbench links files in the default folders.'
 
 state="$XDG_STATE_HOME/workbench"
 profile="$state/profile"
 export WORKBENCH="$profile"
 [[ ! -L $state ]] || fail "Refusing to use a symlink at $state."
-if [[ $action != check ]]; then
+if [[ $action == apply || $action == uninstall ]]; then
     install --directory --mode=700 "$state" || fail "Cannot create $state."
     exec 9<"$state" || fail "Cannot open $state."
     flock --nonblock 9 || fail 'Another Workbench command is running.'
@@ -42,7 +42,7 @@ if [[ $action == uninstall ]]; then
     fi
     # Without these profile links, Nix can collect every generation.
     rm --recursive --force -- "$state" || fail "Cannot remove $state."
-    echo 'Workbench removed. Nix, host settings, host packages and application data remain.'
+    echo 'Workbench removed. Nix, system packages and application data remain.'
     exit 0
 fi
 

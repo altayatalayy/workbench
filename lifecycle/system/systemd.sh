@@ -3,6 +3,10 @@ declare -a units enabled_units
 declare -A previous_units
 user_units="$HOME/.config/systemd/user"
 
+check_user_session() {
+    systemctl --user show-environment >/dev/null || fail 'Sign in to a systemd user session.'
+}
+
 enable_units() {
     local unit
     for unit in "$@"; do
@@ -10,9 +14,6 @@ enable_units() {
             continue
         fi
         sudo systemctl enable --now "$unit" || fail "Check systemctl status $unit."
-        if ! systemctl is-enabled --quiet "$unit" || ! systemctl is-active --quiet "$unit"; then
-            fail "Expected $unit to be enabled and active."
-        fi
     done
 }
 

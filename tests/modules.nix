@@ -100,6 +100,10 @@ let
     testUnsupportedPlatform = rejected { platform = "ubuntu-18.04"; };
     testIncompatibleSystem = rejected { supportedSystems.example = [ "aarch64-linux" ]; };
     testIncompatiblePackage = rejected { supportedPlatforms.example = [ "fedora" ]; };
+    testUnsupportedPackage = rejected {
+      platform = "ubuntu-20.04";
+      supportedPlatforms.example = [ "ubuntu-24.04" ];
+    };
     testInvalidRepository = rejected { apt.repositories."../unsafe" = { }; };
     testInvalidUnit = rejected { systemd.user.units."../unsafe.service" = null; };
 

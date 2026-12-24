@@ -23,13 +23,6 @@ in
     programs.tmux.enable = true;
     systemPackages = [ "gjs" ];
 
-    preflight = ''
-      [[ ! -L $XDG_STATE_HOME/recall/profile ]] \
-          || fail 'Uninstall standalone Recall or disable Workbench Recall before continuing.'
-      [[ $XDG_DATA_HOME == "$HOME/.local/share" ]] \
-          || fail 'Recall requires the default XDG_DATA_HOME for its GNOME extension.'
-    '';
-
     backups.recall = {
       save = ./save.sh;
       restore = ./restore.sh;

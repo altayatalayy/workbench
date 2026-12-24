@@ -84,5 +84,5 @@ check_configs() {
         fi
     done
 
-    ((conflicts == 0)) || fail 'Resolve the configuration conflicts above and retry.'
+    ((conflicts == 0)) || fail 'Resolve the dotfile conflicts above.'
 }

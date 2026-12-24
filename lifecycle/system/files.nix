@@ -15,6 +15,13 @@ let
   root = path: "/nix/var/nix/gcroots/workbench-$UID-${key path}";
   check = builtins.readFile ./check-file.sh;
 
+  checkFile =
+    path: file:
+    let
+      created = lib.optionalString (file.creates != [ ]) " ${lib.escapeShellArgs file.creates}";
+    in
+    ''check_system_file "/etc/${path}" "${root path}"${created}'';
+
   # Activation changes must clean up the old enablement before applying the new policy.
   hookName =
     path:
@@ -67,6 +74,9 @@ let
         ${check}
         on_remove() {
             :
+            ${lib.optionalString (file.creates != [ ]) ''
+              sudo rm --force -- ${lib.escapeShellArgs file.creates} || return 1
+            ''}
             ${file.onRemove}
         }
         ${builtins.readFile ./files.sh}
@@ -102,6 +112,11 @@ in
             type = types.listOf target;
             default = [ ];
           };
+          creates = mkOption {
+            type = types.listOf (types.strMatching "(/[a-zA-Z0-9_.@-]+)+");
+            default = [ ];
+            description = "Files or links that systemd creates from this file. Removed with it.";
+          };
           onRemove = mkOption {
             type = types.lines;
             default = "";
@@ -112,14 +127,8 @@ in
   };
 
   config = {
-    preflight = lib.mkIf (files != { }) ''
-      ${check}
-      file_conflicts=0
-      ${lib.concatMapStringsSep "\n" (path: ''
-        check_system_file "/etc/${path}" "${root path}" || file_conflicts=1
-      '') (builtins.attrNames files)}
-      ((file_conflicts == 0)) || fail 'Resolve the system file conflicts above and retry.'
-    '';
+    checks = lib.mapAttrsToList checkFile files;
+    systemScript = lib.mkIf (files != { }) check;
     errors = lib.concatLists (lib.mapAttrsToList errors files);
     hooks = lib.mapAttrs' resource files;
   };
