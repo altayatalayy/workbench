@@ -251,12 +251,10 @@ only what the application needs. This example uses the BWS module.
   hooks.client = {
     script = ./client.sh;
     runtimeInputs = [ pkgs.curl ];
-    profiles.default = {
-      environment.CLIENT_URL = "https://client.example";
-      secrets.CLIENT_TOKEN.bws = {
-        profile = config.programs.bws.profiles.work.ref;
-        id = "33333333-3333-3333-3333-333333333333";
-      };
+    environment.CLIENT_URL = "https://client.example";
+    secrets.CLIENT_TOKEN.bws = {
+      profile = config.programs.bws.profiles.work.ref;
+      id = "33333333-3333-3333-3333-333333333333";
     };
   };
 }
@@ -265,8 +263,8 @@ only what the application needs. This example uses the BWS module.
 Module dotfiles mirror `$HOME`, so keep credentials out of them. Nix merges the groups of all
 modules and rejects two modules that claim the same file. For a file that needs an absolute home
 path, use a [script](packages/direnv/lifecycle.sh).
-Hooks have only a `default` profile. To select profiles for a command, declare
-`programs.<name>.profiles` with `secretOptions.profiles` and add a `wrappers.<name>` entry, as
+To select profiles for a command, declare `programs.<name>.profiles` with
+`secretOptions.profiles` and add a `wrappers.<name>` entry, as
 [GitHub CLI](packages/github/module.nix) does.
 
 To register a provider, follow [keyring](packages/keyring/module.nix). Its `secretProviders`
@@ -293,7 +291,7 @@ anything else, a module provides a script with an `install()` function. `clean()
 Call `load_secrets` in `install()` after any early returns. It provisions missing entries and
 exports the script's secrets. Wrapper credentials are provisioned after the conflict check and
 before Workbench installs anything.
-Use `profiles.default.environment` for nonsecret strings, `WORKBENCH` for the profile path,
+Use `environment` for nonsecret strings, `WORKBENCH` for the profile path,
 `WORKBENCH_RECORDS` for ownership records and `fail 'message'` to stop on errors.
 
 ### System dependencies

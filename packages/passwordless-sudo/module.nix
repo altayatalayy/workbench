@@ -23,7 +23,7 @@ in
 
     hooks.passwordless-sudo = {
       script = ./lifecycle.sh;
-      profiles.default.environment.SUDO_POLICY = lib.getExe policy;
+      environment.SUDO_POLICY = lib.getExe policy;
     };
   };
 }

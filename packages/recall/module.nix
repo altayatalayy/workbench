@@ -58,7 +58,7 @@ in
         pkgs.diffutils
         pkgs.libcap
       ];
-      profiles.default.environment = {
+      environment = {
         RECALL_HOTKEY = "${recall}/bin/recall-hotkey";
         RECALL_SETTINGS = "${inputs.recall}/gnome-extension/settings.js";
       };

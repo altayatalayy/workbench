@@ -96,14 +96,12 @@ in
           hooks.client = {
             script = ./fixtures/client.sh;
             after = [ "netbird" ];
-            profiles.default = {
-              secrets = {
-                CLIENT_TOKEN = fromBws work.ref id;
-                MIRROR_TOKEN = fromBws mirror.ref id;
-                LOCAL_TOKEN.keyring.name = "github-personal";
-              };
-              environment.CLIENT_MODE = "test";
+            secrets = {
+              CLIENT_TOKEN = fromBws work.ref id;
+              MIRROR_TOKEN = fromBws mirror.ref id;
+              LOCAL_TOKEN.keyring.name = "github-personal";
             };
+            environment.CLIENT_MODE = "test";
           };
         }
       )

@@ -40,7 +40,7 @@ in
 
     hooks.${name} = {
       script = ./lifecycle.sh;
-      profiles.default.environment = {
+      environment = {
         COMMAND = name;
         INSTALLER = installer;
       };

@@ -6,7 +6,7 @@
   ...
 }:
 let
-  inherit (config.programs.netbird) profiles;
+  inherit (config.programs.netbird.profiles.default) environment secrets;
 in
 {
   options.programs.netbird.profiles = secretOptions.defaultProfile;
@@ -21,9 +21,9 @@ in
       hash = "sha256-a9Q0wH58OnEhHeecoofpO0Xere3Et08aLoPhGr5uC/U=";
     };
 
-    hooks.netbird = lib.mkIf (profiles.default.secrets != { }) {
+    hooks.netbird = lib.mkIf (secrets != { }) {
       script = ./lifecycle.sh;
-      inherit profiles;
+      inherit environment secrets;
     };
   };
 }

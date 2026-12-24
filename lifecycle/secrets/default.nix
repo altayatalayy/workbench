@@ -199,8 +199,7 @@ let
   consumers = lib.concatMap (name: builtins.attrValues config.programs.${name}.profiles) (
     builtins.attrNames active
   );
-  hookProfiles = map (hook: hook.profiles.default) (builtins.attrValues config.hooks);
-  all = provision (consumers ++ hookProfiles);
+  all = provision (consumers ++ builtins.attrValues config.hooks);
 
   # Validation
 
@@ -221,8 +220,8 @@ let
       ) owners
     )
     ++ lib.mapAttrsToList (name: hook: {
-      label = "hooks.${name}.profiles.default";
-      profile = hook.profiles.default;
+      label = "hooks.${name}";
+      profile = hook;
     }) config.hooks;
 
   passthroughVariables = lib.concatMap (settings: settings.passthrough.variables) (
@@ -346,6 +345,7 @@ in
         profiles
         profileRef
         defaultProfile
+        fields
         resolve
         load
         command
@@ -369,8 +369,8 @@ in
       hooks = lib.mapAttrs (
         _: hook:
         let
-          inherit (hook.profiles.default) secrets environment;
-          prepare = (provision [ hook.profiles.default ]).script;
+          inherit (hook) secrets environment;
+          prepare = (provision [ hook ]).script;
         in
         {
           environment = exports environment;

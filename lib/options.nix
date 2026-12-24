@@ -26,13 +26,16 @@ let
   };
 
   hook = types.submodule {
-    options = scripted // {
-      after = mkOption {
-        type = types.listOf identifier;
-        default = [ ];
+    options =
+      scripted
+      // secretOptions.fields
+      // {
+        after = mkOption {
+          type = types.listOf identifier;
+          default = [ ];
+          description = "Hooks that run before this one.";
+        };
       };
-      profiles = secretOptions.defaultProfile;
-    };
   };
 in
 {
@@ -88,6 +91,7 @@ in
     hooks = mkOption {
       type = types.attrsOf hook;
       default = { };
+      description = "Scripts that install and clean up what no other setting covers.";
     };
 
     healthchecks = mkOption {

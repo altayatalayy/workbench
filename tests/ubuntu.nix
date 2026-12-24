@@ -9,7 +9,7 @@ let
 
   hook = name: after: {
     inherit after;
-    profiles.default.environment.NAME = name;
+    environment.NAME = name;
     script = ./fixtures/hook.sh;
   };
 

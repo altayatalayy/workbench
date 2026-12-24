@@ -267,11 +267,6 @@ let
       ];
       programs.bws.profiles.personal.secrets.BWS_ACCESS_TOKEN.keyring.name = "bws-personal";
     };
-    testHookProfileName = rejected {
-      hooks.a = hook [ ] // {
-        profiles.work = { };
-      };
-    };
 
     testMissingToken = rejected {
       imports = [ profiles.integrations ];
@@ -315,10 +310,8 @@ let
     };
     testSecretEnvironment = rejected {
       hooks.a = hook [ ] // {
-        profiles.default = {
-          secrets.API_TOKEN.keyring.name = "api";
-          environment.API_TOKEN = "plain";
-        };
+        secrets.API_TOKEN.keyring.name = "api";
+        environment.API_TOKEN = "plain";
       };
     };
     testInvalidProfileName = invalidProfiles { programs.github.profiles."two words" = { }; };

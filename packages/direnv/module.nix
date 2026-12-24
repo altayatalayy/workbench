@@ -38,7 +38,7 @@ in
         pkgs.jq
         pkgs.stow
       ];
-      profiles.default.environment.TRUSTED = builtins.toJSON trusted;
+      environment.TRUSTED = builtins.toJSON trusted;
     };
   };
 }
