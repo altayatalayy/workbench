@@ -24,7 +24,7 @@ let
     root = ../.;
     fileset = lib.fileset.unions [
       ../bootstrap.sh
-      ../lifecycle/common.sh
+      ../lib/common.sh
       ../templates
       ./common.sh
       ./desktop.py
@@ -94,7 +94,7 @@ in
 pkgs.linkFarm "workbench-test-generations" (
   import ../vm/bundle.nix {
     inherit pkgs;
-    evaluated = initial;
+    config = initial;
   }
   // {
     "guest.sh" = "${source}/tests/guest.sh";

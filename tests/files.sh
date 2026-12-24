@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 source tests/common.sh || exit 1
-source lifecycle/system/check-file.sh || exit 1
+source modules/system/check-file.sh || exit 1
 
 tmp=$(mktemp --directory) || fail 'Cannot create the system file fixture.'
 trap 'rm --recursive --force -- "$tmp"' EXIT
@@ -33,7 +33,7 @@ on_remove() {
     [[ -z $BUSY ]]
 }
 
-source lifecycle/system/files.sh || exit 1
+source modules/system/files.sh || exit 1
 echo initial >"$source" || exit 1
 echo unrelated >"$target" || exit 1
 expect_failure 'unmanaged' check_system_file "$target" "$root"

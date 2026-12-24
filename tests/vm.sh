@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -eo pipefail
 cd "$(dirname "$0")/.."
-source lifecycle/common.sh
+source lib/common.sh
 source vm/run.sh
 
 mode=standard network=offline check=ubuntu

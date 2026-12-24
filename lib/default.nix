@@ -44,12 +44,11 @@ let
             ;
           platform = platforms.releases.${evaluated.config.platform};
           fragments = import ./fragments.nix { inherit lib pkgs; };
+          utils = import ./utils.nix { inherit lib pkgs; };
         };
         modules = [
           core
-          ./options.nix
-          ../lifecycle/system
-          ../lifecycle/secrets
+          ../modules
           {
             programs.backup.enable = lib.mkDefault true;
             programs.security-updates.enable = lib.mkDefault true;
@@ -58,22 +57,13 @@ let
         ++ modules;
       };
       inherit (evaluated) config;
-      incompatible =
-        target: rules:
-        builtins.attrNames (lib.filterAttrs (_: allowed: !(builtins.elem target allowed)) rules);
-      unsupported = lib.unique (
-        incompatible config.platform config.supportedPlatforms
-        ++ incompatible system config.supportedSystems
-      );
     in
     if !(builtins.hasAttr system platforms.systems) then
       throw "Unsupported Workbench system: ${system}"
     else if config.errors != [ ] then
       throw (lib.concatLines config.errors)
-    else if unsupported != [ ] then
-      throw "${config.platform} (${system}) excludes: ${lib.concatStringsSep ", " unsupported}"
     else
-      import ./build.nix { inherit config lib pkgs; };
+      config;
 in
 {
   inherit modules;

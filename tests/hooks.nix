@@ -16,7 +16,7 @@ let
         }
         settings
       ];
-    }).generation;
+    }).lifecycle.generation;
 in
 {
   ai = profile [ "codex" "claude" "copilot" ] {

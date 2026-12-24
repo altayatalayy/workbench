@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-source lifecycle/common.sh || exit 1
+source lib/common.sh || exit 1
 
 expect_failure() {
     local expected=$1 output

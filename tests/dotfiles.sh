@@ -21,7 +21,7 @@ run_test() {
     touch "$defaults/.config/example/ignore" "$defaults/.example" \
         || fail 'Cannot create the defaults.'
 
-    source lifecycle/dotfiles.sh || exit 1
+    source modules/dotfiles/dotfiles.sh || exit 1
     echo "Running $1"
     ("$1") || fail "$1 failed."
 }

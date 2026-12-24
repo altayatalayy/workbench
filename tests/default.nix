@@ -29,11 +29,6 @@ let
       )
     );
   secrets = import ./secrets.nix { inherit framework pkgs; };
-  hooks = import ../lifecycle/hook.nix {
-    inherit (secrets.custom) config;
-    inherit pkgs;
-  };
-
   run =
     name: files: attrs:
     let
@@ -42,7 +37,7 @@ let
         fileset = lib.fileset.unions [
           (./. + "/${name}.sh")
           ./common.sh
-          ../lifecycle/common.sh
+          ../lib/common.sh
           files
         ];
       };
@@ -135,18 +130,16 @@ in
 
   passwordless-sudo = run "passwordless-sudo" ../packages/passwordless-sudo {
     nativeBuildInputs = [ pkgs.util-linux ];
-    inherit
+    generation =
       (framework.evaluate {
         modules = [
           framework.modules.passwordless-sudo
           { programs.security-updates.enable = false; }
         ];
-      })
-      generation
-      ;
+      }).lifecycle.generation;
   };
 
-  files = run "files" ../lifecycle/system { };
+  files = run "files" ../modules/system { };
   composition =
     pkgs.runCommand "workbench-composition"
       {
@@ -157,11 +150,11 @@ in
         test ! -e "$bundle/bin/git"
       '';
 
-  dotfiles = run "dotfiles" ../lifecycle (
+  dotfiles = run "dotfiles" ../modules/dotfiles (
     {
       nativeBuildInputs = [ pkgs.stow ];
     }
-    // import ./dotfiles.nix { inherit pkgs; }
+    // import ./dotfiles.nix { inherit framework pkgs; }
   );
   hooks = run "hooks" ./fixtures/vendor.sh (
     {
@@ -174,7 +167,7 @@ in
     // import ./hooks.nix { inherit framework lib; }
   );
 
-  configurations = run "configurations" (lib.fileset.union ../lifecycle ./fixtures) {
+  configurations = run "configurations" (lib.fileset.union ../modules/dotfiles ./fixtures) {
     nativeBuildInputs = [
       pkgs.stow
       pkgs.taplo
@@ -190,6 +183,5 @@ in
     bundle = secrets.custom.outputs.packages.default;
     fallback = secrets.fallback.outputs.packages.default;
     provision = secrets.custom.outputs.apps.secret.program;
-    inherit (hooks.scripts) client netbird;
   };
 }

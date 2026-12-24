@@ -93,6 +93,7 @@ in
           };
 
           programs.netbird.profiles.default.secrets.NETBIRD_SETUP_KEY = fromBws work.ref setupId;
+          programs.security-updates.enable = false;
           hooks.client = {
             script = ./fixtures/client.sh;
             after = [ "netbird" ];

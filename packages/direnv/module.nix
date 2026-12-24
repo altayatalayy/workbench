@@ -23,7 +23,7 @@ in
     ];
     dotfiles.direnv = lib.mkDefault ./dotfiles;
 
-    checks = lib.mkIf (trusted != [ ]) [
+    lifecycle.checks = lib.mkIf (trusted != [ ]) [
       ''
         settings="$HOME/.config/direnv/direnv.toml"
         [[ ! -e $settings && ! -L $settings ]] \

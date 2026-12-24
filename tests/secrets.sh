@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 
 source tests/common.sh || exit 1
-: "${bundle:?}" "${fallback:?}" "${provision:?}" "${clientId:?}" "${setupId:?}" \
-    "${netbird:?}" "${client:?}"
+: "${bundle:?}" "${fallback:?}" "${provision:?}" "${clientId:?}" "${setupId:?}"
 require_tools cat chmod ln mkdir mv rm script sort touch
 
 export HOME="$TMPDIR/home" BWS_ACCESS_TOKEN=ambient-token
@@ -112,26 +111,23 @@ test_provisioning() {
 }
 
 test_hooks() {
-    local before
+    local before hooks="$bundle/share/workbench/hooks"
+    export state="$HOME/state"
 
     cat >"$HOME/sudo" <<STUB || exit 1
 #!$BASH
-[[ -z \$NETBIRD_SETUP_KEY && ! -e "$HOME/enrolled-once" ]] || exit 1
-touch "$HOME/enrolled-once" || exit 1
+[[ -z \$NETBIRD_SETUP_KEY && ! -e "$HOME/enrolled" ]] || exit 1
+touch "$HOME/enrolled" || exit 1
 [[ \$* == 'netbird up --setup-key-file /dev/stdin' && \$(cat) == setup-key ]]
 STUB
     chmod +x "$HOME/sudo" || exit 1
-    ln --symbolic "$HOME/sudo" "$HOME/netbird" || exit 1
 
-    WORKBENCH_RECORDS="$HOME" PATH="$HOME:$PATH" "$netbird" install \
-        || fail 'NetBird enrollment failed.'
-    LOCKED=1 INVALID=1 WORKBENCH_RECORDS="$HOME" "$netbird" install \
-        || fail 'Repeated NetBird enrollment.'
-
-    "$client" install || fail 'The custom hook did not receive its secrets.'
-    INVALID=1 expect_failure 'Cannot read secret bws/work' "$client" install
+    PATH="$HOME:$PATH" "$hooks" install || fail 'The hooks did not receive their secrets.'
+    [[ -e $HOME/enrolled ]] || fail 'NetBird enrollment is missing.'
+    # NetBird is enrolled already, so only the custom hook reads its secrets again.
+    INVALID=1 expect_failure 'The client install hook failed' "$hooks" install
     before=$(<"$HOME/lookups")
-    LOCKED=1 "$client" clean || fail 'Cleanup changed its environment or needed secrets.'
+    LOCKED=1 "$hooks" clean || fail 'Cleanup changed its environment or needed secrets.'
     [[ $(<"$HOME/lookups") == "$before" ]] || fail 'Cleanup read secrets.'
 }
 

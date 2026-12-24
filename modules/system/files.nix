@@ -2,12 +2,11 @@
   config,
   lib,
   pkgs,
-  options,
+  utils,
   ...
 }:
 let
   inherit (lib) mkOption types;
-  unit = options.systemd.system.units.type.nestedTypes.elemType;
   directory = "systemd/system/";
   target = types.strMatching "[a-zA-Z0-9_@-][a-zA-Z0-9_.@-]*(/[a-zA-Z0-9_@-][a-zA-Z0-9_.@-]*)*";
   key = path: builtins.hashString "sha256" path;
@@ -36,7 +35,7 @@ let
     path: file:
     let
       name = lib.removePrefix directory path;
-      isUnit = lib.hasPrefix directory path && unit.check name;
+      isUnit = lib.hasPrefix directory path && utils.unit.check name;
     in
     lib.optional (!target.check path) "Invalid /etc path: ${path}"
     ++ lib.optional (
@@ -134,8 +133,10 @@ in
   };
 
   config = {
-    checks = lib.mapAttrsToList checkFile files;
-    systemScript = lib.mkIf (files != { }) check;
+    lifecycle = {
+      checks = lib.mapAttrsToList checkFile files;
+      script = lib.mkIf (files != { }) check;
+    };
     errors = lib.concatLists (lib.mapAttrsToList errors files);
     hooks = lib.mapAttrs' resource files;
   };

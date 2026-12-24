@@ -6,6 +6,7 @@
 }:
 let
   inherit (pkgs) lib;
+  utils = import ../lib/utils.nix { inherit lib pkgs; };
 
   guest =
     { config, ... }:
@@ -18,21 +19,20 @@ let
         }))
       ];
     };
-  evaluated = evaluate (settings // { modules = settings.modules ++ [ guest ]; });
-  inherit (evaluated.config) platform;
+  config = evaluate (settings // { modules = settings.modules ++ [ guest ]; });
+  inherit (config) platform;
   image = (import ./images.nix { inherit pkgs platforms; }).${platform};
   generation = pkgs.linkFarm "workbench-vm" (
-    { "guest.sh" = ./guest.sh; } // import ./bundle.nix { inherit pkgs evaluated; }
+    { "guest.sh" = ./guest.sh; } // import ./bundle.nix { inherit config pkgs; }
   );
 
   command =
     name: description: requirement:
     let
-      runner = pkgs.writeShellApplication {
+      runner = utils.program {
         name = "workbench-${name}";
         runtimeInputs = import ./tools.nix pkgs;
         text = ''
-          ${builtins.readFile ../lifecycle/common.sh}
           ${builtins.readFile ./run.sh}
           (($# == 0)) || fail 'Usage: nix run .#${name}'
           [[ -f flake.nix ]] || fail 'Run from the configuration flake root.'
@@ -40,6 +40,7 @@ let
           vm_dir=${./.}
           run_vm ${name} online ${platform} ${generation} ${image}
         '';
+        strict = true;
       };
     in
     {

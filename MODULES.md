@@ -455,7 +455,17 @@ its own keyring with a dummy value for each `keyring` secret, so logins fail the
 stays disconnected. There is no graphical session. The VM can read the host Nix store. Only run
 trusted configurations. Keep secrets out of the store, overrides and serial logs.
 
-## Testing Workbench
+## Developing Workbench
+
+| Directory | Content |
+| --- | --- |
+| `packages/` | Programs that a configuration turns on or off |
+| `modules/` | Infrastructure such as dotfiles, hooks, system files and secrets |
+| `lib/` | Evaluation, supported platforms and helpers that modules get as `utils` |
+| `vm/` | Disposable test VMs |
+
+A module adds its own part of an installation through the internal `lifecycle` options.
+The [healthchecks module](modules/healthchecks/default.nix) is a small example.
 
 Run `nix fmt` to format and lint the sources, and `nix flake check` for all local checks. In the
 Workbench checkout, `test` runs framework integration tests instead of a single configuration.

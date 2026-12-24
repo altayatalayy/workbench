@@ -15,12 +15,12 @@ let
   desktop = profile profiles.desktop;
   extended =
     settings:
-    (profile {
+    profile {
       imports = [
         profiles.desktop
         settings
       ];
-    }).config;
+    };
   integrations = profile profiles.integrations;
 
   overrides = profile {
@@ -30,13 +30,7 @@ let
     dotfiles.zsh = null;
   };
 
-  position =
-    name:
-    lib.lists.findFirstIndex (
-      hook: hook == name
-    ) (throw "Missing hook ${name}") custom.config.hookOrder;
-
-  asksForSecrets = evaluated: evaluated.config.secretScripts.automatic != "";
+  asksForSecrets = config: config.lifecycle.files ? secrets;
 
   # Instantiating the bundle builds every wrapper and hook, which checks each reference.
   builds = module: (builtins.tryEval (profile module).outputs.packages.default.drvPath).success;
@@ -65,8 +59,8 @@ let
     in
     !(agent.dotfiles ? codex);
 
-  noHook = name: module: !(builtins.hasAttr name (profile module).config.hooks);
-  wrapped = evaluated: lib.any (package: package.name == "gh") evaluated.config.packages;
+  noHook = name: module: !(builtins.hasAttr name (profile module).hooks);
+  wrapped = config: lib.any (package: package.name == "gh") config.packages;
 
   accounts = settings: {
     imports = [
@@ -83,7 +77,7 @@ let
     };
   githubToken = token: { programs.github.profiles.default.secrets.GH_TOKEN = token; };
   workToken = { config, ... }: githubToken (fromBws config.programs.bws.profiles.work.ref id);
-  account = settings: (profile (accounts settings)).config.programs.github.profiles.default;
+  account = settings: (profile (accounts settings)).programs.github.profiles.default;
 
   replaced =
     priority:
@@ -389,7 +383,7 @@ let
         inherit (extended { backups.zsh.paths = [ "extra" ]; }) backups;
       in
       builtins.elem "extra" backups.zsh.paths && builtins.length backups.zsh.paths > 1;
-    testHealthchecks = desktop.config.healthchecks ? recall;
+    testHealthchecks = desktop.healthchecks ? recall;
     testDisabledPackage =
       let
         inherit (extended { programs.recall.enable = false; }) healthchecks backups;
@@ -399,33 +393,33 @@ let
       (extended { healthchecks.recall.script = lib.mkForce "true"; }).healthchecks.recall.script
       == "true";
     testOmitHealthcheck =
-      (extended { healthchecks.recall = lib.mkForce null; }).healthchecks.recall == null;
-    testMinimal = minimal.config.programs.zsh.enable;
-    testMinimalWithoutDocker = !minimal.config.programs.docker.enable;
-    testDeveloper = developer.config.programs.docker.enable && developer.dotfiles ? neovim;
-    testDesktop = desktop.dotfiles ? alacritty && !desktop.config.programs.docker.enable;
-    testIntegrations = integrations.config.programs.bws.enable;
-    testDeveloperWithoutNetbird = !developer.config.programs.netbird.enable;
-    testDisableProgram = !overrides.config.programs.utilities.enable;
+      !((extended { healthchecks.recall = lib.mkForce null; }).healthchecks ? recall);
+    testMinimal = minimal.programs.zsh.enable;
+    testMinimalWithoutDocker = !minimal.programs.docker.enable;
+    testDeveloper = developer.programs.docker.enable && developer.dotfiles ? neovim;
+    testDesktop = desktop.dotfiles ? alacritty && !desktop.programs.docker.enable;
+    testIntegrations = integrations.programs.bws.enable;
+    testDeveloperWithoutNetbird = !developer.programs.netbird.enable;
+    testDisableProgram = !overrides.programs.utilities.enable;
     testOverrideDotfiles = overrides.dotfiles.git == ./fixtures;
     testDisableDotfiles = !(overrides.dotfiles ? zsh);
 
-    testAgentGuide = codex.dotfiles ? codex && codex.config.programs.engineering-standards.enable;
+    testAgentGuide = codex.dotfiles ? codex && codex.programs.engineering-standards.enable;
     testDisableAgentGuide = withoutCodex {
       codex.disabledConfig = [ "AGENTS.md" ];
     };
     testDisableStandards = withoutCodex {
       engineering-standards.enable = false;
     };
-    testTerminalRecall = desktop.config.programs.recall.enable;
-    testRecallTmux = (profile framework.modules.recall).config.programs.tmux.enable;
+    testTerminalRecall = desktop.programs.recall.enable;
+    testRecallTmux = (profile framework.modules.recall).programs.tmux.enable;
     testChromiumWithoutBrowser = noHook "chromium" framework.modules.chromium;
     testDisableChromium = noHook "chromium" {
       imports = [ profiles.desktop ];
       programs.chromium.enable = false;
     };
 
-    testNoSecrets = !(integrations.outputs.apps ? secret) && !(integrations.config.hooks ? netbird);
+    testNoSecrets = !(integrations.outputs.apps ? secret) && !(integrations.hooks ? netbird);
     testHookOnlySecret =
       let
         enrollment = profile {
@@ -435,8 +429,7 @@ let
       in
       enrollment.outputs.apps ? secret && !asksForSecrets enrollment;
     testDefaultSecret = asksForSecrets secrets.fallback;
-    testProfileDirectory = builtins.elem "client projects" custom.config.directories;
-    testHookOrder = position "netbird" < position "client";
+    testProfileDirectory = builtins.elem "client projects" custom.directories;
     testReference =
       builtins.fromJSON (builtins.toJSON (account workToken).secrets.GH_TOKEN) == {
         bws = {

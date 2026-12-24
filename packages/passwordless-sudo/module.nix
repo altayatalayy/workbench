@@ -2,17 +2,18 @@
   config,
   lib,
   pkgs,
+  utils,
   ...
 }:
 let
-  policy = pkgs.writeShellApplication {
+  policy = utils.program {
     name = "workbench-sudo-policy";
     runtimeInputs = [
-      pkgs.coreutils
       pkgs.diffutils
       pkgs.util-linux
     ];
     text = builtins.readFile ./policy.sh;
+    strict = true;
   };
 in
 {

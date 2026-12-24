@@ -32,8 +32,7 @@ uninstall() {
 # Find every conflict before changing anything. The steps of apply rely on the result.
 check() {
     local next=$1 failed=0
-    check_system || failed=1
-    (check_dotfiles "$next/share/workbench/dotfiles") || failed=1
+    run_checks || failed=1
     if [[ -e $profile ]]; then
         "$profile/share/workbench/generation" check_clean "${hook_names[*]}" "${units[*]}" \
             || failed=1

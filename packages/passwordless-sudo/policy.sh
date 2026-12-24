@@ -1,9 +1,4 @@
 # shellcheck shell=bash
-fail() {
-    printf 'error: %s\n' "$*" >&2
-    exit 1
-}
-
 # Ubuntu 26.04 ships /etc/sudoers as 0644. An explicit path checks the syntax
 # without requiring Workbench to change the distribution's file mode.
 check_policy() {

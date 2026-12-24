@@ -1,17 +1,16 @@
 {
   config,
   lib,
-  options,
   pkgs,
   secretOptions,
-  systemOptions,
+  utils,
   ...
 }:
 let
   inherit (lib) mkOption types;
   inherit (config.programs.backup) directory;
-  homePath = options.directories.type.nestedTypes.elemType;
-  jobs = lib.filterAttrs (_: job: job != null) config.backups;
+  inherit (utils) homePath;
+  jobs = config.backups;
   names = builtins.attrNames jobs;
 
   script =
@@ -28,10 +27,11 @@ let
     lib.mapAttrs (
       name: job:
       lib.getExe (
-        pkgs.writeShellApplication {
+        utils.program {
           name = "${kind}-${name}";
           inherit (job) runtimeInputs;
           text = job.${kind};
+          strict = true;
         }
       )
     ) (lib.filterAttrs (_: job: job.${kind} != null) jobs);
@@ -132,30 +132,20 @@ let
 in
 {
   options = {
-    backups = mkOption {
-      default = { };
-      description = "Data to back up by package. Set a package to null to omit it.";
-      type = types.attrsOf (
-        types.nullOr (
-          types.submodule {
-            options = {
-              paths = mkOption {
-                type = types.listOf homePath;
-                default = [ ];
-                description = "Home-relative files and directories.";
-              };
-              save = script "Writes the data to the empty current directory.";
-              restore = script "Loads the data that save wrote from the current directory.";
-              runtimeInputs = mkOption {
-                type = types.listOf types.package;
-                default = [ ];
-                description = "Packages whose commands the scripts call.";
-              };
-            };
-          }
-        )
-      );
-    };
+    backups = utils.omittable "Data to back up by package. Null omits a package." (
+      types.submodule {
+        options = {
+          paths = mkOption {
+            type = types.listOf homePath;
+            default = [ ];
+            description = "Home-relative files and directories.";
+          };
+          save = script "Writes the data to the empty current directory.";
+          restore = script "Loads the data that save wrote from the current directory.";
+          inherit (utils.scriptOptions) runtimeInputs;
+        };
+      }
+    );
 
     programs.backup = {
       profiles = secretOptions.defaultProfile;
@@ -169,7 +159,7 @@ in
 
   config = lib.mkIf (config.programs.backup.enable && jobs != { }) {
     errors =
-      systemOptions.validateNames "backup names" systemOptions.identifier jobs
+      utils.validateNames "backup names" utils.identifier jobs
       ++ lib.concatLists (lib.mapAttrsToList jobErrors jobs);
 
     programs.backup.profiles.default.secrets.RESTIC_PASSWORD = lib.mkDefault {

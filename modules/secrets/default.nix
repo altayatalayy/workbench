@@ -1,17 +1,13 @@
 {
   config,
   lib,
-  options,
-  pkgs,
-  systemOptions,
+  utils,
   ...
 }:
 let
   inherit (lib) mkOption types;
-  inherit (systemOptions) identifier;
+  inherit (utils) homePath identifier;
   variable = types.strMatching "[a-zA-Z_][a-zA-Z0-9_]*";
-  directory = options.directories.type.nestedTypes.elemType;
-  library = builtins.readFile ../common.sh + builtins.readFile ./secrets.sh;
 
   # Providers
 
@@ -103,7 +99,7 @@ let
           {
             options = fields // {
               activation.directories = mkOption {
-                type = types.listOf directory;
+                type = types.listOf homePath;
                 default = [ ];
                 description = "Home-relative directories that select this profile.";
               };
@@ -169,20 +165,37 @@ let
   );
 
   command =
-    {
-      name,
-      text,
-      runtimeInputs ? [ ],
-    }:
-    pkgs.writeShellApplication {
-      inherit name runtimeInputs;
-      bashOptions = [ ];
-      text = ''
-        set +x
-        ${library}
-        ${text}
-      '';
-    };
+    { text, ... }@args:
+    utils.program (
+      args
+      // {
+        text = ''
+          set +x
+          ${builtins.readFile ./secrets.sh}
+          ${text}
+        '';
+      }
+    );
+
+  # Plain values reach every action of a hook. Only install reads secrets.
+  forHook =
+    { environment, secrets, ... }:
+    let
+      inherit (provision [ { inherit secrets; } ]) script;
+    in
+    ''
+      ${exports environment}
+      load_secrets() {
+          [[ $action == install ]] || fail 'Load secrets only in install().'
+          ${lib.optionalString (secrets != { }) ''
+            set +x
+            ${script}
+            ${lib.optionalString (script != "") "ensure_secrets"}
+            ${builtins.readFile ./secrets.sh}
+            ${load { inherit secrets; }}
+          ''}
+      }
+    '';
 
   inherit
     (import ./wrappers.nix {
@@ -206,6 +219,7 @@ let
   consumers = lib.concatMap (name: builtins.attrValues config.programs.${name}.profiles) (
     builtins.attrNames active
   );
+  automatic = (provision consumers).script;
   all = provision (consumers ++ builtins.attrValues config.hooks);
 
   # Validation
@@ -237,14 +251,12 @@ let
   secretVariables = lib.concatMap (entry: builtins.attrNames entry.profile.secrets) allProfiles;
   credentials = lib.unique (secretVariables ++ passthroughVariables);
 
-  profileNames = owner: systemOptions.validateNames "${owner} profile names" identifier;
+  profileNames = owner: utils.validateNames "${owner} profile names" identifier;
   nameErrors = lib.concatLists (lib.mapAttrsToList profileNames owners);
 
   profileErrors =
     { label, profile }:
-    systemOptions.validateNames "variables in ${label}" variable (
-      profile.secrets // profile.environment
-    )
+    utils.validateNames "variables in ${label}" variable (profile.secrets // profile.environment)
     ++ map (key: "Move ${key} from environment to secrets in ${label}.") (
       lib.intersectLists credentials (builtins.attrNames profile.environment)
     );
@@ -285,6 +297,7 @@ in
         }
       );
       default = { };
+      description = "Stores that secrets can name, such as keyring and bws.";
     };
 
     wrappers = mkOption {
@@ -319,53 +332,22 @@ in
       description = "Profile selection for programs.<name>.profiles.";
     };
 
-    secretScripts = {
-      hooks = mkOption {
-        type = types.attrsOf (
-          types.submodule {
-            options.environment = mkOption {
-              type = types.lines;
-              description = "Exports the plain values.";
-            };
-            options.secrets = mkOption {
-              type = types.lines;
-              description = "Asks for missing secrets and exports all of them.";
-            };
-          }
-        );
-        internal = true;
-        readOnly = true;
-        description = "Bash code for each hook.";
-      };
-      automatic = mkOption {
-        type = types.lines;
-        internal = true;
-        readOnly = true;
-        description = "Bash functions for the secrets that apply asks for.";
-      };
-      provision = mkOption {
-        type = types.lines;
-        internal = true;
-        readOnly = true;
-        description = "Bash functions for every secret, including those of hooks.";
-      };
-      stores = mkOption {
-        type = types.listOf (
-          types.submodule {
-            options.name = mkOption {
-              type = types.str;
-              description = "Provider and identity of the secret.";
-            };
-            options.store = mkOption {
-              type = argv;
-              description = "Replaces the value with standard input.";
-            };
-          }
-        );
-        internal = true;
-        readOnly = true;
-        description = "Secrets of this configuration that a command can store.";
-      };
+    storedSecrets = mkOption {
+      type = types.listOf (
+        types.submodule {
+          options.name = mkOption {
+            type = types.str;
+            description = "Provider and identity of the secret.";
+          };
+          options.store = mkOption {
+            type = argv;
+            description = "Replaces the value with standard input.";
+          };
+        }
+      );
+      internal = true;
+      readOnly = true;
+      description = "Secrets of this configuration that a command can store.";
     };
   };
 
@@ -379,6 +361,7 @@ in
         resolve
         load
         command
+        forHook
         ;
       wrapper = name: wrapper name config.wrappers.${name};
     };
@@ -395,27 +378,30 @@ in
       name: map (claim: claim.path) (claims config.programs.${name}.profiles)
     ) (builtins.attrNames active);
 
-    secretScripts = {
-      hooks = lib.mapAttrs (
-        _: hook:
-        let
-          inherit (hook) secrets environment;
-          prepare = (provision [ hook ]).script;
-        in
-        {
-          environment = exports environment;
-          secrets = lib.optionalString (secrets != { }) ''
-            set +x
-            ${prepare}
-            ${lib.optionalString (prepare != "") "ensure_secrets"}
-            ${builtins.readFile ./secrets.sh}
-            ${load { inherit secrets; }}
+    storedSecrets = map (secret: { inherit (secret) name store; }) all.storable;
+
+    # Apply asks for the missing secrets of the wrappers. Hooks ask for their own.
+    lifecycle.files = lib.mkIf (automatic != "") {
+      secrets = lib.getExe (
+        utils.program {
+          name = "workbench-secrets";
+          text = ''
+            ${automatic}
+            ensure_secrets
           '';
         }
-      ) config.hooks;
-      automatic = (provision consumers).script;
-      provision = all.script;
-      stores = map (secret: { inherit (secret) name store; }) all.storable;
+      );
+    };
+
+    commands = lib.mkIf (all.storable != [ ]) {
+      secret = utils.program {
+        name = "secret";
+        text = ''
+          ${all.script}
+          [[ $# == 2 && $1 == provision ]] || fail 'Usage: nix run .#secret -- provision NAME'
+          provision_secret "$2"
+        '';
+      };
     };
   };
 }

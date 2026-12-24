@@ -1,12 +1,10 @@
 # Everything a guest needs to install a configuration without its checkout.
-{ pkgs, evaluated }:
+{ config, pkgs }:
 let
   inherit (pkgs) lib;
-  inherit (evaluated.outputs) apps packages;
+  inherit (config.outputs) apps packages;
 
-  keyringSecrets = lib.filter (
-    secret: lib.hasPrefix "keyring/" secret.name
-  ) evaluated.config.secretScripts.stores;
+  keyringSecrets = lib.filter (secret: lib.hasPrefix "keyring/" secret.name) config.storedSecrets;
 in
 {
   initial = packages.default;

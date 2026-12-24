@@ -4,12 +4,12 @@
   pkgs,
   platform,
   platforms,
-  systemOptions,
+  utils,
   ...
 }:
 let
   inherit (lib) mkOption types;
-  inherit (systemOptions) call identifier list;
+  inherit (utils) call identifier list;
   inherit (config.ubuntu) apt snap;
   architecture = platforms.systems.${pkgs.stdenv.hostPlatform.system}.debianArchitecture;
 
@@ -84,20 +84,21 @@ in
 
   config = lib.mkIf (platform.distribution == "ubuntu") {
     ubuntu.apt.packages = lib.mkIf (snap.packages != [ ]) [ "snapd" ];
-    errors = systemOptions.validateNames "APT repositories" identifier apt.repositories;
-    checks = map checkFile files;
+    errors = utils.validateNames "APT repositories" identifier apt.repositories;
+    lifecycle = {
+      checks = map checkFile files;
+      script = ''
+        ${builtins.readFile ./apt.sh}
+        ${lib.optionalString (snap.packages != [ ]) (builtins.readFile ./snap.sh)}
 
-    systemScript = ''
-      ${builtins.readFile ./apt.sh}
-      ${lib.optionalString (snap.packages != [ ]) (builtins.readFile ./snap.sh)}
-
-      install_system_packages() {
-          # APT needs the system trust store before contacting HTTPS repositories.
-          install_missing ca-certificates
-          ${lib.concatMapStringsSep "\n" installFile files}
-          ${call "install_missing" apt.packages}
-          ${call "install_snaps" snap.packages}
-      }
-    '';
+        install_system_packages() {
+            # APT needs the system trust store before contacting HTTPS repositories.
+            install_missing ca-certificates
+            ${lib.concatMapStringsSep "\n" installFile files}
+            ${call "install_missing" apt.packages}
+            ${call "install_snaps" snap.packages}
+        }
+      '';
+    };
   };
 }

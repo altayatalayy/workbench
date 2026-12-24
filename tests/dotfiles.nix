@@ -1,15 +1,6 @@
-{ pkgs }:
+{ framework, pkgs }:
 let
-  merge =
-    settings:
-    import ../lifecycle/dotfiles.nix (
-      {
-        inherit pkgs;
-        overrides = [ ];
-        directories = [ ];
-      }
-      // settings
-    );
+  merge = module: (framework.evaluate { modules = [ module ]; }).lifecycle.files.dotfiles;
 
   groups = {
     first = pkgs.linkFarm "first" {
@@ -21,7 +12,7 @@ let
 in
 {
   merged = merge {
-    inherit groups;
+    dotfiles = groups;
     overrides = [
       (pkgs.linkFarm "personal" {
         ".personal" = pkgs.writeText "personal" "personal";
@@ -33,7 +24,7 @@ in
   };
 
   duplicate = pkgs.testers.testBuildFailure (merge {
-    groups = groups // {
+    dotfiles = groups // {
       second = groups.first;
     };
   });
