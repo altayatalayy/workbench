@@ -23,7 +23,7 @@ in
     ) "Passwordless sudo reserves /etc/sudoers.d/99-workbench.";
 
     hooks.passwordless-sudo = {
-      script = ./lifecycle.sh;
+      script = ./hook.sh;
       environment.SUDO_POLICY = lib.getExe policy;
     };
   };

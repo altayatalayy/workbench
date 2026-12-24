@@ -24,7 +24,7 @@ in
     };
 
     hooks.netbird = lib.mkIf (secrets != { }) {
-      script = ./lifecycle.sh;
+      script = ./hook.sh;
       inherit environment secrets;
     };
   };

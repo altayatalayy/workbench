@@ -7,7 +7,7 @@ root=$(mktemp --directory) || fail 'Cannot create the test directory.'
 trap 'rm --recursive --force -- "$root"' EXIT
 
 # Run these tests with nix flake check. AI tools on the host PATH change their results.
-# Each test runs a real lifecycle.sh and dispatcher with stand-ins for external commands.
+# Each test runs a real hook.sh and dispatcher with stand-ins for external commands.
 run_test() {
     local profile=${2:?Missing test profile}
     tmp="$root/$1"

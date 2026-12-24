@@ -41,7 +41,7 @@ in
     healthchecks.${name}.script = "${name} --version";
 
     hooks.${name} = {
-      script = ./lifecycle.sh;
+      script = ./hook.sh;
       environment = {
         COMMAND = name;
         INSTALLER = installer;

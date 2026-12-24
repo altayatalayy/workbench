@@ -264,7 +264,7 @@ only what the application needs. This example uses the BWS module.
 
 Module dotfiles mirror `$HOME`, so keep credentials out of them. Nix merges the groups of all
 modules and rejects two modules that claim the same file. For a file that needs an absolute home
-path, use a [script](packages/direnv/lifecycle.sh).
+path, use a [hook](packages/direnv/hook.sh).
 To select profiles for a command, declare `programs.<name>.profiles` with
 `secretOptions.profiles` and add a `wrappers.<name>` entry, as
 [GitHub CLI](packages/github/module.nix) does.
@@ -273,7 +273,7 @@ To register a provider, follow [keyring](packages/keyring/module.nix). Its `secr
 entry gives the reference type and `resolve`, which returns a `name`, an absolute `get` command,
 an optional `store` command and any `requires` checks. `get` exits 3 only for a missing entry.
 
-### Lifecycle scripts
+### Hooks
 
 Workbench manages packages, dotfiles, `/etc` files and services from their declarations. For
 anything else, a module provides a script with an `install()` function. `clean()` and

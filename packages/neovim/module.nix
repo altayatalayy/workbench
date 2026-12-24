@@ -49,7 +49,7 @@ in
     '';
 
     hooks.neovim = {
-      script = ./lifecycle.sh;
+      script = ./hook.sh;
       runtimeInputs = [ neovim ];
     };
   };

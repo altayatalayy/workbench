@@ -53,7 +53,7 @@ in
     };
 
     hooks.recall = {
-      script = ./lifecycle.sh;
+      script = ./hook.sh;
       runtimeInputs = [
         pkgs.diffutils
         pkgs.libcap

@@ -33,7 +33,7 @@ in
     ];
 
     hooks.direnv = lib.mkIf (trusted != [ ]) {
-      script = ./lifecycle.sh;
+      script = ./hook.sh;
       runtimeInputs = [
         pkgs.jq
         pkgs.stow

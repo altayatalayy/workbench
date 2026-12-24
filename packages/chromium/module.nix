@@ -15,7 +15,7 @@ in
     supportedPlatforms.chromium = platforms.ubuntu;
     ubuntu.snap.packages = [ "chromium" ];
     hooks.chromium = lib.mkIf defaultBrowser {
-      script = ./lifecycle.sh;
+      script = ./hook.sh;
       runtimeInputs = [ pkgs.xdg-utils ];
     };
   };
