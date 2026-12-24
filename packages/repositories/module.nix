@@ -7,7 +7,7 @@
 }:
 let
   inherit (lib) mkOption types;
-  inherit (config.programs.repositories) bare enable;
+  inherit (config.programs.repositories) bare enable fetch;
 
   url = types.strMatching "[a-zA-Z0-9][^[:space:]]*[/:][a-zA-Z0-9_][a-zA-Z0-9_.-]*" // {
     description = "Git URL";
@@ -34,13 +34,29 @@ let
         ];
       };
     };
+
+  fetchAll = utils.program {
+    name = "workbench-fetch";
+    runtimeInputs = [ pkgs.git ];
+    text = ''
+      ${lib.toShellVar "repositories" repositories}
+      ${builtins.readFile ./fetch.sh}
+    '';
+  };
 in
 {
-  options.programs.repositories.bare = mkOption {
-    type = types.attrsOf (types.listOf url);
-    default = { };
-    apply = lib.mapAttrs (_: lib.unique);
-    description = "URLs to clone as bare repositories, by home-relative folder.";
+  options.programs.repositories = {
+    bare = mkOption {
+      type = types.attrsOf (types.listOf url);
+      default = { };
+      apply = lib.mapAttrs (_: lib.unique);
+      description = "URLs to clone as bare repositories, by home-relative folder.";
+    };
+    fetch = mkOption {
+      type = types.nullOr (types.strMatching "[^\n]+");
+      default = "hourly";
+      description = "When to fetch, as a systemd calendar event. Null turns this off.";
+    };
   };
 
   config = lib.mkIf enable {
@@ -57,6 +73,19 @@ in
         ${builtins.readFile ./hook.sh}
       '';
       runtimeInputs = [ pkgs.git ];
+    };
+
+    systemd.user = lib.mkIf (repositories != { } && fetch != null) {
+      packages = [
+        (utils.userUnits ./systemd {
+          fetch = lib.getExe fetchAll;
+          interval = fetch;
+        })
+      ];
+      units = {
+        "workbench-fetch.timer" = "timers.target";
+        "workbench-fetch.service" = null;
+      };
     };
   };
 }

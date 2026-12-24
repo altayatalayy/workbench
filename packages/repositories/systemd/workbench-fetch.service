@@ -1,0 +1,9 @@
+[Unit]
+Description=Fetch Git repositories
+
+[Service]
+Type=oneshot
+ExecStart=@fetch@
+TimeoutStartSec=30min
+# Being offline is not an error. The journal shows what failed.
+SuccessExitStatus=1

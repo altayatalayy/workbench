@@ -2,7 +2,7 @@
 set -eo pipefail
 source tests/common.sh
 : "${generation:?}" "${backup:?}" "${restore:?}"
-require_tools chmod cp find git git-lfs mkdir mktemp rm sha256sum sort stat tee touch
+require_tools chmod cp find git git-lfs mkdir mktemp mv rm sed sha256sum sort stat tee touch
 
 root=$(mktemp --directory)
 trap 'rm --recursive --force -- "$root"' EXIT
@@ -78,6 +78,29 @@ test_apply() {
     rm --recursive --force -- "$repositories/new.git"
     git clone --quiet "$upstream" "$repositories/new.git"
     expect_failure 'not a bare repository' apply
+}
+
+test_fetch() {
+    local unit fetch commit worktree
+    use_computer laptop
+    git clone --quiet "$upstream" "$tmp/upstream/new.git"
+    apply
+    worktree="$HOME/task"
+    add_worktree "$worktree" -b task
+    commit=$(git -C "$worktree" rev-parse HEAD)
+    unit="$generation/share/workbench/dotfiles/.config/systemd/user/workbench-fetch.service"
+    fetch=$(sed --quiet 's/^ExecStart=//p' "$unit")
+
+    # One failure does not stop the other repositories.
+    commit "$upstream" second
+    mv "$tmp/upstream/new.git" "$tmp/upstream/offline.git"
+    expect_failure 'Cannot fetch client projects/repos/new.git.' "$fetch"
+    [[ $(git -C "$worktree" rev-parse origin/main) == "$(git -C "$upstream" rev-parse HEAD)" ]] \
+        || fail 'Did not update the origin/ branches.'
+    [[ $(git -C "$worktree" rev-parse HEAD) == "$commit" ]] || fail 'Changed a local branch.'
+
+    mv "$tmp/upstream/offline.git" "$tmp/upstream/new.git"
+    "$fetch"
 }
 
 # Fill a repository with every kind of work that only exists on this computer.
@@ -170,4 +193,5 @@ test_backup() {
 }
 
 run_test test_apply
+run_test test_fetch
 run_test test_backup

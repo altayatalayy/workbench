@@ -1,0 +1,9 @@
+[Unit]
+Description=Fetch Git repositories regularly
+
+[Timer]
+OnCalendar=@interval@
+# Give the network time to connect after the computer wakes up.
+RandomizedDelaySec=5min
+# Catch up after the computer was off.
+Persistent=true

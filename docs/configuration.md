@@ -72,15 +72,19 @@ programs.repositories = {
 
 ```bash
 repo=~/projects/work/repos/tool.git
-git --git-dir="$repo" fetch
 git --git-dir="$repo" worktree add -b my-feature ~/projects/work/my-feature origin/main
 ```
 
 - For private repositories, set up [authentication](authentication.md) first.
 - Apply sets the URL of `origin` and adds the `origin/` branches that `git clone --bare` leaves
   out. It does not touch local branches or worktrees.
+- A timer fetches every hour, so that `origin/` stays current. It never changes local branches or
+  files. Set `fetch` to another [calendar event][calendar], for example `"daily"`, or to `null` to
+  turn it off. To see failures, run `journalctl --user --unit workbench-fetch`.
 - A repository that leaves the list stays on disk.
 - [Backups](backups.md#git-repositories) save the work that you have not pushed.
+
+[calendar]: https://www.freedesktop.org/software/systemd/man/latest/systemd.time.html
 
 ## Terminal tools
 
