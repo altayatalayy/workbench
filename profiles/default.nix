@@ -22,6 +22,7 @@ with modules;
   desktop.imports = [
     alacritty
     chromium
+    codecs
     ({ lib, ... }: { programs.chromium.defaultBrowser = lib.mkDefault true; })
   ];
 

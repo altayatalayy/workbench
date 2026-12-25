@@ -150,6 +150,8 @@ those first. For example, use one source for Docker and one for Recall.
   [unattended upgrades](../packages/security-updates/module.nix) by default.
 - **Graphics:** Alacritty enables the [graphics module](../packages/graphics/module.nix), so that
   programs from Nix can use Intel and AMD GPUs. The proprietary NVIDIA driver is not supported.
+- **Codecs:** the desktop profile adds H.264, H.265 and AAC support to Ubuntu's own media players.
+  To leave it out, set `programs.codecs.enable = false;`.
 - **Docker:** membership in the Docker group is equivalent to root access.
 - **Parallel builds:** bootstrap lets Nix run one build for every four processor cores. To change
   that, edit `max-jobs` in `~/.config/nix/nix.conf`.
