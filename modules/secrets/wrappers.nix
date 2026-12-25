@@ -2,7 +2,6 @@
   config,
   lib,
   secretOptions,
-  utils,
   ...
 }:
 let
@@ -14,23 +13,11 @@ let
   overrideVariable =
     name: "WORKBENCH_${lib.toUpper (builtins.replaceStrings [ "-" ] [ "_" ] name)}_PROFILE";
 
-  matches =
-    rules:
-    lib.concatMapStringsSep " || " (
-      rule:
-      "[[ $# -ge ${toString (builtins.length rule)}${
-        lib.concatImapStrings (
-          index: argument: " && \${${toString index}} == ${lib.escapeShellArg argument}"
-        ) rule
-      } ]]"
-    ) rules;
-
   claims =
     selectable:
     lib.concatLists (
       lib.mapAttrsToList (
-        profile: settings:
-        map (path: { inherit path profile; }) (lib.unique (settings.activation.directories or [ ]))
+        profile: cfg: map (path: { inherit path profile; }) (lib.unique (cfg.directories or [ ]))
       ) selectable
     );
 
@@ -38,65 +25,57 @@ let
 
   wrapper =
     name:
-    { package, passthrough, ... }:
+    { package, required, ... }:
     let
       selectable = profilesOf name;
-      profiles = builtins.attrNames selectable;
       override = overrideVariable name;
+      choices = lib.concatStringsSep ", " (builtins.attrNames selectable);
+      fallback = if selectable ? default then "default" else "''";
       directories = lib.sort (a: b: depth a.path > depth b.path) (claims selectable);
-      fallback = if selectable ? default then "profile=default" else ''exec "$program" "$@"'';
-      unset = variable: "-z \${${variable}:-}";
-      ambient = lib.concatMapStringsSep " && " unset passthrough.variables;
-      excluded = lib.optionalString (
-        passthrough.except != [ ]
-      ) "! { ${matches passthrough.except}; } && ";
-      choices = "${override}. Use: ${lib.concatStringsSep ", " profiles}.";
+      loadProfile =
+        profile: settings:
+        let
+          inherit (settings) secrets environment;
+          variables = builtins.attrNames (secrets // environment);
+        in
+        ''
+          ${lib.escapeShellArg profile})
+              already_set ${lib.escapeShellArgs variables} && return 0
+              ${secretOptions.load {
+                inherit secrets environment;
+                optional = true;
+              }}
+              ;;
+        '';
     in
     secretOptions.command {
       name = package.meta.mainProgram or name;
-      text = ''
-        program=${lib.getExe package}
-        ${lib.optionalString (passthrough.arguments != [ ]) ''
-          if ${excluded}{ ${matches passthrough.arguments}; }; then
-              exec "$program" "$@"
-          fi
-        ''}
-        profile=''${${override}:-}
-        case $profile in
-            "" | ${lib.concatMapStringsSep " | " lib.escapeShellArg profiles}) ;;
-            *) fail "Unknown profile $profile in "${lib.escapeShellArg choices} ;;
-        esac
-
-        if [[ -z $profile ]]; then
-            ${lib.optionalString (ambient != "") ''[[ ${ambient} ]] || exec "$program" "$@"''}
-            ${
-              if directories == [ ] then
-                fallback
-              else
-                ''
-                  home=$(cd -P -- "$HOME" && pwd -P) || fail 'Cannot resolve HOME.'
-                  directory=$(pwd -P) || fail 'Cannot resolve the current directory.'
-                  case $directory/ in
-                      ${lib.concatMapStrings (claim: ''
-                        "$home"/${lib.escapeShellArg claim.path}/*)
-                            profile=${lib.escapeShellArg claim.profile}
-                            ;;
-                      '') directories}
-                      *) ${fallback} ;;
-                  esac
-                ''
+      text =
+        if required then
+          ''
+            ${secretOptions.load { inherit (selectable.default) secrets environment; }}
+            exec ${lib.getExe package} "$@"
+          ''
+        else
+          ''
+            load_profile() {
+                case $1 in
+                    ${lib.concatMapAttrsStringSep "" loadProfile selectable}
+                    *) fail "Unknown profile $1 in ${override}. Use: ${choices}." ;;
+                esac
+                return 0
             }
-        fi
 
-        case $profile in
-            ${lib.concatMapAttrsStringSep "" (profile: settings: ''
-              ${lib.escapeShellArg profile})
-                  ${secretOptions.load { inherit (settings) secrets environment; }}
-                  ;;
-            '') selectable}
-        esac
-        exec "$program" "$@"
-      '';
+            ${builtins.readFile ./wrapper.sh}
+            activate_profile ${override} ${fallback} \
+                ${lib.escapeShellArgs (
+                  lib.concatMap (claim: [
+                    claim.path
+                    claim.profile
+                  ]) directories
+                )}
+            exec ${lib.getExe package} "$@"
+          '';
     };
 
   duplicates = groups: lib.filterAttrs (_: entries: builtins.length entries > 1) groups;
@@ -134,22 +113,11 @@ in
               type = types.package;
               description = "Original program.";
             };
-            passthrough = {
-              variables = mkOption {
-                type = types.listOf utils.variable;
-                default = [ ];
-                description = "Credentials that run the original program when set.";
-              };
-              arguments = mkOption {
-                type = types.listOf (types.nonEmptyListOf types.str);
-                default = [ ];
-                description = "Leading arguments that run the original program.";
-              };
-              except = mkOption {
-                type = types.listOf (types.nonEmptyListOf types.str);
-                default = [ ];
-                description = "Leading arguments that select a profile despite arguments.";
-              };
+            required = mkOption {
+              type = types.bool;
+              internal = true;
+              default = false;
+              description = "Always load the default profile for an internal command.";
             };
           };
           config.program = wrapper name config;
@@ -163,6 +131,5 @@ in
   config = {
     errors = directoryErrors ++ overrideErrors;
     packages = lib.mapAttrsToList (_: settings: lib.hiPrio settings.program) active;
-    directories = lib.concatMap (name: map (claim: claim.path) (claims (profilesOf name))) names;
   };
 }

@@ -365,8 +365,8 @@ let
       setting =
         path:
         accounts {
-          programs.github.profiles.a.activation.directories = [ "projects/work" ];
-          programs.github.profiles.b.activation.directories = [ path ];
+          programs.github.profiles.a.directories = [ "projects/work" ];
+          programs.github.profiles.b.directories = [ path ];
         };
       valid = "projects/other";
       invalid = [
@@ -458,7 +458,6 @@ let
       in
       enrollment.outputs.apps ? secret && !asksForSecrets enrollment;
     testDefaultSecret = asksForSecrets secrets.fallback;
-    testProfileDirectory = builtins.elem "client projects" custom.directories;
     testReference =
       builtins.fromJSON (builtins.toJSON (account workToken).secrets.GH_TOKEN) == {
         bws = {
@@ -490,6 +489,7 @@ let
       programs.github.profiles.default.secrets.GH_TOKEN.keyring.name = "gh";
     });
 
+    testActivationDoesNotCreateDirectories = !(builtins.elem "client projects" custom.directories);
     testWrapper = wrapped custom && !(wrapped integrations);
     testDisabledWrapper =
       !(wrapped (

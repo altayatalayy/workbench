@@ -187,7 +187,8 @@ services on its own. For anything else, add a script.
   [GitHub CLI](../packages/github/module.nix). Declare `programs.<name>.profiles` with
   `secretOptions.profiles` and add a `wrappers.<name>` entry.
 - To add a secret provider, follow [keyring](../packages/keyring/module.nix). Its `resolve`
-  function returns the commands that read and store a value. The `get` command exits with 3 only
-  when the entry is missing.
+  function returns the commands that read and store a value. The `get` command prints the value
+  on stdout on success. Exit with 3 only for a missing entry. For other failures, explain the
+  problem on stderr and exit with 1.
 
 To save application data, add a [backup](backups.md#settings).

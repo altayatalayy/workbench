@@ -89,6 +89,8 @@ let
       };
     };
 
+  directoryAlias = lib.mkAliasOptionModule [ "activation" "directories" ] [ "directories" ];
+
   profiles =
     owner:
     mkOption {
@@ -96,8 +98,9 @@ let
         types.submodule (
           { name, ... }:
           {
+            imports = [ directoryAlias ];
             options = fields // {
-              activation.directories = mkOption {
+              directories = mkOption {
                 type = types.listOf homePath;
                 default = [ ];
                 description = "Home-relative directories that select this profile.";
@@ -133,6 +136,7 @@ let
     {
       secrets ? { },
       environment ? { },
+      optional ? false,
     }:
     lib.concatMapAttrsStringSep "" (
       name: ref:
@@ -150,7 +154,7 @@ let
             ]
             ++ secret.get
           )
-        }) || exit 1
+        }) || ${if optional then "return" else "exit"} 1
       ''
     ) secrets
     + lib.optionalString (secrets != { }) ''
@@ -228,11 +232,17 @@ let
       profile = hook;
     }) config.hooks;
 
-  passthroughVariables = lib.concatMap (settings: settings.passthrough.variables) (
-    builtins.attrValues config.wrappers
+  # Reject known credentials in plain configuration even without a matching secret reference.
+  credentials = lib.unique (
+    [
+      "GH_TOKEN"
+      "GITHUB_TOKEN"
+      "GH_ENTERPRISE_TOKEN"
+      "GITHUB_ENTERPRISE_TOKEN"
+      "BWS_ACCESS_TOKEN"
+    ]
+    ++ lib.concatMap (entry: builtins.attrNames entry.profile.secrets) allProfiles
   );
-  secretVariables = lib.concatMap (entry: builtins.attrNames entry.profile.secrets) allProfiles;
-  credentials = lib.unique (secretVariables ++ passthroughVariables);
 
   profileNames = owner: utils.validateNames "${owner} profile names" identifier;
   nameErrors = lib.concatLists (lib.mapAttrsToList profileNames owners);

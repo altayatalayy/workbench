@@ -21,7 +21,7 @@
   # programs.github.profiles = {
   #   default.secrets.GH_TOKEN.keyring.name = "github-personal";
   #   work = {
-  #     activation.directories = [ "projects/work" ];
+  #     directories = [ "projects/work" ];
   #     secrets.GH_TOKEN.bws = {
   #       profile = config.programs.bws.profiles.work.ref;
   #       id = "11111111-1111-1111-1111-111111111111";

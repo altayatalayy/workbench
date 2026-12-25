@@ -24,19 +24,6 @@ let
             exit "''${PROBE_STATUS:-0}"
           '';
         };
-        passthrough = {
-          variables = [ "PROBE_TOKEN" ];
-          arguments = [
-            [ "--help" ]
-            [ "auth" ]
-          ];
-          except = [
-            [
-              "auth"
-              "credential"
-            ]
-          ];
-        };
       };
     };
 
@@ -67,7 +54,7 @@ in
           programs.github.profiles = {
             default.secrets.GH_TOKEN.keyring.name = "github-personal";
             work = {
-              activation.directories = [ "client projects" ];
+              directories = [ "client projects" ];
               secrets.GH_TOKEN = fromBws work.ref id;
             };
             home = {
@@ -82,12 +69,18 @@ in
               environment.PROBE_MODE = "default";
             };
             work = {
-              activation.directories = [ "client projects" ];
+              directories = [ "client projects" ];
               secrets.PROBE_TOKEN = fromBws work.ref id;
               environment.PROBE_MODE = "work";
             };
+            empty.directories = [ "client projects/empty" ];
+            pair = {
+              secrets.PROBE_TOKEN.keyring.name = "github-personal";
+              secrets.SECOND_TOKEN.keyring.name = "bws-work";
+              environment.PROBE_MODE = "pair";
+            };
             deep = {
-              activation.directories = [ "client projects/home/deep" ];
+              directories = [ "client projects/home/deep" ];
               environment.PROBE_MODE = "deep";
             };
           };

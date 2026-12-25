@@ -17,7 +17,7 @@ that stores it, so no token enters your configuration. See the
   programs.github.profiles = {
     default.secrets.GH_TOKEN.keyring.name = "github-personal";
     work = {
-      activation.directories = [ "projects/work" ];
+      directories = [ "projects/work" ];
       secrets.GH_TOKEN.bws = {
         profile = config.programs.bws.profiles.work.ref;
         id = "11111111-1111-1111-1111-111111111111";
@@ -40,16 +40,33 @@ nix run .#secret -- provision keyring/bws-work
 
 ## Select a profile
 
-GitHub CLI and BWS CLI use one profile per command. The first rule that matches applies:
+Use `WORKBENCH_PROFILE=""` to bypass all Workbench CLI profiles for a command. This also skips
+keyring and network lookups. For example, use it for native login or help.
 
-1. Help, version and native login, such as `gh auth login`, run without a profile.
-   `gh auth git-credential` still uses one.
-2. `WORKBENCH_GITHUB_PROFILE` or `WORKBENCH_BWS_PROFILE` selects a profile by name.
-3. If a credential such as `GH_TOKEN` or `BWS_ACCESS_TOKEN` is already set, the command uses it.
-4. The profile with the deepest activation directory that contains the current directory applies.
-5. The `default` profile applies. Without one, the command runs without a profile.
+```bash
+WORKBENCH_PROFILE="" gh auth login
+WORKBENCH_PROFILE="" bws --help
+WORKBENCH_GITHUB_PROFILE=work gh repo list
+```
 
-If Workbench cannot read a secret, the command does not run.
+Otherwise, GitHub CLI and BWS CLI select one profile per command, including help and login.
+
+1. A nonempty `WORKBENCH_GITHUB_PROFILE` or `WORKBENCH_BWS_PROFILE` selects a profile by name.
+   An unknown name stops the command.
+2. The deepest matching directory wins. Use physical paths relative to home. Workbench does
+   not create these directories. The older spelling `activation.directories` still works.
+3. The `default` profile applies. Without one, the command runs without a profile.
+
+Profiles never inherit values from a parent directory. Use an empty profile with only
+`directories` to exclude a subtree.
+
+If **any** variable in the selected profile is already set, even to an empty string, Workbench
+skips the entire profile. Names must match exactly. For example, `GH_TOKEN=""` skips a profile
+that defines `GH_TOKEN`, while `GITHUB_TOKEN` alone does not.
+
+If a lookup fails, Workbench warns on stderr and runs the command without any profile values.
+The tool may use another saved account. Backups, restores, provisioning and installation hooks
+still require their configured secrets, even when you bypass CLI profiles.
 
 ## Other services
 

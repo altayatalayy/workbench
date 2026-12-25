@@ -8,13 +8,13 @@ request() {
     local status
     timeout 30 bws secret get "$id" --output "$1"
     status=$?
-    ((status != 124)) || echo 'error: Bitwarden did not answer within 30 seconds.' >&2
-    return "$status"
+    ((status != 124)) || fail 'Bitwarden did not answer within 30 seconds.'
+    ((status == 0)) || fail "Cannot read BWS secret $id. Check the token's access."
 }
 
 case $action in
     get)
-        response=$(request json) || fail "Cannot read BWS secret $id. Check the token's access."
+        response=$(request json) || exit 1
         value=$(jq --exit-status --raw-output '.value | strings' <<<"$response") \
             && [[ -n $value ]] || fail "Bitwarden returned no value for $id."
         printf '%s' "$value"
@@ -22,7 +22,7 @@ case $action in
     check)
         BWS_ACCESS_TOKEN=$(cat) || fail 'Cannot read the token.'
         export BWS_ACCESS_TOKEN
-        request none >/dev/null || fail "The token cannot read BWS secret $id."
+        request none >/dev/null
         ;;
     *) fail 'Usage: workbench-bws-PROFILE get|check ID' ;;
 esac

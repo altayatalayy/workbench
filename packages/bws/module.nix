@@ -22,6 +22,8 @@ let
           pkgs.jq
         ];
         text = ''
+          # Never pair a stored token with a server supplied by the calling CLI.
+          unset BWS_SERVER_URL BWS_ACCESS_TOKEN
           ${secretOptions.load { inherit (profile) environment; }}
           if [[ ''${1:-} == get ]]; then
               ${secretOptions.load { secrets = { inherit (profile.secrets) BWS_ACCESS_TOKEN; }; }}
@@ -95,21 +97,7 @@ in
         pkgs.bitwarden-cli
         bws
       ];
-      wrappers.bws = {
-        package = bws;
-        passthrough = {
-          variables = [ "BWS_ACCESS_TOKEN" ];
-          arguments = [
-            [ "--help" ]
-            [ "-h" ]
-            [ "help" ]
-            [ "--version" ]
-            [ "-V" ]
-            [ "completions" ]
-            [ "config" ]
-          ];
-        };
-      };
+      wrappers.bws.package = bws;
     })
   ];
 }

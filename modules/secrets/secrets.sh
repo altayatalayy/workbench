@@ -11,7 +11,8 @@ read_secret() {
         ((storable)) || fail "Secret $name does not exist."
         fail "Secret $name is missing. Run: nix run .#secret -- provision $name"
     fi
-    ((status == 0)) || fail "Cannot read secret $name. Fix the error above and retry."
+    # Providers explain failures on stderr. Preserve their diagnostic through nested reads.
+    ((status == 0)) || return 1
     [[ -n $value ]] || fail "Secret $name is empty."
     printf '%s' "$value"
 }

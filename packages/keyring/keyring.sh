@@ -5,7 +5,7 @@ action=${1:-} name=${2:-}
 [[ -n $name ]] || fail 'Usage: workbench-keyring get|store NAME'
 
 lookup() {
-    secret-tool lookup service workbench-keyring name "$name"
+    timeout 5 secret-tool lookup service workbench-keyring name "$name"
 }
 
 case $action in
@@ -14,6 +14,7 @@ case $action in
         { diagnostic=$(lookup 2>&1 >&3 3>&-); } 3>&1
         status=$?
         ((status != 0)) || exit 0
+        ((status != 124)) || fail "Keyring lookup for $name timed out after 5 seconds."
         [[ $status != 1 || -n $diagnostic ]] || exit 3
         fail "Cannot read keyring entry $name. Unlock the keyring and retry." \
             "${diagnostic:-Status $status.}"

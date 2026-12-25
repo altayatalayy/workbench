@@ -121,7 +121,10 @@ in
     programs.backup.profiles.default.secrets.RESTIC_PASSWORD = lib.mkDefault {
       keyring.name = "backup";
     };
-    wrappers.backup.package = tool;
+    wrappers.backup = {
+      package = tool;
+      required = true;
+    };
 
     commands = lib.genAttrs [ "backup" "restore" ] (
       action: pkgs.writeShellScriptBin action ''exec ${command} ${action} "$@"''

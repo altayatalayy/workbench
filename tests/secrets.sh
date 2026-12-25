@@ -56,7 +56,11 @@ bws() {
 }
 
 timeout() {
-    [[ $1 == 30 && -z $SLOW ]] || return 124
+    case $1 in
+        5) [[ -z $SLOW_KEYRING ]] || return 124 ;;
+        30) [[ -z $SLOW ]] || return 124 ;;
+        *) return 1 ;;
+    esac
     shift
     "$@"
 }
@@ -88,6 +92,7 @@ test_provisioning() {
     [[ $(sort --unique "$HOME/lookups") == $'bws-mirror\nbws-work\ngithub-personal' ]] \
         || fail 'Provisioning read the wrong entries.'
     LOCKED=1 expect_failure 'Unlock the keyring' "$ensure_secrets" </dev/null
+    SLOW_KEYRING=1 expect_failure 'timed out after 5 seconds' "$ensure_secrets" </dev/null
     expect_failure 'Unknown secret bws/work' "$provision" provision "bws/work/$clientId"
     expect_failure 'Usage' "$provision" rotate keyring/bws-work
 
@@ -103,6 +108,9 @@ test_provisioning() {
     SLOW=1 expect_failure 'within 30 seconds' interactive "$provision" provision keyring/bws-work \
         <<<company-token
     [[ $(<"$keyring/bws-work") == company-token ]] || fail 'Replaced the token after a failure.'
+
+    BWS_SERVER_URL=https://caller.example interactive "$provision" provision keyring/bws-mirror \
+        <<<mirror-token >/dev/null || fail 'The BWS reader inherited BWS_SERVER_URL.'
 
     interactive "$provision" provision keyring/github-personal <<<rotated >/dev/null \
         || fail 'Cannot replace a keyring secret.'
@@ -136,17 +144,22 @@ test_selection() {
 
     cd "$HOME/elsewhere" || exit 1
     expect_output 'token=private-value mode=default' "$probe" </dev/null
-    PROBE_TOKEN='' expect_output 'token=private-value mode=default' "$probe" </dev/null
+    WORKBENCH_PROBE_PROFILE=pair expect_output 'token=private-value mode=pair' "$probe" </dev/null
+    : >"$HOME/lookups"
+    SECOND_TOKEN='' WORKBENCH_PROBE_PROFILE=pair expect_output 'token= mode= ' "$probe" </dev/null
+    PROBE_TOKEN='' expect_output 'token= mode= args=' "$probe" </dev/null
+    PROBE_MODE=caller expect_output 'token= mode=caller' "$probe" </dev/null
     PROBE_TOKEN=explicit expect_output 'token=explicit mode= ' "$probe" </dev/null
     WORKBENCH_PROBE_PROFILE=work PROBE_TOKEN=explicit \
-        expect_output 'token=client-value mode=work' "$probe" </dev/null
+        expect_output 'token=explicit mode= ' "$probe" </dev/null
+    WORKBENCH_PROFILE='' WORKBENCH_PROBE_PROFILE=work \
+        expect_output 'token= mode= args=auth login' "$probe" auth login </dev/null
+    WORKBENCH_PROBE_PROFILE=empty expect_output 'token= mode= ' "$probe" </dev/null
+    [[ ! -s $HOME/lookups ]] || fail 'Bypassed profile read secrets.'
     WORKBENCH_PROBE_PROFILE=bogus expect_failure \
-        'Unknown profile bogus in WORKBENCH_PROBE_PROFILE. Use: deep, default, work.' "$probe"
-
-    : >"$HOME/lookups"
-    LOCKED=1 expect_output 'token= mode= args=auth login' "$probe" auth login </dev/null
-    LOCKED=1 expect_output 'args=--help' "$probe" --help </dev/null
-    [[ ! -s $HOME/lookups ]] || fail 'Passthrough read secrets.'
+        'Unknown profile bogus in WORKBENCH_PROBE_PROFILE' "$probe" --help
+    WORKBENCH_PROBE_PROFILE=work expect_output 'token=client-value mode=work' "$probe" </dev/null
+    expect_output 'token=private-value mode=default args=--help' "$probe" --help </dev/null
     expect_output 'token=private-value mode=default args=auth credential stdin=request' \
         "$probe" auth credential <<<request
 
@@ -165,14 +178,21 @@ test_selection() {
     cd "$HOME/link" || exit 1
     expect_output 'token=client-value mode=work' "$probe" </dev/null
 
-    LOCKED=1 expect_failure 'Unlock the keyring' "$probe" </dev/null
+    output=$(LOCKED=1 PROBE_STATUS=7 "$probe" run 2>"$HOME/errors" <<<request)
+    status=$?
+    [[ $status == 7 && $output == 'token= mode= args=run stdin=request' ]] \
+        || fail 'Failed lookup changed the command environment, stdin or exit status.'
+    [[ $(<"$HOME/errors") == *'Unlock the keyring'*'warning:'* ]] || fail 'Missing warning.'
+
+    # The first secret succeeds and the second is missing. Neither may reach the child.
     mv "$keyring/bws-work" "$HOME/token" || exit 1
-    expect_failure 'Secret keyring/bws-work is missing' "$probe" </dev/null
+    : >"$HOME/lookups"
+    WORKBENCH_PROBE_PROFILE=pair expect_output 'token= mode= args=' "$probe" \
+        </dev/null 2>"$HOME/errors" || exit 1
+    [[ $(<"$HOME/lookups") == $'github-personal\nbws-work' ]] || fail 'Wrong lookup order.'
+    [[ $(<"$HOME/errors") == *'provision keyring/bws-work'*'warning:'* ]] \
+        || fail 'Missing provisioning instructions.'
     mv "$HOME/token" "$keyring/bws-work" || exit 1
-    cd "$HOME/elsewhere" || exit 1
-    mv "$keyring/github-personal" "$HOME/token" || exit 1
-    expect_failure 'Run: nix run .#secret -- provision keyring/github-personal' "$probe" </dev/null
-    mv "$HOME/token" "$keyring/github-personal" || exit 1
 }
 
 credential() {
@@ -180,18 +200,18 @@ credential() {
 }
 
 test_packages() {
-    local before
-
     cd "$HOME/client projects" || exit 1
     [[ $(credential) == *password=client-value* ]] || fail 'Wrong work token.'
     cd home || exit 1
     [[ $(credential) == *password=private-value* ]] || fail 'Wrong nested profile.'
-    LOCKED=1 "$bundle/bin/gh" auth login --help >/dev/null || fail 'Native login read secrets.'
+    WORKBENCH_PROFILE="" "$bundle/bin/gh" auth login --help >/dev/null || fail 'Login help failed.'
     [[ $(GH_TOKEN=explicit credential) == *password=explicit* ]] || fail 'Ignored GH_TOKEN.'
-    [[ $(GITHUB_TOKEN=other credential) == *password=other* ]] || fail 'Ignored GITHUB_TOKEN.'
+    [[ $(GITHUB_TOKEN=other credential) == *password=private-value* ]] \
+        || fail 'Unexpected alternate token bypass.'
     [[ $(credential "$fallback") == *password=client-value* ]] || fail 'Ignored the default.'
 
-    LOCKED=1 "$bundle/bin/bws" --version >/dev/null || fail 'BWS version read secrets.'
+    WORKBENCH_PROFILE="" WORKBENCH_BWS_PROFILE=bogus "$bundle/bin/bws" --version >/dev/null \
+        || fail 'The shared bypass did not skip BWS profile selection.'
     WORKBENCH_BWS_PROFILE=bogus expect_failure 'WORKBENCH_BWS_PROFILE' "$bundle/bin/bws" secret list
 }
 

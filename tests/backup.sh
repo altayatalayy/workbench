@@ -35,6 +35,8 @@ expect_data() {
 
 test_backup() {
     local output
+    WORKBENCH_PROFILE="" RESTIC_PASSWORD=caller PASSWORD="" \
+        expect_failure 'Secret fixture/backup is empty' "$backup"
     create_backups one
     [[ $(stat --format=%a "$folder") == 700 ]] || fail 'Other users can read the backup.'
 
