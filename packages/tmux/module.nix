@@ -43,15 +43,19 @@ let
       ./dotfiles/.config/tmux/general.conf
       ./dotfiles/.config/tmux/bindings.conf
       ./dotfiles/.config/tmux/appearance.conf
+      ./dotfiles/.config/tmux/status.conf
     ];
     render =
       files:
-      pkgs.writeText "tmux.conf" (
-        lib.concatMapStrings (file: ''
+      let
+        load = lib.concatMapStrings (file: ''
           source-file "~/.config/tmux/${file}"
-        '') files
-        # Plugins read the options that the files above set.
-        + lib.concatMapStrings loadPlugin plugins
+        '');
+        # Plugins read options from the other files, but overwrite the settings in this one.
+        afterPlugins = lib.partition (file: file == "status.conf") files;
+      in
+      pkgs.writeText "tmux.conf" (
+        load afterPlugins.wrong + lib.concatMapStrings loadPlugin plugins + load afterPlugins.right
       );
   };
 in

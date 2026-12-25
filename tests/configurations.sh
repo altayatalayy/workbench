@@ -100,6 +100,8 @@ test_tmux() (
     tmux new-session -d -s test 'sleep infinity' || fail 'Cannot start tmux.'
     trap 'tmux kill-server' EXIT
     [[ $(tmux show-options -gv @example) == ready ]] || fail 'Missing tmux setting.'
+    [[ $(tmux show-options -gv status-justify) == centre ]] \
+        || fail 'The theme moved the window list.'
 )
 
 prepare_configuration
