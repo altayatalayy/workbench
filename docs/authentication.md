@@ -54,7 +54,7 @@ Otherwise, GitHub CLI and BWS CLI select one profile per command, including help
 1. A nonempty `WORKBENCH_GITHUB_PROFILE` or `WORKBENCH_BWS_PROFILE` selects a profile by name.
    An unknown name stops the command.
 2. The deepest matching directory wins. Use physical paths relative to home. Workbench does
-   not create these directories. The older spelling `activation.directories` still works.
+   not create these directories.
 3. The `default` profile applies. Without one, the command runs without a profile.
 
 Profiles never inherit values from a parent directory. Use an empty profile with only

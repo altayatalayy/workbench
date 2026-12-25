@@ -1,18 +1,13 @@
 # shellcheck shell=bash
 declare -a secret_names
-: "${secret_choices:?}"
 
-provision_secret() {
-    local name=$1 value
-    export -n value
-
-    known_secret "$name" || fail "Unknown secret $name. Use: $secret_choices"
+# Read into the local value in provision_secret so the secret stays out of command arguments.
+prompt_secret() {
+    local name=$1
     [[ -t 0 ]] || fail "Run nix run .#secret -- provision $name in an interactive terminal."
     IFS= read -r -s -p "Workbench secret $name: " value || fail 'Cannot read the secret.'
     printf '\n' >&2
     [[ -n $value ]] || fail 'The secret cannot be empty.'
-
-    store_secret "$name"
 }
 
 # Prompt only for confirmed missing entries.

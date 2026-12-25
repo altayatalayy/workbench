@@ -40,7 +40,6 @@ let
   tool = secretOptions.command {
     name = "workbench-backup";
     runtimeInputs = with pkgs; [
-      coreutils
       diffutils
       findutils
       gnugrep

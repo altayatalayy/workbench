@@ -58,7 +58,7 @@ in
               secrets.GH_TOKEN = fromBws work.ref id;
             };
             home = {
-              activation.directories = [ "client projects/home" ];
+              directories = [ "client projects/home" ];
               secrets.GH_TOKEN.keyring.name = "github-personal";
             };
           };

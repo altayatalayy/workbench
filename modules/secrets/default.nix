@@ -89,8 +89,6 @@ let
       };
     };
 
-  directoryAlias = lib.mkAliasOptionModule [ "activation" "directories" ] [ "directories" ];
-
   profiles =
     owner:
     mkOption {
@@ -98,7 +96,6 @@ let
         types.submodule (
           { name, ... }:
           {
-            imports = [ directoryAlias ];
             options = fields // {
               directories = mkOption {
                 type = types.listOf homePath;

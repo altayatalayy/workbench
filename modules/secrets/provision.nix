@@ -26,7 +26,6 @@ let
 
   storable = lib.filter (secret: secret.store != null) (map (item: item.secret) closure);
   storableNames = map (secret: secret.name) storable;
-  secretChoices = "${lib.concatStringsSep ", " storableNames}.";
   checks =
     name:
     lib.unique (
@@ -50,18 +49,13 @@ in
         esac
     }
 
-    secret_choices=${lib.escapeShellArg secretChoices}
-    known_secret() {
-        case $1 in
-            ${lib.concatMapStringsSep " | " lib.escapeShellArg storableNames}) return 0 ;;
-            *) return 1 ;;
-        esac
-    }
-
-    store_secret() {
-        case $1 in
+    provision_secret() {
+        local name=$1 value
+        export -n value
+        case $name in
             ${lib.concatMapStrings (secret: ''
               ${lib.escapeShellArg secret.name})
+                  prompt_secret "$name"
                   ${lib.concatMapStrings (check: ''
                     printf '%s' "$value" | ${lib.escapeShellArgs check} \
                         || fail "Cannot validate $name. Kept the previous value."
@@ -70,6 +64,7 @@ in
                       || fail "Cannot store $name."
                   ;;
             '') storable}
+            *) fail "Unknown secret $name. Use: ''${secret_names[*]}." ;;
         esac
     }
 

@@ -18,7 +18,6 @@ let
         name = "workbench-bws-${name}";
         runtimeInputs = [
           bws
-          pkgs.coreutils
           pkgs.jq
         ];
         text = ''
